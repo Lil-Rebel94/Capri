@@ -2,14 +2,13 @@ package dev.capri.companion
 
 /**
  * Owner-defined scope for a bounded security assessment.
- *
- * This policy model is deliberately pure: every network adapter must call it
- * before acting, and a trusted worker must enforce the same policy again.
+ * Every network adapter must call this policy before acting.
  */
 enum class CapriAssessmentTestClass {
     PASSIVE_DISCOVERY,
     ACTIVE_SERVICE_CHECK,
     CONFIGURATION_AUDIT,
+    NETWORK_BOUNDARY_PROBE,
     LAB_EXPLOIT_VALIDATION
 }
 
@@ -23,24 +22,22 @@ data class CapriAssessmentScope(
     val labOnly: Boolean = false
 )
 
-data class CapriScopeDecision(
-    val allowed: Boolean,
-    val reason: String
-)
+data class CapriScopeDecision(val allowed: Boolean, val reason: String)
 
 object CapriAssessmentScopePolicy {
     fun validate(scope: CapriAssessmentScope): List<String> = buildList {
         if (!scope.id.matches(Regex("[a-zA-Z0-9_-]{3,64}"))) add("Invalid scope id.")
         if (scope.hosts.isEmpty() || scope.hosts.size > 128) add("Scope must contain 1 to 128 exact hosts.")
-        if (scope.hosts.any { !isExactHost(it) }) add("Hosts must be exact IP addresses or DNS names; wildcards and CIDR ranges are not accepted in this first version.")
+        if (scope.hosts.any { !isExactHost(it) }) add("Hosts must be exact IP addresses or DNS names; wildcards and CIDR ranges are not accepted.")
         if (scope.ports.isEmpty() || scope.ports.size > 256) add("Scope must contain 1 to 256 ports.")
         if (scope.ports.any { it !in 1..65535 }) add("Ports must be between 1 and 65535.")
         if (scope.allowedTests.isEmpty()) add("At least one test class must be selected.")
         if (scope.startsAtEpochMillis < 0 || scope.expiresAtEpochMillis <= scope.startsAtEpochMillis) {
             add("Scope time window is invalid.")
         }
-        if (CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION in scope.allowedTests && !scope.labOnly) {
-            add("Exploit validation requires a lab-only scope.")
+        if ((CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION in scope.allowedTests ||
+                CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE in scope.allowedTests) && !scope.labOnly) {
+            add("Boundary probes and exploit validation require a lab-only scope.")
         }
     }
 
@@ -62,9 +59,10 @@ object CapriAssessmentScopePolicy {
         }
         if (port !in scope.ports) return CapriScopeDecision(false, "Target port is outside the assessment scope.")
         if (testClass !in scope.allowedTests) return CapriScopeDecision(false, "Test class is not authorized by this scope.")
-        if (testClass == CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION &&
+        if ((testClass == CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION ||
+                testClass == CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE) &&
             (!scope.labOnly || !explicitRunConfirmation)) {
-            return CapriScopeDecision(false, "Lab validation requires a lab-only scope and explicit confirmation for this run.")
+            return CapriScopeDecision(false, "Boundary probes and lab validation require a lab-only scope and explicit confirmation for this run.")
         }
         return CapriScopeDecision(true, "Authorized by the active owner-defined assessment scope.")
     }
