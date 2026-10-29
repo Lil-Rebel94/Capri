@@ -46,6 +46,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var nsdDiscovery: CapriNsdDiscovery? = null
     private lateinit var nsdStatus: TextView
     private lateinit var nsdResults: TextView
+    private var bleDiscovery: CapriBleDiscovery? = null
+    private lateinit var bleStatus: TextView
+    private lateinit var bleResults: TextView
     private var usbReceiverRegistered = false
     private val usbPermissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -288,6 +291,36 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         content.addView(nsdResults)
 
+        content.addView(TextView(this).apply {
+            text = "BLUETOOTH PROXIMITY"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Listen for nearby Bluetooth Low Energy advertisements, device names, signal strength, and advertised service UUIDs. This does not pair with devices, read private data, or grant control."
+            textSize = 14f
+        })
+        bleStatus = TextView(this).apply {
+            text = "Bluetooth discovery is stopped."; textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(bleStatus)
+        content.addView(Button(this).apply {
+            text = "Scan nearby Bluetooth devices"
+            setOnClickListener { startBluetoothDiscovery() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Stop Bluetooth scan"
+            setOnClickListener {
+                bleDiscovery?.stop()
+                bleDiscovery = null
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        bleResults = TextView(this).apply {
+            text = "No Bluetooth devices observed yet."; textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(bleResults)
+
         content.addView(Button(this).apply {
             text = "Open Android cast / display controls"
             setOnClickListener {
@@ -352,6 +385,70 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             registerReceiver(usbPermissionReceiver, usbFilter)
         }
         usbReceiverRegistered = true
+    }
+
+    private fun startBluetoothDiscovery() {
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val required = arrayOf(
+                android.Manifest.permission.BLUETOOTH_SCAN,
+                android.Manifest.permission.BLUETOOTH_CONNECT
+            )
+            val missing = required.filter {
+                checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+            if (missing.isNotEmpty()) {
+                requestPermissions(missing.toTypedArray(), REQUEST_BLE_PERMISSIONS)
+                bleStatus.text = "Waiting for Android Bluetooth permission."
+                return
+            }
+        } else if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION),
+                REQUEST_BLE_PERMISSIONS
+            )
+            bleStatus.text = "Android requires location permission for Bluetooth scanning on this version."
+            return
+        }
+
+        bleDiscovery?.stop()
+        bleResults.text = "Listening for nearby BLE advertisements…"
+        val session = CapriBleDiscovery(
+            context = this,
+            onDeviceFound = { device ->
+                runOnUiThread {
+                    val uuids = if (device.serviceUuids.isEmpty()) "No service UUIDs advertised"
+                    else device.serviceUuids.joinToString()
+                    val line = "${device.name}\n${device.address}  RSSI ${device.rssi} dBm\n${uuids}"
+                    val existing = bleResults.text.toString()
+                    bleResults.text = if (existing.startsWith("No Bluetooth") ||
+                        existing.startsWith("Listening")) line else {
+                        val lines = existing.split("\n\n").filterNot { it.startsWith(device.address) || it.contains("\n${device.address} ") }
+                        (lines + line).joinToString("\n\n")
+                    }
+                }
+            },
+            onStatus = { status -> runOnUiThread { bleStatus.text = status } }
+        )
+        bleDiscovery = session
+        session.start()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_BLE_PERMISSIONS) {
+            if (grantResults.isNotEmpty() && grantResults.all {
+                    it == android.content.pm.PackageManager.PERMISSION_GRANTED
+                }) {
+                bleStatus.text = "Bluetooth permission granted. Start the scan again."
+            } else {
+                bleStatus.text = "Bluetooth discovery permission denied; no scan was started."
+            }
+        }
     }
 
     private fun startLocalNetworkDiscovery() {
@@ -663,6 +760,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        bleDiscovery?.stop()
+        bleDiscovery = null
         nsdDiscovery?.stop()
         nsdDiscovery = null
         speech?.stop()
@@ -677,6 +776,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private companion object {
         const val ACTION_USB_PERMISSION = "dev.capri.companion.USB_PERMISSION"
+        const val REQUEST_BLE_PERMISSIONS = 4108
         const val KEY_MODE = "selected_acting_mode"
         const val KEY_PROFANITY = "selected_profanity_style"
         const val KEY_GATEWAY_URL = "capri_brain_gateway_url"
