@@ -15,10 +15,10 @@ class CapriTakeoverPolicyTest {
         lastSeenEpochMillis = 200
     )
 
-    private fun lease() = requireNotNull(
+    private fun lease(duration: Long? = 60_000) = requireNotNull(
         CapriTakeoverPolicy.createLease(
             endpoint(), "session_0001", setOf("files.read", "process.manage"),
-            1_000, 60_000, userApproved = true, endpointAuthenticated = true
+            1_000, duration, userApproved = true, endpointAuthenticated = true
         )
     )
 
@@ -33,11 +33,15 @@ class CapriTakeoverPolicyTest {
         ))
     }
 
-    @Test fun leaseIsBoundedAndCannotGrantUnapprovedCapabilities() {
-        assertNull(CapriTakeoverPolicy.createLease(
-            endpoint(), "session_0001", setOf("files.read"), 1_000,
-            CapriTakeoverPolicy.MAX_LEASE_MILLIS + 1, true, true
-        ))
+    @Test fun persistentGrantHasNoArbitraryTimeoutAndCanBeRevoked() {
+        val persistent = lease(duration = null)
+        assertNull(persistent.expiresAtEpochMillis)
+        assertTrue(persistent.isActiveAt(1_000_000_000_000L))
+        assertFalse(CapriTakeoverPolicy.revoke(persistent).isActiveAt(1_000_000_000_000L))
+    }
+
+    @Test fun finiteGrantExpiresAndUnapprovedCapabilitiesAreRejected() {
+        assertFalse(lease(60_000).isActiveAt(61_000))
         assertNull(CapriTakeoverPolicy.createLease(
             endpoint(), "session_0001", setOf("root.shell"), 1_000, 60_000, true, true
         ))
