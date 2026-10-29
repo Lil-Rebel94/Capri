@@ -56,7 +56,7 @@ class CapriTakeoverPolicyTest {
         val lease = lease()
         val action = CapriDeviceAction("action_read", "device_0001", "files.read", CapriActionRisk.READ_ONLY, "List selected files")
         assertFalse(CapriTakeoverPolicy.authorize(lease, endpoint().copy(deviceId = "device_0002"), action, 2_000).allowed)
-        assertFalse(CapriTakeoverPolicy.authorize(lease, endpoint(), action, lease.expiresAtEpochMillis).allowed)
+        assertFalse(CapriTakeoverPolicy.authorize(lease, endpoint(), action, requireNotNull(lease.expiresAtEpochMillis)).allowed)
         assertFalse(CapriTakeoverPolicy.authorize(CapriTakeoverPolicy.revoke(lease), endpoint(), action, 2_000).allowed)
     }
 }
