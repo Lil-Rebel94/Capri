@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.IntentFilter
 import android.app.PendingIntent
 import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.provider.Settings
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
