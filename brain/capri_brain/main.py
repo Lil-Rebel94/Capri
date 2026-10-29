@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hmac
 import os
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException
@@ -19,8 +19,15 @@ from .personality import build_system_prompt
 app = FastAPI(title="Capri Brain Gateway", version="0.1.0")
 
 
+class ChatMessage(BaseModel):
+    """Bounded text-only chat message accepted from the mobile client."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=32000)
+
+
 class ChatRequest(BaseModel):
-    messages: list[dict[str, Any]] = Field(min_length=1)
+    messages: list[ChatMessage] = Field(min_length=1, max_length=100)
     model: str | None = None
     capri_profanity_style: str = "NATURAL"
     temperature: float | None = Field(default=None, ge=0, le=2)
@@ -71,12 +78,8 @@ async def chat_completions(
     # messages so clients cannot accidentally erase Capri's base character prompt.
     messages = [{"role": "system", "content": system_prompt}]
     for message in request.messages:
-        role = message.get("role")
-        if role == "system":
-            continue
-        if role not in {"user", "assistant", "tool"}:
-            raise HTTPException(status_code=422, detail="Unsupported message role.")
-        messages.append(message)
+        # Pydantic has already restricted roles and bounded message content.
+        messages.append(message.model_dump())
 
     payload: dict[str, Any] = {"model": model, "messages": messages}
     if request.temperature is not None:
