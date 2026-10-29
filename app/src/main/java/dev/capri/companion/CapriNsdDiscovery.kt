@@ -23,6 +23,8 @@ class CapriNsdDiscovery(
     private val listeners = LinkedHashMap<String, NsdManager.DiscoveryListener>()
     private val pending = ArrayDeque<NsdServiceInfo>()
     private val pendingKeys = HashSet<String>()
+    private val activeInstances = HashSet<String>()
+    private val discoveredKeysByInstance = LinkedHashMap<String, MutableSet<String>>()
     private var resolving = false
 
     @Synchronized
@@ -44,6 +46,7 @@ class CapriNsdDiscovery(
                     if (stopped.get()) return
                     val key = serviceKey(serviceInfo)
                     synchronized(this@CapriNsdDiscovery) {
+                        activeInstances.add(key)
                         if (discovered.size + pendingKeys.size >= MAX_RESULTS || !pendingKeys.add(key)) return
                         pending.addLast(serviceInfo)
                     }
@@ -53,13 +56,13 @@ class CapriNsdDiscovery(
                 override fun onServiceLost(serviceInfo: NsdServiceInfo) {
                     val key = serviceKey(serviceInfo)
                     val removed = synchronized(this@CapriNsdDiscovery) {
+                        activeInstances.remove(key)
                         pending.removeAll { serviceKey(it) == key }
                         pendingKeys.remove(key)
-                        val prefix = key + "|"
-                        val entry = discovered.entries.firstOrNull { it.key.startsWith(prefix) }
-                        if (entry == null) null else discovered.remove(entry.key)
+                        val endpointKeys = discoveredKeysByInstance.remove(key).orEmpty()
+                        endpointKeys.mapNotNull { discovered.remove(it) }
                     }
-                    if (removed != null) onServiceLost(removed)
+                    removed.forEach(onServiceLost)
                 }
 
                 override fun onDiscoveryStopped(serviceType: String) {
@@ -120,10 +123,13 @@ class CapriNsdDiscovery(
                             false
                         } else {
                             val key = item.name + "|" + item.serviceType + "|" + item.host + "|" + item.port
-                            if (discovered.size >= MAX_RESULTS || discovered.containsKey(key)) {
+                            if (!activeInstances.contains(serviceKey(info))) {
+                                false
+                            } else if (discovered.size >= MAX_RESULTS || discovered.containsKey(key)) {
                                 false
                             } else {
                                 discovered[key] = item
+                                discoveredKeysByInstance.getOrPut(serviceKey(info)) { linkedSetOf() }.add(key)
                                 true
                             }
                         }
@@ -150,6 +156,8 @@ class CapriNsdDiscovery(
         if (!stopped.compareAndSet(false, true)) return
         pending.clear()
         pendingKeys.clear()
+        activeInstances.clear()
+        discoveredKeysByInstance.clear()
         val active = listeners.toMap()
         listeners.clear()
         active.forEach { (type, listener) ->
