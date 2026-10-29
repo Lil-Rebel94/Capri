@@ -18,6 +18,10 @@ Capri is an Android-first companion prototype. This repository is the source of 
 - Initial Python-based Capri Brain Gateway prototype lives in `brain/`. It routes authenticated requests to an OpenAI-compatible provider, keeps provider keys server-side, and applies Capri's selected profanity style to the system prompt.
 - GitHub Actions is configured to build/test Android and run gateway tests.
 
+## Device extensions
+
+See [`docs/DEVICE_EXTENSION_ARCHITECTURE.md`](docs/DEVICE_EXTENSION_ARCHITECTURE.md) for the multi-device capability model and roadmap covering USB, Android devices, PCs, TVs, Bluetooth, and local-network devices. It distinguishes discovery from real control and records the permission, protocol, and safety requirements for each.
+
 ## Brain gateway
 
 See [`brain/README.md`](brain/README.md) for setup, environment variables, API behavior, and security limitations. Never put provider API keys in the Android app or commit real secrets.
