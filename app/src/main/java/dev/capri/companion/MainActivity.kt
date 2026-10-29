@@ -45,18 +45,36 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var usbReceiverRegistered = false
     private val usbPermissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != ACTION_USB_PERMISSION) return
-            val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
             val device = if (android.os.Build.VERSION.SDK_INT >= 33) {
                 intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
             } else {
                 @Suppress("DEPRECATION")
                 intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
             }
-            usbStatus.text = when {
-                device == null -> "USB permission response had no device details. Scan again."
-                granted -> "USB access granted for ${device.vendorId}:${device.productId}. Capri can inspect exposed interfaces; control still depends on a supported device protocol."
-                else -> "USB access was denied. No device data was opened."
+            when (intent.action) {
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                    if (device == null) {
+                        usbStatus.text = "A USB device connected. Scan to inspect it."
+                    } else {
+                        usbStatus.text = "USB device detected (${device.vendorId}:${device.productId}). Requesting Android's permission prompt…"
+                        val permissionIntent = PendingIntent.getBroadcast(
+                            this@MainActivity, 4107, Intent(ACTION_USB_PERMISSION).setPackage(packageName),
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        CapriUsbInspector.requestAccess(this@MainActivity, device, permissionIntent)
+                    }
+                }
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                    usbStatus.text = "USB device disconnected. Capri will stop using that device; scan to refresh the inventory."
+                }
+                ACTION_USB_PERMISSION -> {
+                    val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                    usbStatus.text = when {
+                        device == null -> "USB permission response had no device details. Scan again."
+                        granted -> "USB access granted for ${device.vendorId}:${device.productId}. Capri can inspect exposed interfaces; control still depends on a supported device protocol."
+                        else -> "USB access was denied. No device data was opened."
+                    }
+                }
             }
         }
     }
@@ -287,7 +305,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         showProfanityStyle(selectedProfanityStyle)
         refreshMemoryHistory()
         speech = TextToSpeech(this, this)
-        val usbFilter = IntentFilter(ACTION_USB_PERMISSION)
+        val usbFilter = IntentFilter().apply {
+            addAction(ACTION_USB_PERMISSION)
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             registerReceiver(usbPermissionReceiver, usbFilter, Context.RECEIVER_NOT_EXPORTED)
         } else {
