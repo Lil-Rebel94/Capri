@@ -2,19 +2,29 @@ package dev.capri.companion
 
 import android.app.Activity
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.util.Locale
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var sampleText: TextView
     private lateinit var modeText: TextView
+    private lateinit var speechStatus: TextView
+    private var speech: TextToSpeech? = null
+    private var speechReady = false
+    private var selectedMode = ActingMode.GLEEFUL_MISCHIEF
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        selectedMode = runCatching {
+            ActingMode.valueOf(getPreferences(MODE_PRIVATE).getString(KEY_MODE, null) ?: "")
+        }.getOrDefault(ActingMode.GLEEFUL_MISCHIEF)
+
         val padding = (20 * resources.displayMetrics.density).toInt()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -25,27 +35,81 @@ class MainActivity : Activity() {
             text = "CAPRI"; textSize = 32f; letterSpacing = 0.16f
         })
         content.addView(TextView(this).apply {
-            text = "Your mischievous companion. Early prototype."
+            text = "A mischievous companion in progress."
             textSize = 16f; setPadding(0, padding / 2, 0, padding)
         })
         modeText = TextView(this).apply { textSize = 18f }
         sampleText = TextView(this).apply {
             textSize = 20f; setPadding(0, padding, 0, padding)
         }
+        speechStatus = TextView(this).apply {
+            text = "Preparing your device's speech engine…"
+            textSize = 14f
+        }
         content.addView(modeText)
         content.addView(sampleText)
+        content.addView(speechStatus)
         ActingMode.entries.forEach { mode ->
             content.addView(Button(this).apply {
                 text = mode.label
                 setOnClickListener { showMode(mode) }
             }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
+        content.addView(Button(this).apply {
+            text = "Speak preview"
+            setOnClickListener { speakSelectedMode() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Stop speaking"
+            setOnClickListener { speech?.stop() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
         setContentView(ScrollView(this).apply { addView(content) })
-        showMode(ActingMode.GLEEFUL_MISCHIEF)
+        showMode(selectedMode)
+        speech = TextToSpeech(this, this)
+    }
+
+    override fun onInit(status: Int) {
+        val engine = speech
+        if (status == TextToSpeech.SUCCESS && engine != null) {
+            val languageResult = engine.setLanguage(Locale.getDefault())
+            speechReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+            speechStatus.text = if (speechReady) {
+                "Device speech is ready. Voice and accent depend on your installed TTS engine."
+            } else {
+                "No supported voice for the device language. Install a compatible TTS voice in Android settings."
+            }
+        } else {
+            speechReady = false
+            speechStatus.text = "Speech engine unavailable. The acting modes still work as text."
+        }
     }
 
     private fun showMode(mode: ActingMode) {
+        selectedMode = mode
+        getPreferences(MODE_PRIVATE).edit().putString(KEY_MODE, mode.name).apply()
         modeText.text = mode.label + "\n" + mode.direction
         sampleText.text = "“${CapriPersonality.sample(mode)}”"
+    }
+
+    private fun speakSelectedMode() {
+        val engine = speech
+        if (!speechReady || engine == null) {
+            speechStatus.text = "Speech is not ready yet. Check Android Text-to-speech settings."
+            return
+        }
+        engine.speak(CapriPersonality.sample(selectedMode), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
+    }
+
+    override fun onDestroy() {
+        speech?.stop()
+        speech?.shutdown()
+        speech = null
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val KEY_MODE = "selected_acting_mode"
     }
 }
