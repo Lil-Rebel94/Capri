@@ -40,7 +40,8 @@ object CapriUsbInspector {
     private fun UsbDevice.toSnapshot(permissionGranted: Boolean): CapriUsbDevice {
         val interfaces = (0 until interfaceCount).map { getInterface(it) }
         val summary = interfaces.map { usbInterface ->
-            "class=${usbInterface.interfaceClass}/sub=${usbInterface.interfaceSubclass}/protocol=${usbInterface.interfaceProtocol}"
+            "class=${usbInterface.interfaceClass}/sub=${usbInterface.interfaceSubclass}/protocol=${usbInterface.interfaceProtocol}" +
+                " family=${CapriUsbProtocolRegistry.classify(usbInterface.interfaceClass, usbInterface.interfaceSubclass, usbInterface.interfaceProtocol).family.label}"
         }.distinct().take(8).joinToString(", ").ifBlank { "no interfaces exposed" }
         return CapriUsbDevice(
             deviceName = deviceName,
