@@ -22,6 +22,12 @@ class CapriToolboxTest {
             CapriToolbox.find("accessibility")?.status)
     }
 
+    @Test fun usbCapabilitiesDistinguishInspectionFromDeviceControl() {
+        assertEquals(CapriToolStatus.AVAILABLE, CapriToolbox.find("usb_inventory")?.status)
+        assertEquals(CapriToolStatus.PLANNED, CapriToolbox.find("usb_device_control")?.status)
+        assertTrue(CapriToolbox.find("usb_device_control")!!.approvalBoundary.contains("protocol"))
+    }
+
     @Test fun everyToolExplainsItsApprovalBoundary() {
         assertTrue(CapriToolbox.tools.all {
             it.name.isNotBlank() && it.description.isNotBlank() && it.approvalBoundary.isNotBlank()
