@@ -12,11 +12,56 @@ from typing import Any, Literal
 import httpx
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from pydantic import BaseModel, Field
 
 from .personality import build_system_prompt
 
+MAX_REQUEST_BODY_BYTES = 1_048_576
+
+
+class RequestBodyLimitMiddleware:
+    """Reject oversized HTTP bodies before JSON parsing consumes worker memory."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int = MAX_REQUEST_BODY_BYTES) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers", []))
+        declared = headers.get(b"content-length")
+        if declared is not None and declared.isdigit() and int(declared) > self.max_bytes:
+            response = JSONResponse({"detail": "Request body too large."}, status_code=413)
+            await response(scope, receive, send)
+            return
+
+        received = 0
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    raise RequestBodyTooLarge()
+            return message
+
+        try:
+            await self.app(scope, limited_receive, send)
+        except RequestBodyTooLarge:
+            response = JSONResponse({"detail": "Request body too large."}, status_code=413)
+            await response(scope, receive, send)
+
+
+class RequestBodyTooLarge(Exception):
+    pass
+
+
 app = FastAPI(title="Capri Brain Gateway", version="0.1.0")
+app.add_middleware(RequestBodyLimitMiddleware, max_bytes=MAX_REQUEST_BODY_BYTES)
 
 
 class ChatMessage(BaseModel):
