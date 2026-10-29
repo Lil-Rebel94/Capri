@@ -58,3 +58,6 @@ Chat currently uses a session-only conversation history (up to 40 messages), the
 ### USB-connected device access
 
 While Capri is open, its USB section listens for device attach/detach events, automatically requests Android's normal per-device permission when a USB device is plugged in, and can inventory USB host devices connected directly to the phone. This is the foundation for cable-connected device work, not universal access to every device. Each device must expose a compatible protocol and Capri needs an implementation for that protocol. For another Android phone/tablet, broad ADB inspection and control additionally requires Developer Options, USB debugging, and the target device's authorization prompt; a cable alone cannot grant that access. USB accessories that use proprietary protocols may require a vendor SDK or a dedicated driver. Permission is limited to the attached device and can be revoked by disconnecting it or through system controls.
+
+
+- `CapriToolManifest` adds a versioned JSON manifest with bounded identifiers/descriptions, explicit capability declarations, SHA-256 artifact identity, network-capability checks, and rejection of privileged/destructive extensions from the generic install path.
