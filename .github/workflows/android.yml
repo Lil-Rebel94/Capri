@@ -1,4 +1,4 @@
-name: Android CI
+name: Android and Brain CI
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build and test
+      - name: Build and test Android app
         run: gradle --no-daemon testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
@@ -34,3 +34,20 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+  brain-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: brain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: brain/requirements.txt
+      - name: Install gateway dependencies
+        run: pip install -r requirements.txt
+      - name: Test Capri Brain Gateway
+        run: pytest -q
