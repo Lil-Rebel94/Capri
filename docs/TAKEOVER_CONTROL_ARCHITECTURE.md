@@ -6,6 +6,12 @@ Capri is intended to become an administrative companion for devices the owner ha
 
 This is not limited to passive discovery. The goal is real control of enrolled devices. The implementation must use an authenticated control channel and an agent installed or enabled on each target. Network visibility alone is not a control channel.
 
+## Persistent pairing and control session
+
+A trusted pairing is intended to persist until the owner revokes it; it should not expire simply because a timer elapsed. The phone and enrolled agent may reconnect automatically over an authenticated encrypted channel. Network loss pauses control rather than deleting the pairing. Revoke on either endpoint, credential compromise, device removal, or explicit owner request. Individual operations remain checked against the granted capabilities, and sensitive/destructive actions require fresh confirmation.
+
+The current policy model supports a persistent grant when no expiry is supplied, while still allowing an optional finite grant where a temporary session is appropriate. Persistent does not mean invisible or irrevocable: the active connection and enrolled devices must remain visible, auditable, and immediately disconnectable.
+
 ## Session model implemented
 
 `CapriTakeoverPolicy` currently provides a pure Kotlin authorization model:
@@ -14,7 +20,7 @@ This is not limited to passive discovery. The goal is real control of enrolled d
 - The user must explicitly approve the requested capability set.
 - The endpoint must authenticate before a lease can be created.
 - Requested capabilities must already be supported and granted for that endpoint.
-- Leases are time-bounded, with a hard maximum of 30 minutes.
+- A persistent grant can remain active until explicitly revoked; optional finite grants are also supported.
 - Each action is checked against the active lease and endpoint grant.
 - Sensitive and destructive operations require a separate per-action confirmation.
 - Expired, revoked, unauthenticated, offline, wrong-device, and out-of-grant actions are denied.
@@ -39,7 +45,7 @@ This is a policy model only. It does not create network sessions, install agents
 - **Sensitive:** access private files, install software, change security settings, manage accounts or processes. Require a fresh confirmation.
 - **Destructive:** delete data, wipe/reset, alter boot/security state, terminate critical services, or make irreversible changes. Require a fresh, specific confirmation that names the target and consequence. High-impact destructive operations should remain disabled until the agent has a dedicated recovery design.
 
-The user's standing approval can authorize a capability family for a bounded session, but it should not silently approve every high-impact operation.
+The user's standing approval can authorize a capability family for a persistent pairing until revoked, but it should not silently approve every high-impact operation.
 
 ## Platform adapters
 
@@ -72,4 +78,4 @@ Not implemented:
 - Persistent pairing store, audit log UI, or live session UI.
 - OS privilege provisioning or elevation flow.
 
-The next engineering milestone is a minimal authenticated agent for one target platform, starting with read-only status and a small reversible action set. Expand only after transport authentication, revocation, audit, and failure recovery are tested.
+The next engineering milestone is a minimal authenticated agent for one target platform, starting with read-only status and a small reversible action set. The persistent pairing must survive reconnects and device restarts, while remaining revocable and independently enforced by the agent. Expand only after transport authentication, revocation, audit, and failure recovery are tested.
