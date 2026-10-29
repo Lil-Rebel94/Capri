@@ -43,6 +43,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var chatHistory: TextView
     private lateinit var chatStatus: TextView
     private lateinit var usbStatus: TextView
+    private var nsdDiscovery: CapriNsdDiscovery? = null
+    private lateinit var nsdStatus: TextView
+    private lateinit var nsdResults: TextView
     private var usbReceiverRegistered = false
     private val usbPermissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -254,6 +257,37 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { requestUsbAccess() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
+        content.addView(TextView(this).apply {
+            text = "LOCAL NETWORK DISCOVERY"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Discover services that announce themselves on the same local network (mDNS/DNS-SD). Discovery does not authenticate, bypass access controls, or prove that a device can be controlled."
+            textSize = 14f
+        })
+        nsdStatus = TextView(this).apply {
+            text = "Network discovery is stopped."; textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(nsdStatus)
+        content.addView(Button(this).apply {
+            text = "Discover nearby network services"
+            setOnClickListener { startLocalNetworkDiscovery() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Stop network discovery"
+            setOnClickListener {
+                nsdDiscovery?.stop()
+                nsdDiscovery = null
+                nsdStatus.text = "Network discovery stopped."
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        nsdResults = TextView(this).apply {
+            text = "No services discovered yet."; textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(nsdResults)
+
         content.addView(Button(this).apply {
             text = "Open Android cast / display controls"
             setOnClickListener {
@@ -318,6 +352,39 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             registerReceiver(usbPermissionReceiver, usbFilter)
         }
         usbReceiverRegistered = true
+    }
+
+    private fun startLocalNetworkDiscovery() {
+        nsdDiscovery?.stop()
+        nsdResults.text = "Listening for local service advertisements…"
+        nsdStatus.text = "Starting mDNS/DNS-SD discovery."
+        val session = CapriNsdDiscovery(
+            context = this,
+            onServiceFound = { service ->
+                runOnUiThread {
+                    val current = nsdResults.text.toString()
+                    val entry = "${service.name}\n${service.serviceType}  ${service.host}:${service.port}"
+                    nsdResults.text = if (current.startsWith("No services") ||
+                        current.startsWith("Listening")) entry else current + "\n\n" + entry
+                }
+            },
+            onServiceLost = { service ->
+                runOnUiThread {
+                    nsdStatus.text = "A service advertisement disappeared: ${service.name}"
+                }
+            },
+            onStatus = { status ->
+                runOnUiThread { nsdStatus.text = status }
+            }
+        )
+        nsdDiscovery = session
+        try {
+            session.start()
+        } catch (error: RuntimeException) {
+            nsdDiscovery = null
+            session.stop()
+            nsdStatus.text = "Could not start discovery: ${error.message ?: error.javaClass.simpleName}"
+        }
     }
 
     private fun scanUsbDevices() {
@@ -596,6 +663,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        nsdDiscovery?.stop()
+        nsdDiscovery = null
         speech?.stop()
         speech?.shutdown()
         speech = null
