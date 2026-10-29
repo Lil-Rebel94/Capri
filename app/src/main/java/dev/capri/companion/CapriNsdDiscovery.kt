@@ -44,7 +44,7 @@ class CapriNsdDiscovery(
                     if (stopped.get()) return
                     val key = serviceKey(serviceInfo)
                     synchronized(this@CapriNsdDiscovery) {
-                        if (discovered.size + pending.size >= MAX_RESULTS || !pendingKeys.add(key)) return
+                        if (discovered.size + pendingKeys.size >= MAX_RESULTS || !pendingKeys.add(key)) return
                         pending.addLast(serviceInfo)
                     }
                     resolveNext()
