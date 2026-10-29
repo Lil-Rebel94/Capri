@@ -10,6 +10,7 @@ Capri is an Android-first companion prototype. This repository is the source of 
 - Provider-independent personality prompt defines Capri's character, conversational style, trust rules, and voice examples for future brain integration.
 - Configurable profanity style in the app: light, natural (default), or unfiltered. The selection persists across launches and changes both the on-screen sample and TTS preview.
 - Speech preview uses Android's installed Text-to-Speech engine; the actual voice and accent depend on the device's configured engine.
+- Android activity is configured for resizable desktop windows and Samsung DeX display transitions, so Capri can run in DeX when the user starts DeX through Samsung's supported system controls.
 - Explicit local memory notes can be saved and reviewed on-device. The prototype retains up to 50 notes and includes a clear-all control.
 - Initial Python-based Capri Brain Gateway prototype lives in `brain/`. It routes authenticated requests to an OpenAI-compatible provider, keeps provider keys server-side, and applies Capri's selected profanity style to the system prompt.
 - GitHub Actions is configured to build/test Android and run gateway tests.
@@ -30,7 +31,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Current limitations
 
-This remains an early prototype. The gateway exists but is not yet connected to the Android app, and it needs provider credentials plus a secure deployment to serve live replies. Automatic memory extraction, a background companion service, overlay avatar, and nearby-device discovery are not implemented. The Android profanity selector currently changes the local sample and TTS preview; the gateway accepts the same style setting for live model replies once the app is connected. The memory feature only saves notes the user explicitly enters; it does not silently inspect other apps or device data. The speech preview does not clone any actor's voice and does not yet implement the project's eventual custom voice design.
+This remains an early prototype. The gateway exists but is not yet connected to the Android app, and it needs provider credentials plus a secure deployment to serve live replies. Automatic memory extraction, a background companion service, overlay avatar, nearby-device discovery, and display casting controls are not implemented. Samsung DeX can host Capri in a desktop-style window when the user starts DeX and connects a compatible display. Smart View is controlled by Samsung system UI; third-party apps cannot silently start whole-device mirroring. Capri should ask the user to choose and approve the destination. Samsung Smart View SDK may enable app-to-TV media/control features for compatible Samsung TVs, but that is distinct from mirroring Capri or the entire phone screen. The Android profanity selector currently changes the local sample and TTS preview; the gateway accepts the same style setting for live model replies once the app is connected. The memory feature only saves notes the user explicitly enters; it does not silently inspect other apps or device data. The speech preview does not clone any actor's voice and does not yet implement the project's eventual custom voice design.
 
 ## Safety and privacy defaults
 
