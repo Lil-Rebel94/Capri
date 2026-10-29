@@ -114,6 +114,53 @@ def test_chat_uses_server_model_and_injects_capri_prompt(monkeypatch):
     assert response.json()["choices"][0]["message"]["content"] == "Well, damn."
 
 
+class FakeUpstreamFailureResponse:
+    status_code = 401
+
+    def json(self):
+        return {"error": "private provider diagnostics and upstream secret"}
+
+
+class FakeFailingAsyncClient(FakeAsyncClient):
+    async def post(self, url, headers, json):
+        return FakeUpstreamFailureResponse()
+
+
+class FakeTimeoutAsyncClient(FakeAsyncClient):
+    async def post(self, url, headers, json):
+        import httpx
+        raise httpx.ReadTimeout("private timeout details")
+
+
+def test_upstream_error_is_sanitized(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeFailingAsyncClient)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"messages": [{"role": "user", "content": "Hi"}]},
+        )
+    assert response.status_code == 502
+    assert response.json()["detail"] == "Brain provider returned HTTP 401."
+    assert "private provider diagnostics" not in response.text
+    assert "upstream secret" not in response.text
+
+
+def test_upstream_timeout_is_sanitized(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeTimeoutAsyncClient)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"messages": [{"role": "user", "content": "Hi"}]},
+        )
+    assert response.status_code == 504
+    assert response.json()["detail"] == "Brain provider timed out."
+    assert "private timeout details" not in response.text
+
+
 def test_unknown_profanity_style_is_rejected(monkeypatch):
     configured_env(monkeypatch)
     with TestClient(main.app) as client:
