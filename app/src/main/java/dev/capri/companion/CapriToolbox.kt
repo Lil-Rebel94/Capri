@@ -88,6 +88,18 @@ object CapriToolbox {
             "Potential future actions such as opening approved settings or launching apps.",
             CapriToolStatus.PLANNED,
             "Destructive, financial, security-sensitive, or externally visible actions need explicit safeguards."
+        ),
+        CapriTool(
+            "self_extension", "Developer tools", "Build missing tools",
+            "Draft a tool specification when a capability is missing, then implement, test, review capabilities, and install through a controlled pipeline.",
+            CapriToolStatus.PLANNED,
+            "This build contains the staged proposal model, not an autonomous code generator or runtime installer. Generated code must be tested and sandboxed before execution."
+        ),
+        CapriTool(
+            "tool_validation", "Developer tools", "Test and validate extensions",
+            "Future isolated build workers will run tests, static checks, and compatibility checks before a new tool can be installed.",
+            CapriToolStatus.PLANNED,
+            "A model's claim that code works is not proof; the trusted build system must produce the test evidence."
         )
     )
 
