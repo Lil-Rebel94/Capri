@@ -1,0 +1,98 @@
+package dev.capri.companion
+
+/**
+ * A truthful capability inventory for Capri's tool router.
+ *
+ * Status describes what this build can actually do, not a promise that Android
+ * will grant access. OS-protected operations must use their official consent UI.
+ */
+enum class CapriToolStatus(val label: String) {
+    AVAILABLE("Available in this build"),
+    USER_ACTION_REQUIRED("Android/user approval required"),
+    PLANNED("Planned; not implemented")
+}
+
+data class CapriTool(
+    val id: String,
+    val category: String,
+    val name: String,
+    val description: String,
+    val status: CapriToolStatus,
+    val approvalBoundary: String
+)
+
+object CapriToolbox {
+    val tools = listOf(
+        CapriTool(
+            "speech_output", "Voice", "Speak replies",
+            "Read Capri's replies aloud using the installed Android text-to-speech engine.",
+            CapriToolStatus.AVAILABLE,
+            "Can be stopped by the user at any time."
+        ),
+        CapriTool(
+            "brain_gateway", "AI brain", "Hosted brain connector",
+            "Send chat to a configured HTTPS gateway using a session token.",
+            CapriToolStatus.AVAILABLE,
+            "Requires a configured gateway and token; requests leave the phone."
+        ),
+        CapriTool(
+            "local_notes", "Memory", "Explicit local notes",
+            "Save, review, and clear notes entered by the user on this device.",
+            CapriToolStatus.AVAILABLE,
+            "Only notes deliberately entered are saved."
+        ),
+        CapriTool(
+            "display_inventory", "Displays", "Detect connected displays",
+            "Enumerate displays exposed to Android and report their basic properties.",
+            CapriToolStatus.PLANNED,
+            "Android only exposes displays available to this app; this does not discover arbitrary nearby screens."
+        ),
+        CapriTool(
+            "system_cast_picker", "Displays", "Open system cast controls",
+            "Open Android's cast/display settings so the user can select a supported destination.",
+            CapriToolStatus.USER_ACTION_REQUIRED,
+            "Android/Samsung controls destination selection and any screen-mirroring approval."
+        ),
+        CapriTool(
+            "dex_desktop", "Displays", "Samsung DeX window support",
+            "Run in a resizable window when the device and user start a supported DeX session.",
+            CapriToolStatus.USER_ACTION_REQUIRED,
+            "Capri cannot silently start DeX or turn DeX into extra CPU/GPU power."
+        ),
+        CapriTool(
+            "media_projection", "Screen", "Screen capture or sharing",
+            "Potential future screen-sharing tools for user-approved workflows.",
+            CapriToolStatus.PLANNED,
+            "Android requires system-mediated consent for each MediaProjection session; no silent bypass."
+        ),
+        CapriTool(
+            "accessibility", "Automation", "Accessibility-assisted UI actions",
+            "Potential future UI automation for explicitly enabled, user-configured workflows.",
+            CapriToolStatus.PLANNED,
+            "Requires the user to enable an accessibility service in Android Settings; scope must be visible and revocable."
+        ),
+        CapriTool(
+            "nearby_devices", "Connectivity", "Nearby-device discovery",
+            "Potential future Bluetooth/Wi-Fi discovery for compatible devices.",
+            CapriToolStatus.PLANNED,
+            "Requires Android permissions and often pairing or confirmation on the target device."
+        ),
+        CapriTool(
+            "file_picker", "Files", "User-selected file access",
+            "Potential future import/export using Android's document picker.",
+            CapriToolStatus.PLANNED,
+            "Access should be limited to files the user selects, unless a separately granted Android permission applies."
+        ),
+        CapriTool(
+            "device_actions", "Device controls", "Allowlisted device actions",
+            "Potential future actions such as opening approved settings or launching apps.",
+            CapriToolStatus.PLANNED,
+            "Destructive, financial, security-sensitive, or externally visible actions need explicit safeguards."
+        )
+    )
+
+    fun byCategory(): Map<String, List<CapriTool>> =
+        tools.groupBy { it.category }
+
+    fun find(id: String): CapriTool? = tools.firstOrNull { it.id == id }
+}
