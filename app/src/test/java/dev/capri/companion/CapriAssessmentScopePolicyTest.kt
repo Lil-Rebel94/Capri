@@ -58,6 +58,23 @@ class CapriAssessmentScopePolicyTest {
         ).allowed)
     }
 
+    @Test fun boundaryProbeRequiresLabScopeAndPerRunConfirmation() {
+        assertFalse(CapriAssessmentScopePolicy.authorize(
+            scope, "192.168.1.50", 443,
+            CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE, 500
+        ).allowed)
+        assertTrue(CapriAssessmentScopePolicy.authorize(
+            scope, "192.168.1.50", 443,
+            CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE, 500,
+            explicitRunConfirmation = true
+        ).allowed)
+        assertFalse(CapriAssessmentScopePolicy.authorize(
+            scope.copy(labOnly = false), "192.168.1.50", 443,
+            CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE, 500,
+            explicitRunConfirmation = true
+        ).allowed)
+    }
+
     @Test fun rejectsWildcardCidrAndMalformedHosts() {
         assertTrue(CapriAssessmentScopePolicy.validate(scope.copy(hosts = setOf("*"))).isNotEmpty())
         assertTrue(CapriAssessmentScopePolicy.validate(scope.copy(hosts = setOf("192.168.1.0/24"))).isNotEmpty())
