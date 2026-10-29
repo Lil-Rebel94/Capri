@@ -2,6 +2,11 @@ package dev.capri.companion
 
 import android.app.Activity
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.app.PendingIntent
+import android.hardware.usb.UsbDevice
 import android.provider.Settings
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -36,6 +41,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
     private lateinit var chatStatus: TextView
+    private lateinit var usbStatus: TextView
+    private var usbReceiverRegistered = false
+    private val usbPermissionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != ACTION_USB_PERMISSION) return
+            val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+            val device = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+            }
+            usbStatus.text = when {
+                device == null -> "USB permission response had no device details. Scan again."
+                granted -> "USB access granted for ${device.vendorId}:${device.productId}. Capri can inspect exposed interfaces; control still depends on a supported device protocol."
+                else -> "USB access was denied. No device data was opened."
+            }
+        }
+    }
     private val chatMessages = mutableListOf<JSONObject>()
     @Volatile private var chatRequestInProgress = false
 
@@ -189,6 +213,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 })
             }
         }
+        content.addView(TextView(this).apply {
+            text = "USB DEVICE ACCESS"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Inspect USB devices physically connected to this phone. Android permission is requested per device; actual control depends on a compatible protocol or driver."
+            textSize = 14f
+        })
+        usbStatus = TextView(this).apply {
+            text = "USB scan has not run yet."; textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(usbStatus)
+        content.addView(Button(this).apply {
+            text = "Scan connected USB devices"
+            setOnClickListener { scanUsbDevices() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Request access to a USB device"
+            setOnClickListener { requestUsbAccess() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
         content.addView(Button(this).apply {
             text = "Open Android cast / display controls"
             setOnClickListener {
@@ -241,6 +287,47 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         showProfanityStyle(selectedProfanityStyle)
         refreshMemoryHistory()
         speech = TextToSpeech(this, this)
+        val usbFilter = IntentFilter(ACTION_USB_PERMISSION)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(usbPermissionReceiver, usbFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(usbPermissionReceiver, usbFilter)
+        }
+        usbReceiverRegistered = true
+    }
+
+    private fun scanUsbDevices() {
+        val devices = runCatching { CapriUsbInspector.devices(this) }.getOrElse {
+            usbStatus.text = "USB inspection failed: ${it.javaClass.simpleName}"
+            return
+        }
+        usbStatus.text = if (devices.isEmpty()) {
+            "No USB host devices are currently attached. Use a USB-OTG adapter where needed."
+        } else {
+            devices.joinToString("\\n\\n") { device ->
+                "${device.displayName()}\\nName: ${device.deviceName}\\nInterfaces: ${device.interfaceSummary}"
+            } + "\\n\\nThis is inventory only. A device-specific protocol is required to operate it."
+        }
+    }
+
+    private fun requestUsbAccess() {
+        val manager = getSystemService(Context.USB_SERVICE) as UsbManager
+        val device = manager.deviceList.values.firstOrNull { !manager.hasPermission(it) }
+        if (device == null) {
+            usbStatus.text = if (manager.deviceList.isEmpty()) {
+                "No USB devices are attached."
+            } else {
+                "Android has already granted access to all currently attached USB devices. Scan to inspect them."
+            }
+            return
+        }
+        val intent = PendingIntent.getBroadcast(
+            this, 4107, Intent(ACTION_USB_PERMISSION).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        usbStatus.text = "Waiting for Android's USB permission prompt for ${device.vendorId}:${device.productId}…"
+        CapriUsbInspector.requestAccess(this, device, intent)
     }
 
     override fun onInit(status: Int) {
@@ -489,11 +576,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         speech?.stop()
         speech?.shutdown()
         speech = null
+        if (usbReceiverRegistered) {
+            runCatching { unregisterReceiver(usbPermissionReceiver) }
+            usbReceiverRegistered = false
+        }
         super.onDestroy()
     }
 
     private companion object {
-        const val KEY_MODE = "selected_acting_mode"
+        const val ACTION_USB_PERMISSION = "dev.capri.companion.USB_PERMISSION"\n        const val KEY_MODE = "selected_acting_mode"
         const val KEY_PROFANITY = "selected_profanity_style"
         const val KEY_GATEWAY_URL = "capri_brain_gateway_url"
         const val MEMORY_PREFS = "capri_local_memory"
