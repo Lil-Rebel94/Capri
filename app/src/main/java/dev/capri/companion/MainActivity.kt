@@ -15,6 +15,8 @@ import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var sampleText: TextView
@@ -27,6 +29,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var selectedMode = ActingMode.GLEEFUL_MISCHIEF
     private var selectedProfanityStyle = ProfanityStyle.NATURAL
     private lateinit var profanityStatus: TextView
+    private lateinit var gatewayUrlInput: EditText
+    private lateinit var gatewayTokenInput: EditText
+    private lateinit var chatInput: EditText
+    private lateinit var chatHistory: TextView
+    private lateinit var chatStatus: TextView
+    private val chatMessages = mutableListOf<JSONObject>()
+    @Volatile private var chatRequestInProgress = false
 
     private val memory by lazy { getSharedPreferences(MEMORY_PREFS, MODE_PRIVATE) }
 
@@ -87,6 +96,69 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Stop speaking"
             setOnClickListener { speech?.stop() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        content.addView(TextView(this).apply {
+            text = "BRAIN GATEWAY"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Connect to your own hosted Capri brain. The server must use HTTPS. The gateway token stays in memory and is not saved by this app."
+            textSize = 14f
+        })
+        gatewayUrlInput = EditText(this).apply {
+            hint = "https://your-private-brain.example"
+            setSingleLine(true)
+            setText(getPreferences(MODE_PRIVATE).getString(KEY_GATEWAY_URL, ""))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        content.addView(gatewayUrlInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        gatewayTokenInput = EditText(this).apply {
+            hint = "Gateway access token (not saved)"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        content.addView(gatewayTokenInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Save brain address"
+            setOnClickListener {
+                val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
+                if (!endpoint.startsWith("https://", ignoreCase = true)) {
+                    chatStatus.text = "Use an HTTPS address. Capri will not send the token over plain HTTP."
+                } else {
+                    getPreferences(MODE_PRIVATE).edit().putString(KEY_GATEWAY_URL, endpoint).apply()
+                    chatStatus.text = "Brain address saved on this device. Enter the token for this session."
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        chatStatus = TextView(this).apply {
+            text = "Brain not connected. Enter a hosted gateway address and token to chat."
+            textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(chatStatus)
+        chatHistory = TextView(this).apply {
+            textSize = 16f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(chatHistory)
+        chatInput = EditText(this).apply {
+            hint = "Talk to Capri…"
+            minLines = 2
+            gravity = Gravity.TOP
+        }
+        content.addView(chatInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Send to Capri"
+            setOnClickListener { sendChatMessage() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Clear this conversation"
+            setOnClickListener {
+                chatMessages.clear()
+                chatHistory.text = ""
+                chatStatus.text = "This session's conversation was cleared."
+            }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         content.addView(TextView(this).apply {
@@ -163,6 +235,105 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         engine.speak(CapriPersonality.sample(selectedMode, selectedProfanityStyle), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
     }
 
+    private fun sendChatMessage() {
+        if (chatRequestInProgress) {
+            chatStatus.text = "Capri is still answering. Give her a second."
+            return
+        }
+        val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
+        val token = gatewayTokenInput.text.toString()
+        val text = chatInput.text.toString().trim()
+        if (!endpoint.startsWith("https://", ignoreCase = true)) {
+            chatStatus.text = "Set a valid HTTPS brain address first."
+            return
+        }
+        if (token.isBlank()) {
+            chatStatus.text = "Enter the gateway token. It is kept only in memory for this app session."
+            return
+        }
+        if (text.isBlank()) {
+            chatStatus.text = "Type a message first."
+            return
+        }
+        if (text.length > 32000) {
+            chatStatus.text = "That message is too long. Keep it under 32,000 characters."
+            return
+        }
+
+        val userMessage = JSONObject().put("role", "user").put("content", text)
+        val outgoing = JSONArray()
+        chatMessages.forEach { outgoing.put(JSONObject(it.toString())) }
+        outgoing.put(userMessage)
+        val payload = JSONObject()
+            .put("messages", outgoing)
+            .put("capri_profanity_style", selectedProfanityStyle.name)
+        val chatUrl = if (endpoint.endsWith("/v1/chat/completions")) endpoint
+            else "$endpoint/v1/chat/completions"
+        chatRequestInProgress = true
+        chatInput.isEnabled = false
+        chatStatus.text = "Sending securely to Capri's brain…"
+        Thread {
+            var answer: String? = null
+            var failure: String? = null
+            try {
+                val connection = URL(chatUrl).openConnection() as HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 95000
+                connection.doOutput = true
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.setRequestProperty("Accept", "application/json")
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val statusCode = connection.responseCode
+                val responseStream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+                val responseText = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (statusCode !in 200..299) {
+                    failure = when (statusCode) {
+                        401 -> "Gateway rejected the token. Check it and try again."
+                        413 -> "The gateway rejected this request because it was too large."
+                        503 -> "The gateway or brain provider is not configured yet."
+                        504 -> "The brain took too long to answer."
+                        else -> "Brain request failed (HTTP $statusCode)."
+                    }
+                } else {
+                    val json = JSONObject(responseText)
+                    answer = json.optJSONArray("choices")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("message")
+                        ?.optString("content")
+                        ?.takeIf { !it.isNullOrBlank() }
+                    if (answer == null) failure = "The brain returned a response format Capri could not read."
+                }
+                connection.disconnect()
+            } catch (_: Exception) {
+                failure = "Could not reach the brain. Check the HTTPS address and network connection."
+            }
+            runOnUiThread {
+                chatRequestInProgress = false
+                chatInput.isEnabled = true
+                if (answer != null) {
+                    chatMessages.add(userMessage)
+                    chatMessages.add(JSONObject().put("role", "assistant").put("content", answer))
+                    while (chatMessages.size > 40) chatMessages.removeAt(0)
+                    chatInput.text.clear()
+                    renderChatHistory()
+                    chatStatus.text = "Connected. Conversation stays in this app session; the gateway provider may process requests."
+                    if (speechReady) speech?.speak(answer, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
+                } else {
+                    chatStatus.text = failure ?: "Unknown brain error."
+                }
+            }
+        }.start()
+    }
+
+    private fun renderChatHistory() {
+        chatHistory.text = chatMessages.joinToString("\n\n") { message ->
+            val speaker = if (message.optString("role") == "assistant") "Capri" else "You"
+            "$speaker: ${message.optString("content")}"
+        }
+    }
+
     private fun saveMemoryNote() {
         val note = memoryInput.text.toString().trim()
         if (note.isEmpty()) {
@@ -207,6 +378,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private companion object {
         const val KEY_MODE = "selected_acting_mode"
         const val KEY_PROFANITY = "selected_profanity_style"
+        const val KEY_GATEWAY_URL = "capri_brain_gateway_url"
         const val MEMORY_PREFS = "capri_local_memory"
         const val KEY_MEMORIES = "explicit_notes"
         const val MAX_MEMORIES = 50
