@@ -6,18 +6,27 @@ import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var sampleText: TextView
     private lateinit var modeText: TextView
     private lateinit var speechStatus: TextView
+    private lateinit var memoryInput: EditText
+    private lateinit var memoryHistory: TextView
     private var speech: TextToSpeech? = null
     private var speechReady = false
     private var selectedMode = ActingMode.GLEEFUL_MISCHIEF
+
+    private val memory by lazy { getSharedPreferences(MEMORY_PREFS, MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,8 +52,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 20f; setPadding(0, padding, 0, padding)
         }
         speechStatus = TextView(this).apply {
-            text = "Preparing your device's speech engine…"
-            textSize = 14f
+            text = "Preparing your device's speech engine…"; textSize = 14f
         }
         content.addView(modeText)
         content.addView(sampleText)
@@ -64,8 +72,36 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { speech?.stop() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
+        content.addView(TextView(this).apply {
+            text = "LOCAL MEMORY"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Save a note for Capri. Notes stay on this device; this is explicit memory, not automatic learning."
+            textSize = 14f
+        })
+        memoryInput = EditText(this).apply {
+            hint = "A preference, reminder, or useful detail…"
+            minLines = 2; gravity = Gravity.TOP
+        }
+        content.addView(memoryInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Remember note"
+            setOnClickListener { saveMemoryNote() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Clear all local memories"
+            setOnClickListener {
+                memory.edit().remove(KEY_MEMORIES).apply()
+                refreshMemoryHistory()
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        memoryHistory = TextView(this).apply { textSize = 15f; setPadding(0, padding, 0, padding) }
+        content.addView(memoryHistory)
+
         setContentView(ScrollView(this).apply { addView(content) })
         showMode(selectedMode)
+        refreshMemoryHistory()
         speech = TextToSpeech(this, this)
     }
 
@@ -82,7 +118,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         } else {
             speechReady = false
-            speechStatus.text = "Speech engine unavailable. The acting modes still work as text."
+            speechStatus.text = "Speech engine unavailable. Acting modes still work as text."
         }
     }
 
@@ -102,6 +138,40 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         engine.speak(CapriPersonality.sample(selectedMode), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
     }
 
+    private fun saveMemoryNote() {
+        val note = memoryInput.text.toString().trim()
+        if (note.isEmpty()) {
+            memoryHistory.text = "Write a note first. Nothing was saved."
+            return
+        }
+        val existing = readMemories()
+        existing.put(JSONObject().put("text", note).put("createdAt", System.currentTimeMillis()))
+        while (existing.length() > MAX_MEMORIES) existing.remove(0)
+        memory.edit().putString(KEY_MEMORIES, existing.toString()).apply()
+        memoryInput.text.clear()
+        refreshMemoryHistory()
+    }
+
+    private fun readMemories(): JSONArray = runCatching {
+        JSONArray(memory.getString(KEY_MEMORIES, "[]"))
+    }.getOrDefault(JSONArray())
+
+    private fun refreshMemoryHistory() {
+        val memories = readMemories()
+        if (memories.length() == 0) {
+            memoryHistory.text = "No saved memories yet."
+            return
+        }
+        val formatter = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+        memoryHistory.text = (0 until memories.length()).mapNotNull { index ->
+            runCatching {
+                val item = memories.getJSONObject(index)
+                val time = formatter.format(Date(item.optLong("createdAt")))
+                "$time\n• ${item.optString("text")} "
+            }.getOrNull()
+        }.reversed().joinToString("\n\n")
+    }
+
     override fun onDestroy() {
         speech?.stop()
         speech?.shutdown()
@@ -111,5 +181,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private companion object {
         const val KEY_MODE = "selected_acting_mode"
+        const val MEMORY_PREFS = "capri_local_memory"
+        const val KEY_MEMORIES = "explicit_notes"
+        const val MAX_MEMORIES = 50
     }
 }
