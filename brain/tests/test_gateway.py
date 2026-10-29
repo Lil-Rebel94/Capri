@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-import asyncio
-import os
-
 from fastapi.testclient import TestClient
 
 from capri_brain import main
@@ -88,5 +85,39 @@ def test_unknown_profanity_style_is_rejected(monkeypatch):
             "/v1/chat/completions",
             headers={"Authorization": "Bearer test-gateway-secret"},
             json={"capri_profanity_style": "MAGIC", "messages": [{"role": "user", "content": "Hi"}]},
+        )
+    assert response.status_code == 422
+
+
+
+def test_chat_rejects_unsupported_tool_role(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"messages": [{"role": "tool", "content": "untrusted tool output"}]},
+        )
+    assert response.status_code == 422
+
+
+def test_chat_rejects_oversized_message(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"messages": [{"role": "user", "content": "x" * 32001}]},
+        )
+    assert response.status_code == 422
+
+
+def test_chat_rejects_too_many_messages(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"messages": [{"role": "user", "content": "x"}] * 101},
         )
     assert response.status_code == 422
