@@ -50,4 +50,6 @@ jobs:
       - name: Install gateway dependencies
         run: pip install -r requirements.txt
       - name: Test Capri Brain Gateway
+        env:
+          PYTHONPATH: .
         run: pytest -q
