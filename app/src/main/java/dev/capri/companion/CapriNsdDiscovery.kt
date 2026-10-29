@@ -1,0 +1,153 @@
+package dev.capri.companion
+
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Discovers advertised services on the current local network using Android NSD/mDNS.
+ * Lists advertisements only; it does not authenticate to or control discovered targets.
+ */
+class CapriNsdDiscovery(
+    context: Context,
+    private val onServiceFound: (CapriDiscoveredService) -> Unit,
+    private val onServiceLost: (CapriDiscoveredService) -> Unit = {},
+    private val onStatus: (String) -> Unit = {}
+) {
+    private val manager = context.applicationContext
+        .getSystemService(Context.NSD_SERVICE) as NsdManager
+    private val stopped = AtomicBoolean(false)
+    private val discovered = LinkedHashMap<String, CapriDiscoveredService>()
+    private val listeners = LinkedHashMap<String, NsdManager.DiscoveryListener>()
+
+    @Synchronized
+    fun start(serviceTypes: List<String> = DEFAULT_SERVICE_TYPES) {
+        check(!stopped.get()) { "This discovery session has already been stopped." }
+        require(serviceTypes.isNotEmpty()) { "At least one service type is required." }
+        require(serviceTypes.size <= MAX_SERVICE_TYPES) { "Too many service types requested." }
+
+        serviceTypes.distinct().forEach { type ->
+            require(type.matches(SERVICE_TYPE_PATTERN)) { "Invalid DNS-SD service type: $type" }
+            if (listeners.containsKey(type)) return@forEach
+
+            val listener = object : NsdManager.DiscoveryListener {
+                override fun onDiscoveryStarted(serviceType: String) {
+                    onStatus("Discovering $serviceType")
+                }
+
+                override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                    if (stopped.get()) return
+                    try {
+                        manager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
+                            override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                                onStatus("Could not resolve advertised service: $errorCode")
+                            }
+
+                            override fun onServiceResolved(info: NsdServiceInfo) {
+                                if (stopped.get()) return
+                                val item = CapriDiscoveredService(
+                                    name = info.serviceName.orEmpty(),
+                                    serviceType = info.serviceType.orEmpty(),
+                                    host = info.host?.hostAddress.orEmpty(),
+                                    port = info.port
+                                )
+                                if (item.host.isBlank() || item.port !in 1..65535) return
+                                val key = "\${item.name}|\${item.serviceType}|\${item.host}|\${item.port}"
+                                val inserted = synchronized(this@CapriNsdDiscovery) {
+                                    if (discovered.size >= MAX_RESULTS || discovered.containsKey(key)) {
+                                        false
+                                    } else {
+                                        discovered[key] = item
+                                        true
+                                    }
+                                }
+                                if (inserted) onServiceFound(item)
+                            }
+                        })
+                    } catch (error: RuntimeException) {
+                        onStatus("Service resolution unavailable: \${error.javaClass.simpleName}")
+                    }
+                }
+
+                override fun onServiceLost(serviceInfo: NsdServiceInfo) {
+                    val key = serviceKey(serviceInfo)
+                    val removed = synchronized(this@CapriNsdDiscovery) { discovered.remove(key) }
+                    if (removed != null) onServiceLost(removed)
+                }
+
+                override fun onDiscoveryStopped(serviceType: String) {
+                    onStatus("Stopped discovery for $serviceType")
+                }
+
+                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                    onStatus("Discovery failed for $serviceType: $errorCode")
+                    stopListener(serviceType, this)
+                }
+
+                override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+                    onStatus("Could not stop discovery for $serviceType: $errorCode")
+                    stopListener(serviceType, this)
+                }
+            }
+
+            listeners[type] = listener
+            try {
+                manager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
+            } catch (error: RuntimeException) {
+                listeners.remove(type)
+                onStatus("Could not start $type discovery: \${error.javaClass.simpleName}")
+            }
+        }
+    }
+
+    @Synchronized
+    fun snapshot(): List<CapriDiscoveredService> = discovered.values.toList()
+
+    @Synchronized
+    fun stop() {
+        if (!stopped.compareAndSet(false, true)) return
+        val active = listeners.toMap()
+        listeners.clear()
+        active.forEach { (type, listener) ->
+            try {
+                manager.stopServiceDiscovery(listener)
+            } catch (_: RuntimeException) {
+                onStatus("Discovery listener already stopped: $type")
+            }
+        }
+    }
+
+    private fun stopListener(type: String, listener: NsdManager.DiscoveryListener) {
+        synchronized(this) {
+            if (listeners[type] === listener) listeners.remove(type)
+        }
+        try {
+            manager.stopServiceDiscovery(listener)
+        } catch (_: RuntimeException) {
+            // Android may already have stopped this listener.
+        }
+    }
+
+    private fun serviceKey(info: NsdServiceInfo): String =
+        "\${info.serviceName.orEmpty()}|\${info.serviceType.orEmpty()}"
+
+    companion object {
+        const val MAX_RESULTS = 100
+        const val MAX_SERVICE_TYPES = 12
+        private val SERVICE_TYPE_PATTERN =
+            Regex("^_[a-zA-Z0-9-]{1,15}\\\\._tcp\\\\.$|^_[a-zA-Z0-9-]{1,15}\\\\._udp\\\\.$")
+
+        val DEFAULT_SERVICE_TYPES = listOf(
+            "_http._tcp.", "_https._tcp.", "_googlecast._tcp.", "_airplay._tcp.",
+            "_smb._tcp.", "_ssh._tcp.", "_ipp._tcp.", "_printer._tcp."
+        )
+    }
+}
+
+data class CapriDiscoveredService(
+    val name: String,
+    val serviceType: String,
+    val host: String,
+    val port: Int
+)
