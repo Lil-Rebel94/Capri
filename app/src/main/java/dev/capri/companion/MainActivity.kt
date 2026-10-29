@@ -1,6 +1,8 @@
 package dev.capri.companion
 
 import android.app.Activity
+import android.content.Intent
+import android.provider.Settings
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
@@ -164,6 +166,48 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 chatStatus.text = "This session's conversation was cleared."
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        content.addView(TextView(this).apply {
+            text = "CAPRI TOOLBOX"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Tools are listed honestly by current capability. Some actions can be prepared in advance, but Android and Samsung still control protected permissions, casting, pairing, and screen capture."
+            textSize = 14f
+        })
+        CapriToolbox.byCategory().forEach { (category, tools) ->
+            content.addView(TextView(this).apply {
+                text = category.uppercase(Locale.getDefault())
+                textSize = 16f
+                setPadding(0, padding / 2, 0, padding / 4)
+            })
+            tools.forEach { tool ->
+                content.addView(TextView(this).apply {
+                    text = "${tool.name} — ${tool.status.label}\n${tool.description}\nBoundary: ${tool.approvalBoundary}"
+                    textSize = 14f
+                    setPadding(0, padding / 4, 0, padding / 4)
+                })
+            }
+        }
+        content.addView(Button(this).apply {
+            text = "Open Android cast / display controls"
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Settings.ACTION_CAST_SETTINGS))
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_SETTINGS))
+                    } catch (_: Exception) {
+                        chatStatus.text = "Android Settings could not be opened from Capri."
+                    }
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(TextView(this).apply {
+            text = "Choose a destination in the system interface. Capri cannot secretly force mirroring onto a TV or bypass a device's approval screen."
+            textSize = 14f
+        })
+
 
         content.addView(TextView(this).apply {
             text = "LOCAL MEMORY"; textSize = 20f
