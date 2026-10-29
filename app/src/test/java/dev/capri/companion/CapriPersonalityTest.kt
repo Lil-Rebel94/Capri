@@ -11,15 +11,33 @@ class CapriPersonalityTest {
         assertEquals(3, samples.toSet().size)
         assertTrue(samples.all { it.isNotBlank() })
     }
+
     @Test fun modesCoverThreeIntendedActingStyles() {
         assertEquals(3, ActingMode.entries.size)
         assertNotEquals(CapriPersonality.sample(ActingMode.PLAYFUL_CURIOSITY),
             CapriPersonality.sample(ActingMode.QUIET_INTENSITY))
     }
+
     @Test fun voiceDirectionIsProviderIndependent() {
         val direction = CapriPersonality.voiceDirection
         assertTrue(direction.timbre.isNotBlank())
         assertTrue(direction.cadence.isNotBlank())
         assertTrue(direction.persona.isNotBlank())
+    }
+
+    @Test fun profanityStylesAreDistinctAndConfigurable() {
+        assertEquals(3, ProfanityStyle.entries.size)
+        assertTrue(ProfanityStyle.NATURAL.instruction.contains("freely"))
+        assertTrue(ProfanityStyle.UNFILTERED.instruction.contains("broad"))
+        assertNotEquals(ProfanityStyle.LIGHT.instruction, ProfanityStyle.UNFILTERED.instruction)
+    }
+
+    @Test fun systemPromptIncludesSelectedLanguageStyleAndVoiceExamples() {
+        val natural = CapriSystemPrompt.build(ProfanityStyle.NATURAL)
+        val unfiltered = CapriSystemPrompt.build(ProfanityStyle.UNFILTERED)
+        assertTrue(natural.contains(ProfanityStyle.NATURAL.instruction))
+        assertTrue(unfiltered.contains(ProfanityStyle.UNFILTERED.instruction))
+        assertTrue(natural.contains("fucking fun"))
+        assertTrue(natural.contains("JUDGMENT AND TRUST"))
     }
 }
