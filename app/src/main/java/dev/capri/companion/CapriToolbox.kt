@@ -114,6 +114,18 @@ object CapriToolbox {
             "USB connection alone does not grant unrestricted access. The target must expose a supported protocol; Android-device ADB requires USB debugging and the target's authorization prompt."
         ),
         CapriTool(
+            "takeover_session_policy", "Device control", "Consent-bound takeover sessions",
+            "Create short-lived, device-specific control leases after explicit user approval and endpoint authentication; gate each requested operation by approved capability and risk level.",
+            CapriToolStatus.AVAILABLE,
+            "Authorization policy model only: no device-agent connection or remote command execution yet. Sensitive/destructive actions require separate per-action confirmation; the endpoint must enforce its own OS permissions."
+        ),
+        CapriTool(
+            "device_agent_control", "Device control", "Authenticated device administration",
+            "Planned paired agents for remote administration of enrolled Android, Windows, and Linux devices, including approved file, process, settings, and service operations.",
+            CapriToolStatus.PLANNED,
+            "Requires installing and pairing a compatible agent on each target. Administrative actions require target OS privileges and an active approved takeover lease; each device can revoke Capri independently."
+        ),
+        CapriTool(
             "netrunner_scope", "Security research", "Assessment scope policy",
             "Validate owner-defined, time-bounded exact host/port scopes and gate bounded TCP connection checks, passive checks, active checks, and lab validation.",
             CapriToolStatus.AVAILABLE,
