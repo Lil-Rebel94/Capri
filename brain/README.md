@@ -28,11 +28,12 @@ pytest
 
 ## API
 
-- `GET /health` — basic health check.
+- `GET /health` — basic unauthenticated health check; reveals no provider details.
+- `GET /v1/status` — requires the gateway bearer token; confirms required provider settings exist without returning secrets or model names. This is a configuration check, not a live upstream-provider test.
 - `POST /v1/chat/completions` — accepts a messages array, optional `capri_profanity_style` (`LIGHT`, `NATURAL`, `UNFILTERED`), optional temperature/max_tokens, and returns the upstream chat-completion response.
 - Send `Authorization: Bearer <CAPRI_GATEWAY_TOKEN>` to protected endpoints.
 
-The model name and upstream credentials are server-controlled; client-supplied system messages are ignored so they cannot accidentally replace Capri's character prompt. Streaming is intentionally rejected until implemented correctly.
+The model name and upstream credentials are server-controlled; client-supplied system messages are ignored so they cannot accidentally replace Capri's character prompt. Upstream error bodies and timeout details are not forwarded to clients. Streaming is intentionally rejected until implemented correctly.
 
 ## Security and current limits
 
