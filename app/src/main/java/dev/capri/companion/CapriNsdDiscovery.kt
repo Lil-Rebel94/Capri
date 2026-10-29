@@ -20,6 +20,9 @@ class CapriNsdDiscovery(
     private val stopped = AtomicBoolean(false)
     private val discovered = LinkedHashMap<String, CapriDiscoveredService>()
     private val listeners = LinkedHashMap<String, NsdManager.DiscoveryListener>()
+    private val pendingResolutions = ArrayDeque<NsdServiceInfo>()
+    private val pendingKeys = HashSet<String>()
+    private var resolutionInFlight = false
 
     @Synchronized
     fun start(serviceTypes: List<String> = DEFAULT_SERVICE_TYPES) {
@@ -38,34 +41,102 @@ class CapriNsdDiscovery(
 
                 override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                     if (stopped.get()) return
-                    try {
-                        manager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-                            override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
-                                onStatus("Could not resolve advertised service: " + errorCode)
-                            }
+                    val key = serviceKey(serviceInfo)
+                    synchronized(this@CapriNsdDiscovery) {
+                        if (discovered.size + pendingResolutions.size >= MAX_RESULTS ||
+                            !pendingKeys.add(key)) return
+                        pendingResolutions.addLast(serviceInfo)
+                    }
+                    resolveNext() 
+                }
 
-                            override fun onServiceResolved(info: NsdServiceInfo) {
-                                if (stopped.get()) return
-                                val item = CapriDiscoveredService(
-                                    name = info.serviceName.orEmpty(),
-                                    serviceType = info.serviceType.orEmpty(),
-                                    host = info.host?.hostAddress.orEmpty(),
-                                    port = info.port
-                                )
-                                if (item.host.isBlank() || item.port !in 1..65535) return
-                                val key = item.name + "|" + item.serviceType + "|" + item.host + "|" + item.port
-                                val inserted = synchronized(this@CapriNsdDiscovery) {
-                                    if (discovered.size >= MAX_RESULTS || discovered.containsKey(key)) {
-                                        false
-                                    } else {
-                                        discovered[key] = item
-                                        true
-                                    }
-                                }
-                                if (inserted) onServiceFound(item)
-                            }
-                        })
-                    } catch (error: RuntimeException) {
+                override fun onServiceLost(serviceInfo: NsdServiceInfo) {
+                    val key = serviceKey(serviceInfo)
+                    val removed = synchronized(this@CapriNsdDiscovery) {
+                        pendingKeys.remove(key)
+                        pendingResolutions.removeAll { serviceKey(it) == key }
+                        val prefix = key + "|"
+                        val entry = discovered.entries.firstOrNull { it.key.startsWith(prefix) }
+                        if (entry == null) null else discovered.remove(entry.key)
+                    }
+                    if (removed != null) onServiceLost(removed)
+                }
+
+                override fun onDiscoveryStopped(serviceType: String) {
+                    onStatus("Stopped discovery for " + serviceType)
+                }
+
+                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                    onStatus("Discovery failed for " + serviceType + ": " + errorCode)
+                    stopListener(serviceType, this)
+                }
+
+                override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+                    onStatus("Could not stop discovery for " + serviceType + ": " + errorCode)
+                    stopListener(serviceType, this)
+                }
+            }
+
+            listeners[type] = listener
+            try {
+                manager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
+            } catch (error: RuntimeException) {
+                listeners.remove(type)
+                onStatus("Could not start " + type + " discovery: " + error.javaClass.simpleName)
+            }
+        }
+    }
+
+    private fun resolveNext() {
+        val next = synchronized(this) {
+            if (stopped.get() || resolutionInFlight) return
+            val item = pendingResolutions.pollFirst() ?: return
+            resolutionInFlight = true
+            item
+        }
+        try {
+            manager.resolveService(next, object : NsdManager.ResolveListener {
+            override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                synchronized(this@CapriNsdDiscovery) {
+                    pendingKeys.remove(serviceKey(info))
+                    resolutionInFlight = false
+                }
+                onStatus("Could not resolve advertised service: " + errorCode)
+                resolveNext()
+            }
+
+            override fun onServiceResolved(info: NsdServiceInfo) {
+                val item = CapriDiscoveredService(
+                    name = info.serviceName.orEmpty(),
+                    serviceType = info.serviceType.orEmpty(),
+                    host = info.host?.hostAddress.orEmpty(),
+                    port = info.port
+                )
+                synchronized(this@CapriNsdDiscovery) {
+                    pendingKeys.remove(serviceKey(info))
+                    resolutionInFlight = false
+                    if (!stopped.get() && item.host.isNotBlank() && item.port in 1..65535) {
+                        val key = item.name + "|" + item.serviceType + "|" + item.host + "|" + item.port
+                        if (discovered.size < MAX_RESULTS && !discovered.containsKey(key)) {
+                            discovered[key] = item
+                            onServiceFound(item)
+                        }
+                    }
+                }
+                resolveNext()
+            }
+        })
+        } catch (error: RuntimeException) {
+            synchronized(this) {
+                pendingKeys.remove(serviceKey(next))
+                resolutionInFlight = false
+            }
+            onStatus("Service resolution unavailable: " + error.javaClass.simpleName)
+            resolveNext()
+        }
+    }
+
+ {
                         onStatus("Service resolution unavailable: " + error.javaClass.simpleName)
                     }
                 }
