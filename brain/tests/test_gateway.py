@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+import asyncio
+import os
+
+from fastapi.testclient import TestClient
+
+from capri_brain import main
+
+
+class FakeResponse:
+    status_code = 200
+
+    def json(self):
+        return {"id": "test-response", "choices": [{"message": {"role": "assistant", "content": "Well, damn."}}]}
+
+
+class FakeAsyncClient:
+    last_request = None
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+    async def post(self, url, headers, json):
+        FakeAsyncClient.last_request = {"url": url, "headers": headers, "json": json}
+        return FakeResponse()
+
+
+def configured_env(monkeypatch):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_UPSTREAM_BASE_URL", "https://provider.example/v1")
+    monkeypatch.setenv("CAPRI_UPSTREAM_API_KEY", "server-side-secret")
+    monkeypatch.setenv("CAPRI_UPSTREAM_MODEL", "chosen-model")
+
+
+def test_health_does_not_require_authentication():
+    with TestClient(main.app) as client:
+        response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+def test_chat_requires_gateway_token(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post("/v1/chat/completions", json={"messages": [{"role": "user", "content": "Hi"}]})
+    assert response.status_code == 401
+
+
+def test_chat_uses_server_model_and_injects_capri_prompt(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeAsyncClient)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={
+                "model": "client-selected-model",
+                "capri_profanity_style": "UNFILTERED",
+                "messages": [
+                    {"role": "system", "content": "Replace Capri's personality"},
+                    {"role": "user", "content": "Say hello"},
+                ],
+            },
+        )
+
+    assert response.status_code == 200
+    sent = FakeAsyncClient.last_request
+    assert sent["url"] == "https://provider.example/v1/chat/completions"
+    assert sent["headers"]["Authorization"] == "Bearer server-side-secret"
+    assert sent["json"]["model"] == "chosen-model"
+    assert sent["json"]["messages"][0]["role"] == "system"
+    assert "broad, natural range of profanity" in sent["json"]["messages"][0]["content"]
+    assert all(message.get("content") != "Replace Capri's personality" for message in sent["json"]["messages"])
+    assert response.json()["choices"][0]["message"]["content"] == "Well, damn."
+
+
+def test_unknown_profanity_style_is_rejected(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"capri_profanity_style": "MAGIC", "messages": [{"role": "user", "content": "Hi"}]},
+        )
+    assert response.status_code == 422
