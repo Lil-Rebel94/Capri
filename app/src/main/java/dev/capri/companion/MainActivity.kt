@@ -246,7 +246,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val healthUrl = if (endpoint.endsWith("/health")) endpoint else "$endpoint/health"
-        chatStatus.text = "Checking gateway reachability…"
+        val token = gatewayTokenInput.text.toString().trim()
+        chatStatus.text = "Checking gateway and brain setup…"
         Thread {
             var result = "Could not reach the gateway. Check the address and network."
             var connection: HttpURLConnection? = null
@@ -260,10 +261,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
                     ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 val health = if (code in 200..299) runCatching { JSONObject(body).optString("service") }.getOrNull() else null
-                result = if (health == "capri-brain-gateway") {
-                    "Gateway reachable over HTTPS. This does not yet verify the token or upstream AI provider."
+                connection.disconnect()
+                connection = null
+                if (health == "capri-brain-gateway") {
+                    if (token.isBlank()) {
+                        result = "Gateway reachable over HTTPS. Enter the token to test authentication and provider setup."
+                    } else {
+                        val statusUrl = if (endpoint.endsWith("/health")) endpoint.removeSuffix("/health") + "/v1/status"
+                            else "$endpoint/v1/status"
+                        connection = URL(statusUrl).openConnection() as HttpURLConnection
+                        connection.requestMethod = "GET"
+                        connection.connectTimeout = 8000
+                        connection.readTimeout = 8000
+                        connection.setRequestProperty("Authorization", "Bearer $token")
+                        connection.setRequestProperty("Accept", "application/json")
+                        val statusCode = connection.responseCode
+                        val statusBody = (if (statusCode in 200..299) connection.inputStream else connection.errorStream)
+                            ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                        result = when (statusCode) {
+                            200 -> if (runCatching { JSONObject(statusBody).optString("status") }.getOrNull() == "ready")
+                                "Gateway, token, and provider configuration all look ready."
+                                else "Gateway responded, but the setup status was not recognized."
+                            401 -> "Gateway reachable, but the token was rejected."
+                            503 -> "Gateway reachable and token accepted, but the provider is not configured."
+                            else -> "Gateway setup check failed (HTTP $statusCode)."
+                        }
+                    }
                 } else {
-                    "Gateway responded (HTTP $code), but its health response was not recognized."
+                    result = "Gateway responded (HTTP $code), but its health response was not recognized."
                 }
             } catch (_: Exception) {
                 // Keep diagnostics free of URLs, tokens, and server error bodies.
