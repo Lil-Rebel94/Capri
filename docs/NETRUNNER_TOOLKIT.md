@@ -54,7 +54,7 @@ These are integration candidates, not dependencies currently installed in Capri.
 
 - [x] Define capability families and test-scope requirements.
 - [x] Add a pure Kotlin scope-policy model and unit tests.
-- [ ] Add local network discovery and bounded service checks.
+- [x] Add bounded Android NSD/mDNS service-advertisement discovery (UI integration and on-device validation remain); [ ] add scoped host/service checks and remaining discovery adapters.
 - [x] Add a lab-only network-boundary-probe authorization class; actual probe execution beyond the existing single TCP check remains future work.
 - [ ] Add evidence/finding storage and report UI.
 - [ ] Add passive web assessment integration.
