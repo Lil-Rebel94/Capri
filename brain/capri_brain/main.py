@@ -67,7 +67,7 @@ app.add_middleware(RequestBodyLimitMiddleware, max_bytes=MAX_REQUEST_BODY_BYTES)
 class ChatMessage(BaseModel):
     """Bounded text-only chat message accepted from the mobile client."""
 
-    role: Literal["user", "assistant"]
+    role: Literal["system", "user", "assistant"]
     content: str = Field(min_length=1, max_length=32000)
 
 
@@ -123,7 +123,9 @@ async def chat_completions(
     # messages so clients cannot accidentally erase Capri's base character prompt.
     messages = [{"role": "system", "content": system_prompt}]
     for message in request.messages:
-        # Pydantic has already restricted roles and bounded message content.
+        # Ignore client system messages so they cannot replace Capri's prompt.
+        if message.role == "system":
+            continue
         messages.append(message.model_dump())
 
     payload: dict[str, Any] = {"model": model, "messages": messages}
