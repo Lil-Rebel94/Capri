@@ -22,6 +22,11 @@ Capri is an Android-first companion prototype. This repository is the source of 
 
 See [`docs/DEVICE_EXTENSION_ARCHITECTURE.md`](docs/DEVICE_EXTENSION_ARCHITECTURE.md) for the multi-device capability model and roadmap covering USB, Android devices, PCs, TVs, Bluetooth, and local-network devices. It distinguishes discovery from real control and records the permission, protocol, and safety requirements for each.
 
+
+## Persistent multi-device presence
+
+See [`docs/PRESENCE_NETWORK_ARCHITECTURE.md`](docs/PRESENCE_NETWORK_ARCHITECTURE.md) for the design of a secure Capri Presence Network: unique device pairing, persistent encrypted reconnects, independent simultaneous endpoints, synchronized live UI, and optional distributed task workers. The current code includes a bounded in-memory endpoint registry model and tests; it does **not** yet implement wireless pairing, network sessions, multi-device UI synchronization, a desktop agent, or distributed compute.
+
 ## Brain gateway
 
 See [`brain/README.md`](brain/README.md) for setup, environment variables, API behavior, and security limitations. Never put provider API keys in the Android app or commit real secrets.
