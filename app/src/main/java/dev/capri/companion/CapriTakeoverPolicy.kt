@@ -13,7 +13,8 @@ data class CapriDeviceAction(
 )
 
 /**
- * A persistent takeover authorization for one paired endpoint. Transport sessions may\n * reconnect indefinitely while this grant remains active; the owner can revoke it.
+ * A persistent takeover authorization for one paired endpoint. Transport sessions may
+ * reconnect indefinitely while this grant remains active; the owner can revoke it.
  *
  * This is an authorization model, not a transport or privilege-escalation mechanism.
  * The endpoint agent must independently authenticate the session and enforce its own
@@ -32,7 +33,8 @@ data class CapriTakeoverLease(
 ) {
     fun isActiveAt(nowEpochMillis: Long): Boolean =
         approvedByUser && endpointAuthenticated && !revoked &&
-            nowEpochMillis >= approvedAtEpochMillis &&\n            (expiresAtEpochMillis == null || nowEpochMillis < expiresAtEpochMillis)
+            nowEpochMillis >= approvedAtEpochMillis &&
+            (expiresAtEpochMillis == null || nowEpochMillis < expiresAtEpochMillis)
 }
 
 data class CapriTakeoverDecision(
@@ -41,7 +43,6 @@ data class CapriTakeoverDecision(
 )
 
 object CapriTakeoverPolicy {
-    const val MAX_LEASE_MILLIS = 30 * 60 * 1000L
     private val capabilityPattern = Regex("[a-z][a-z0-9_.-]{1,63}")
 
     fun createLease(
@@ -56,7 +57,8 @@ object CapriTakeoverPolicy {
         if (endpoint.validate().isNotEmpty()) return null
         if (!sessionId.matches(Regex("[a-zA-Z0-9_-]{8,80}"))) return null
         if (!userApproved || !endpointAuthenticated) return null
-        if (nowEpochMillis < 0 || (leaseMillis != null &&\n                (leaseMillis <= 0 || leaseMillis > Long.MAX_VALUE - nowEpochMillis))) return null
+        if (nowEpochMillis < 0 || (leaseMillis != null &&
+                (leaseMillis <= 0 || leaseMillis > Long.MAX_VALUE - nowEpochMillis))) return null
         if (requestedCapabilities.isEmpty() || requestedCapabilities.size > 32) return null
         if (requestedCapabilities.any { !it.matches(capabilityPattern) }) return null
         if (!endpoint.grantedCapabilities.containsAll(requestedCapabilities)) return null
