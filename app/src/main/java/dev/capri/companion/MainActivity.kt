@@ -305,9 +305,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         usbStatus.text = if (devices.isEmpty()) {
             "No USB host devices are currently attached. Use a USB-OTG adapter where needed."
         } else {
-            devices.joinToString("\\n\\n") { device ->
+            devices.joinToString("\n\n") { device ->
                 "${device.displayName()}\\nName: ${device.deviceName}\\nInterfaces: ${device.interfaceSummary}"
-            } + "\\n\\nThis is inventory only. A device-specific protocol is required to operate it."
+            } + "\n\nThis is inventory only. A device-specific protocol is required to operate it."
         }
     }
 
@@ -584,7 +584,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private companion object {
-        const val ACTION_USB_PERMISSION = "dev.capri.companion.USB_PERMISSION"\n        const val KEY_MODE = "selected_acting_mode"
+        const val ACTION_USB_PERMISSION = "dev.capri.companion.USB_PERMISSION"
+        const val KEY_MODE = "selected_acting_mode"
         const val KEY_PROFANITY = "selected_profanity_style"
         const val KEY_GATEWAY_URL = "capri_brain_gateway_url"
         const val MEMORY_PREFS = "capri_local_memory"
