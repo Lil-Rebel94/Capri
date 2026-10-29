@@ -19,4 +19,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
-dependencies { testImplementation("junit:junit:4.13.2") }
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    // Android's built-in org.json is a stub in local JVM tests; use a real implementation.
+    testImplementation("org.json:json:20240303")
+}
