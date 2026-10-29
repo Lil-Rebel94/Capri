@@ -32,6 +32,6 @@ class CapriToolboxTest {
         assertNotNull(CapriToolbox.find("speech_output"))
         assertNull(CapriToolbox.find("made_up_tool"))
         assertTrue(CapriToolbox.byCategory().containsKey("Displays"))
-        assertEquals(2, CapriToolbox.byCategory()["Displays"]?.size)
+        assertEquals(3, CapriToolbox.byCategory()["Displays"]?.size)
     }
 }
