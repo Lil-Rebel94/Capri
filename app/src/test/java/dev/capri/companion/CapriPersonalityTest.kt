@@ -12,6 +12,14 @@ class CapriPersonalityTest {
         assertTrue(samples.all { it.isNotBlank() })
     }
 
+    @Test fun profanityStylesProduceDistinctSamples() {
+        val samples = ProfanityStyle.entries.map { CapriPersonality.sample(ActingMode.GLEEFUL_MISCHIEF, it) }
+        assertEquals(3, samples.toSet().size)
+        assertTrue(samples[0].contains("fun") && !samples[0].contains("fuck"))
+        assertTrue(samples[1].contains("fucking"))
+        assertTrue(samples[2].contains("fucked-up"))
+    }
+
     @Test fun modesCoverThreeIntendedActingStyles() {
         assertEquals(3, ActingMode.entries.size)
         assertNotEquals(CapriPersonality.sample(ActingMode.PLAYFUL_CURIOSITY),
