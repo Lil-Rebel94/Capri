@@ -114,6 +114,36 @@ object CapriToolbox {
             "USB connection alone does not grant unrestricted access. The target must expose a supported protocol; Android-device ADB requires USB debugging and the target's authorization prompt."
         ),
         CapriTool(
+            "netrunner_scope", "Security research", "Assessment scope policy",
+            "Validate owner-defined, time-bounded exact host/port scopes and separate passive checks, active checks, and lab validation.",
+            CapriToolStatus.AVAILABLE,
+            "This build validates scope metadata only; it does not perform network scans or exploit tests. Lab validation requires a lab-only scope and per-run confirmation."
+        ),
+        CapriTool(
+            "network_discovery", "Security research", "Network and service discovery",
+            "Future bounded discovery of local hosts, exposed services, and protocol fingerprints.",
+            CapriToolStatus.PLANNED,
+            "Active probes require an exact, unexpired owner-defined scope. Discovery never expands the authorized target list."
+        ),
+        CapriTool(
+            "vulnerability_assessment", "Security research", "Configuration and vulnerability assessment",
+            "Future passive/configuration checks and advisory correlation with evidence-backed findings and remediation.",
+            CapriToolStatus.PLANNED,
+            "Checks are bounded by the assessment scope; exploit validation is separate and restricted to isolated lab targets."
+        ),
+        CapriTool(
+            "lab_validation", "Security research", "Controlled lab validation",
+            "Future validation against deliberately vulnerable or intentionally denied test services in an isolated lab.",
+            CapriToolStatus.PLANNED,
+            "Requires a lab-only scope, synthetic data, and explicit confirmation for each run. No stealth, persistence, credential theft, or propagation."
+        ),
+        CapriTool(
+            "packet_analysis", "Security research", "Packet and protocol analysis",
+            "Future inspection of user-provided captures or traffic visible through supported, permissioned interfaces.",
+            CapriToolStatus.PLANNED,
+            "Android does not expose arbitrary packet capture by default; capture requires a supported interface and applicable system/user permissions."
+        ),
+        CapriTool(
             "self_extension", "Developer tools", "Build missing tools",
             "Draft a tool specification when a capability is missing, then implement, test, review capabilities, and install through a controlled pipeline.",
             CapriToolStatus.PLANNED,
