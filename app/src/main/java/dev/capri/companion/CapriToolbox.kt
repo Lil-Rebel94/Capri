@@ -90,6 +90,18 @@ object CapriToolbox {
             "Destructive, financial, security-sensitive, or externally visible actions need explicit safeguards."
         ),
         CapriTool(
+            "usb_inventory", "USB devices", "Inspect connected USB devices",
+            "Enumerate USB devices attached to this phone and inspect exposed vendor/product IDs and interface descriptors.",
+            CapriToolStatus.AVAILABLE,
+            "Android grants USB host access per device after a system permission prompt. Inspection does not automatically provide a driver or permission to control every function."
+        ),
+        CapriTool(
+            "usb_device_control", "USB devices", "Operate compatible USB devices",
+            "Future protocol-specific control for supported USB peripherals and authorized Android Debug Bridge sessions.",
+            CapriToolStatus.PLANNED,
+            "USB connection alone does not grant unrestricted access. The target must expose a supported protocol; Android-device ADB requires USB debugging and the target's authorization prompt."
+        ),
+        CapriTool(
             "self_extension", "Developer tools", "Build missing tools",
             "Draft a tool specification when a capability is missing, then implement, test, review capabilities, and install through a controlled pipeline.",
             CapriToolStatus.PLANNED,
