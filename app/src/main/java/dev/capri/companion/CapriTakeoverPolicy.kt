@@ -56,7 +56,7 @@ object CapriTakeoverPolicy {
         if (endpoint.validate().isNotEmpty()) return null
         if (!sessionId.matches(Regex("[a-zA-Z0-9_-]{8,80}"))) return null
         if (!userApproved || !endpointAuthenticated) return null
-        if (nowEpochMillis < 0 || (leaseMillis != null && leaseMillis <= 0)) return null
+        if (nowEpochMillis < 0 || (leaseMillis != null &&\n                (leaseMillis <= 0 || leaseMillis > Long.MAX_VALUE - nowEpochMillis))) return null
         if (requestedCapabilities.isEmpty() || requestedCapabilities.size > 32) return null
         if (requestedCapabilities.any { !it.matches(capabilityPattern) }) return null
         if (!endpoint.grantedCapabilities.containsAll(requestedCapabilities)) return null
