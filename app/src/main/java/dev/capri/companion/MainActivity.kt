@@ -25,6 +25,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var speech: TextToSpeech? = null
     private var speechReady = false
     private var selectedMode = ActingMode.GLEEFUL_MISCHIEF
+    private var selectedProfanityStyle = ProfanityStyle.NATURAL
+    private lateinit var profanityStatus: TextView
 
     private val memory by lazy { getSharedPreferences(MEMORY_PREFS, MODE_PRIVATE) }
 
@@ -33,6 +35,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         selectedMode = runCatching {
             ActingMode.valueOf(getPreferences(MODE_PRIVATE).getString(KEY_MODE, null) ?: "")
         }.getOrDefault(ActingMode.GLEEFUL_MISCHIEF)
+        selectedProfanityStyle = runCatching {
+            ProfanityStyle.valueOf(getPreferences(MODE_PRIVATE).getString(KEY_PROFANITY, null) ?: "")
+        }.getOrDefault(ProfanityStyle.NATURAL)
 
         val padding = (20 * resources.displayMetrics.density).toInt()
         val content = LinearLayout(this).apply {
@@ -57,6 +62,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(modeText)
         content.addView(sampleText)
         content.addView(speechStatus)
+        content.addView(TextView(this).apply {
+            text = "LANGUAGE STYLE"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        profanityStatus = TextView(this).apply { textSize = 14f; setPadding(0, 0, 0, padding / 2) }
+        content.addView(profanityStatus)
+        ProfanityStyle.entries.forEach { style ->
+            content.addView(Button(this).apply {
+                text = "${style.label} — ${style.description}"
+                setOnClickListener { showProfanityStyle(style) }
+            }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
         ActingMode.entries.forEach { mode ->
             content.addView(Button(this).apply {
                 text = mode.label
@@ -126,7 +143,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         selectedMode = mode
         getPreferences(MODE_PRIVATE).edit().putString(KEY_MODE, mode.name).apply()
         modeText.text = mode.label + "\n" + mode.direction
-        sampleText.text = "“${CapriPersonality.sample(mode)}”"
+        sampleText.text = "“${CapriPersonality.sample(mode, selectedProfanityStyle)}”"
+    }
+
+    private fun showProfanityStyle(style: ProfanityStyle) {
+        selectedProfanityStyle = style
+        getPreferences(MODE_PRIVATE).edit().putString(KEY_PROFANITY, style.name).apply()
+        profanityStatus.text = "Selected: ${style.label}. ${style.description}. This changes the sample now and is saved for future brain integration."
+        sampleText.text = "“${CapriPersonality.sample(selectedMode, selectedProfanityStyle)}”"
     }
 
     private fun speakSelectedMode() {
@@ -135,7 +159,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             speechStatus.text = "Speech is not ready yet. Check Android Text-to-speech settings."
             return
         }
-        engine.speak(CapriPersonality.sample(selectedMode), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
+        engine.speak(CapriPersonality.sample(selectedMode, selectedProfanityStyle), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
     }
 
     private fun saveMemoryNote() {
@@ -181,6 +205,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private companion object {
         const val KEY_MODE = "selected_acting_mode"
+        const val KEY_PROFANITY = "selected_profanity_style"
         const val MEMORY_PREFS = "capri_local_memory"
         const val KEY_MEMORIES = "explicit_notes"
         const val MAX_MEMORIES = 50
