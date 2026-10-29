@@ -14,7 +14,7 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .personality import build_system_prompt
 
@@ -80,6 +80,13 @@ class ChatRequest(BaseModel):
     temperature: float | None = Field(default=None, ge=0, le=2)
     max_tokens: int | None = Field(default=None, ge=1, le=32768)
     stream: bool = False
+
+    @field_validator("capri_memory")
+    @classmethod
+    def validate_memory_note_lengths(cls, notes: list[str]) -> list[str]:
+        if any(len(note) > 1000 for note in notes):
+            raise ValueError("Each memory note must be 1000 characters or fewer.")
+        return notes
 
 
 def _require_gateway_token(authorization: str | None) -> None:
