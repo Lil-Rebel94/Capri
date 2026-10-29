@@ -40,4 +40,4 @@ The model name and upstream credentials are server-controlled; client-supplied s
 - Use a long random gateway token. The Android client must eventually store its token using Android Keystore-backed storage.
 - Keep `.env` and provider keys out of Git. Rotate any key that is accidentally committed.
 - The gateway does not store conversation history or long-term memories. The client must send relevant conversation context with each request.
-- This is a prototype, not yet connected to the Android app. Add rate limiting, request-size limits, provider/model health checks, and production deployment configuration before public exposure.
+- The Android app now has a basic HTTPS chat client, but a gateway must be deployed and configured before it can connect. The gateway caps raw request bodies at 1 MiB and individual text messages at 32,000 characters. Add rate limiting at a trusted proxy or shared limiter, provider/model health checks, and production deployment configuration before public exposure.
