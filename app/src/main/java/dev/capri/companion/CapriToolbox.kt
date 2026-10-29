@@ -72,6 +72,18 @@ object CapriToolbox {
             "Requires the user to enable an accessibility service in Android Settings; scope must be visible and revocable."
         ),
         CapriTool(
+            "presence_network", "Connectivity", "Persistent multi-device presence",
+            "Future secure pairing and simultaneous sessions that synchronize Capri presence across user-enrolled phones, tablets, PCs, and TVs.",
+            CapriToolStatus.PLANNED,
+            "Requires a Presence Hub, unique device identities, encrypted sessions, per-device grants, and independent revocation. Pairing is not implemented yet."
+        ),
+        CapriTool(
+            "compute_workers", "Distributed computing", "Delegate compatible workloads",
+            "Future scheduler for independent, benchmarked tasks on explicitly paired and capable devices.",
+            CapriToolStatus.PLANNED,
+            "Does not pool arbitrary CPU/GPU/RAM or make devices one computer. Each worker needs a compatible runtime and explicit task/data authorization."
+        ),
+        CapriTool(
             "nearby_devices", "Connectivity", "Nearby-device discovery",
             "Potential future Bluetooth/Wi-Fi discovery for compatible devices.",
             CapriToolStatus.PLANNED,
