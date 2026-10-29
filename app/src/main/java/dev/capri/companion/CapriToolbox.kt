@@ -115,9 +115,9 @@ object CapriToolbox {
         ),
         CapriTool(
             "netrunner_scope", "Security research", "Assessment scope policy",
-            "Validate owner-defined, time-bounded exact host/port scopes and separate passive checks, active checks, and lab validation.",
+            "Validate owner-defined, time-bounded exact host/port scopes and gate bounded TCP connection checks, passive checks, active checks, and lab validation.",
             CapriToolStatus.AVAILABLE,
-            "This build validates scope metadata only; it does not perform network scans or exploit tests. Lab validation requires a lab-only scope and per-run confirmation."
+            "This build can perform a single bounded TCP connection check only for an exact host/port in an active scope. It does not enumerate ports or exploit services. Lab validation requires a lab-only scope and per-run confirmation."
         ),
         CapriTool(
             "network_discovery", "Security research", "Network and service discovery",
