@@ -118,6 +118,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         setContentView(ScrollView(this).apply { addView(content) })
         showMode(selectedMode)
+        showProfanityStyle(selectedProfanityStyle)
         refreshMemoryHistory()
         speech = TextToSpeech(this, this)
     }
