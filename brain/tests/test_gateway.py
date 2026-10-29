@@ -43,6 +43,39 @@ def test_health_does_not_require_authentication():
     assert response.json()["status"] == "ok"
 
 
+def test_status_requires_gateway_token(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.get("/v1/status")
+    assert response.status_code == 401
+
+
+def test_status_reports_ready_without_leaking_configuration(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.get(
+            "/v1/status",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+        )
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "provider_configured": True}
+    assert "chosen-model" not in response.text
+    assert "server-side-secret" not in response.text
+
+
+def test_status_reports_missing_provider_configuration(monkeypatch):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.delenv("CAPRI_UPSTREAM_BASE_URL", raising=False)
+    monkeypatch.delenv("CAPRI_UPSTREAM_API_KEY", raising=False)
+    monkeypatch.delenv("CAPRI_UPSTREAM_MODEL", raising=False)
+    with TestClient(main.app) as client:
+        response = client.get(
+            "/v1/status",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+        )
+    assert response.status_code == 503
+
+
 def test_chat_requires_gateway_token(monkeypatch):
     configured_env(monkeypatch)
     with TestClient(main.app) as client:
