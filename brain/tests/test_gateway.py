@@ -121,3 +121,10 @@ def test_chat_rejects_too_many_messages(monkeypatch):
             json={"messages": [{"role": "user", "content": "x"}] * 101},
         )
     assert response.status_code == 422
+
+
+
+def test_gateway_rejects_oversized_raw_request_body():
+    with TestClient(main.app) as client:
+        response = client.post("/v1/chat/completions", content=b"x" * (main.MAX_REQUEST_BODY_BYTES + 1))
+    assert response.status_code == 413
