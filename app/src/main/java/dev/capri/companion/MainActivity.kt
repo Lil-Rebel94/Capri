@@ -312,14 +312,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             runOnUiThread {
                 chatRequestInProgress = false
                 chatInput.isEnabled = true
-                if (answer != null) {
+                val reply = answer
+                if (reply != null) {
                     chatMessages.add(userMessage)
-                    chatMessages.add(JSONObject().put("role", "assistant").put("content", answer))
+                    chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
                     while (chatMessages.size > 40) chatMessages.removeAt(0)
                     chatInput.text.clear()
                     renderChatHistory()
                     chatStatus.text = "Connected. Conversation stays in this app session; the gateway provider may process requests."
-                    if (speechReady) speech?.speak(answer, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
+                    if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
                 } else {
                     chatStatus.text = failure ?: "Unknown brain error."
                 }
