@@ -39,3 +39,10 @@ This remains an early prototype. The gateway exists but is not yet connected to 
 - Device actions should use an explicit capability allowlist and user approval.
 - Nearby-device discovery must respect Android permission and pairing rules; no bypassing encryption or access controls.
 - Voice provider must be replaceable and use a voice the project is authorized to use.
+
+
+### Connecting the Android app to a brain
+
+The Android prototype now includes a **Brain Gateway** chat section. To use it, deploy the gateway described in [brain/README.md](brain/README.md) behind HTTPS, configure the provider credentials on that server, then enter the HTTPS base address and gateway token in Capri. The address can be saved locally; the token is deliberately kept only in app memory and must be re-entered after restarting the app. Capri will reject plain HTTP rather than send a bearer token over an unencrypted connection.
+
+Chat currently uses a session-only conversation history (up to 40 messages), the selected profanity style, and the device's installed Android text-to-speech engine. It does not yet synchronize local notes to the brain, persist conversations, stream responses, or run as a background companion. The gateway must be reachable and configured before chat can work.
