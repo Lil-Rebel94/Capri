@@ -28,12 +28,12 @@ class CapriNsdDiscovery(
         require(serviceTypes.size <= MAX_SERVICE_TYPES) { "Too many service types requested." }
 
         serviceTypes.distinct().forEach { type ->
-            require(type.matches(SERVICE_TYPE_PATTERN)) { "Invalid DNS-SD service type: $type" }
+            require(type.matches(SERVICE_TYPE_PATTERN)) { "Invalid DNS-SD service type: " + type }
             if (listeners.containsKey(type)) return@forEach
 
             val listener = object : NsdManager.DiscoveryListener {
                 override fun onDiscoveryStarted(serviceType: String) {
-                    onStatus("Discovering $serviceType")
+                    onStatus("Discovering " + serviceType)
                 }
 
                 override fun onServiceFound(serviceInfo: NsdServiceInfo) {
@@ -41,7 +41,7 @@ class CapriNsdDiscovery(
                     try {
                         manager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                             override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
-                                onStatus("Could not resolve advertised service: $errorCode")
+                                onStatus("Could not resolve advertised service: " + errorCode)
                             }
 
                             override fun onServiceResolved(info: NsdServiceInfo) {
@@ -53,7 +53,7 @@ class CapriNsdDiscovery(
                                     port = info.port
                                 )
                                 if (item.host.isBlank() || item.port !in 1..65535) return
-                                val key = "\${item.name}|\${item.serviceType}|\${item.host}|\${item.port}"
+                                val key = item.name + "|" + item.serviceType + "|" + item.host + "|" + item.port
                                 val inserted = synchronized(this@CapriNsdDiscovery) {
                                     if (discovered.size >= MAX_RESULTS || discovered.containsKey(key)) {
                                         false
@@ -66,27 +66,30 @@ class CapriNsdDiscovery(
                             }
                         })
                     } catch (error: RuntimeException) {
-                        onStatus("Service resolution unavailable: \${error.javaClass.simpleName}")
+                        onStatus("Service resolution unavailable: " + error.javaClass.simpleName)
                     }
                 }
 
                 override fun onServiceLost(serviceInfo: NsdServiceInfo) {
-                    val key = serviceKey(serviceInfo)
-                    val removed = synchronized(this@CapriNsdDiscovery) { discovered.remove(key) }
+                    val prefix = serviceInfo.serviceName.orEmpty() + "|" + serviceInfo.serviceType.orEmpty() + "|"
+                    val removed = synchronized(this@CapriNsdDiscovery) {
+                        val entry = discovered.entries.firstOrNull { it.key.startsWith(prefix) }
+                        if (entry == null) null else discovered.remove(entry.key)
+                    }
                     if (removed != null) onServiceLost(removed)
                 }
 
                 override fun onDiscoveryStopped(serviceType: String) {
-                    onStatus("Stopped discovery for $serviceType")
+                    onStatus("Stopped discovery for " + serviceType)
                 }
 
                 override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                    onStatus("Discovery failed for $serviceType: $errorCode")
+                    onStatus("Discovery failed for " + serviceType + ": " + errorCode)
                     stopListener(serviceType, this)
                 }
 
                 override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
-                    onStatus("Could not stop discovery for $serviceType: $errorCode")
+                    onStatus("Could not stop discovery for " + serviceType + ": " + errorCode)
                     stopListener(serviceType, this)
                 }
             }
@@ -96,7 +99,7 @@ class CapriNsdDiscovery(
                 manager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
             } catch (error: RuntimeException) {
                 listeners.remove(type)
-                onStatus("Could not start $type discovery: \${error.javaClass.simpleName}")
+                onStatus("Could not start " + type + " discovery: " + error.javaClass.simpleName)
             }
         }
     }
@@ -113,7 +116,7 @@ class CapriNsdDiscovery(
             try {
                 manager.stopServiceDiscovery(listener)
             } catch (_: RuntimeException) {
-                onStatus("Discovery listener already stopped: $type")
+                onStatus("Discovery listener already stopped: " + type)
             }
         }
     }
@@ -129,14 +132,11 @@ class CapriNsdDiscovery(
         }
     }
 
-    private fun serviceKey(info: NsdServiceInfo): String =
-        "\${info.serviceName.orEmpty()}|\${info.serviceType.orEmpty()}"
-
     companion object {
         const val MAX_RESULTS = 100
         const val MAX_SERVICE_TYPES = 12
         private val SERVICE_TYPE_PATTERN =
-            Regex("^_[a-zA-Z0-9-]{1,15}\\\\._tcp\\\\.$|^_[a-zA-Z0-9-]{1,15}\\\\._udp\\\\.$")
+            Regex("^_[a-zA-Z0-9-]{1,15}\\._tcp\\.$|^_[a-zA-Z0-9-]{1,15}\\._udp\\.$")
 
         val DEFAULT_SERVICE_TYPES = listOf(
             "_http._tcp.", "_https._tcp.", "_googlecast._tcp.", "_airplay._tcp.",
