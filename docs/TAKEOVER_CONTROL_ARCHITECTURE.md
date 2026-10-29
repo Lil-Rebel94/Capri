@@ -79,3 +79,19 @@ Not implemented:
 - OS privilege provisioning or elevation flow.
 
 The next engineering milestone is a minimal authenticated agent for one target platform, starting with read-only status and a small reversible action set. The persistent pairing must survive reconnects and device restarts, while remaining revocable and independently enforced by the agent. Expand only after transport authentication, revocation, audit, and failure recovery are tested.
+
+## Footprint hygiene and authorized re-entry
+
+Capri must distinguish cleanup from concealment. After an authorized session ends, she should perform best-effort cleanup of temporary resources she created and is permitted to remove, then verify and report the result. Examples include closing sockets, stopping temporary helper processes, removing temporary files or test artifacts created by that session, releasing locks, and restoring configuration changes when the user requested restoration and the prior state was recorded. Cleanup must never delete or alter security logs, audit trails, monitoring records, ownership records, or evidence belonging to the target. If cleanup is unsupported, unsafe, incomplete, or denied, Capri reports that honestly rather than attempting to hide it.
+
+For convenient future access, Capri may establish a persistent, owner-approved pairing on an enrolled target. Re-entry must use a documented agent or supported management interface, device-specific cryptographic identity, encrypted mutual authentication, least-privilege capabilities, revocation, and target-side visibility. The target owner or administrator must be able to inspect and revoke the enrollment. Capri must not plant an undisclosed backdoor, disguise persistence, evade detection, erase traces of access, or misrepresent whether a session occurred. A persistent authorized pairing is a managed enrollment—not a covert backdoor.
+
+Session close-out sequence:
+1. Stop active operations and close transport sessions.
+2. Remove only Capri-created temporary artifacts that are explicitly safe and authorized to remove.
+3. Release acquired resources and restore only changes covered by a recorded rollback plan.
+4. Preserve target audit/security records and Capri's own action log.
+5. Verify cleanup where possible; mark each item complete, failed, or unverifiable.
+6. Keep or revoke the approved pairing according to the owner's enrollment choice; never silently create persistence.
+
+These requirements apply to all future platform agents, tool adapters, lab workflows, and self-extending capabilities.
