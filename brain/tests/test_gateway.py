@@ -146,3 +146,18 @@ def test_chat_rejects_too_many_memory_notes(monkeypatch):
             },
         )
     assert response.status_code == 422
+
+
+
+def test_chat_rejects_oversized_memory_note(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={
+                "messages": [{"role": "user", "content": "Hi"}],
+                "capri_memory": ["x" * 1001],
+            },
+        )
+    assert response.status_code == 422
