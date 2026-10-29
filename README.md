@@ -11,7 +11,12 @@ Capri is an Android-first companion prototype. This repository is the source of 
 - Configurable profanity style in the app: light, natural (default), or unfiltered. The selection persists across launches and changes both the on-screen sample and TTS preview.
 - Speech preview uses Android's installed Text-to-Speech engine; the actual voice and accent depend on the device's configured engine.
 - Explicit local memory notes can be saved and reviewed on-device. The prototype retains up to 50 notes and includes a clear-all control.
-- GitHub Actions is configured to run unit tests and build a debug APK.
+- Initial Python-based Capri Brain Gateway prototype lives in `brain/`. It routes authenticated requests to an OpenAI-compatible provider, keeps provider keys server-side, and applies Capri's selected profanity style to the system prompt.
+- GitHub Actions is configured to build/test Android and run gateway tests.
+
+## Brain gateway
+
+See [`brain/README.md`](brain/README.md) for setup, environment variables, API behavior, and security limitations. Never put provider API keys in the Android app or commit real secrets.
 
 ## Build locally
 
@@ -25,7 +30,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Current limitations
 
-This remains an early prototype. It does not yet include an LLM connection, automatic memory extraction, a background companion service, overlay avatar, or nearby-device discovery. The personality prompt is ready to be sent to a future model gateway, but it does not itself connect Capri to an AI model. The profanity selector currently changes the local sample and TTS preview; it will control live model replies once the brain gateway is connected. The memory feature only saves notes the user explicitly enters; it does not silently inspect other apps or device data. The speech preview does not clone any actor's voice and does not yet implement the project's eventual custom voice design.
+This remains an early prototype. The gateway exists but is not yet connected to the Android app, and it needs provider credentials plus a secure deployment to serve live replies. Automatic memory extraction, a background companion service, overlay avatar, and nearby-device discovery are not implemented. The Android profanity selector currently changes the local sample and TTS preview; the gateway accepts the same style setting for live model replies once the app is connected. The memory feature only saves notes the user explicitly enters; it does not silently inspect other apps or device data. The speech preview does not clone any actor's voice and does not yet implement the project's eventual custom voice design.
 
 ## Safety and privacy defaults
 
