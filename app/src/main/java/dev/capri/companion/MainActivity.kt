@@ -245,7 +245,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             chatStatus.text = "Enter an HTTPS gateway address first."
             return
         }
-        val healthUrl = if (endpoint.endsWith("/health")) endpoint else "$endpoint/health"
+        val healthUrl = CapriGatewayUrl.health(endpoint)
         val token = gatewayTokenInput.text.toString().trim()
         chatStatus.text = "Checking gateway and brain setup…"
         Thread {
@@ -267,8 +267,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (token.isBlank()) {
                         result = "Gateway reachable over HTTPS. Enter the token to test authentication and provider setup."
                     } else {
-                        val statusUrl = if (endpoint.endsWith("/health")) endpoint.removeSuffix("/health") + "/v1/status"
-                            else "$endpoint/v1/status"
+                        val statusUrl = CapriGatewayUrl.status(endpoint)
                         connection = URL(statusUrl).openConnection() as HttpURLConnection
                         connection.requestMethod = "GET"
                         connection.connectTimeout = 8000
@@ -340,8 +339,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .put("messages", outgoing)
             .put("capri_profanity_style", selectedProfanityStyle.name)
             .put("capri_memory", memoryForBrain)
-        val chatUrl = if (endpoint.endsWith("/v1/chat/completions")) endpoint
-            else "$endpoint/v1/chat/completions"
+        val chatUrl = CapriGatewayUrl.chat(endpoint)
         chatRequestInProgress = true
         chatInput.isEnabled = false
         chatStatus.text = "Sending securely to Capri's brain…"
