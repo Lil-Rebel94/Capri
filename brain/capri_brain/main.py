@@ -104,6 +104,19 @@ async def health() -> dict[str, str]:
     return {"status": "ok", "service": "capri-brain-gateway"}
 
 
+@app.get("/v1/status")
+async def gateway_status(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    """Authenticated setup check without revealing provider configuration values."""
+    _require_gateway_token(authorization)
+    configured = all(
+        os.getenv(key, "").strip()
+        for key in ("CAPRI_UPSTREAM_BASE_URL", "CAPRI_UPSTREAM_API_KEY", "CAPRI_UPSTREAM_MODEL")
+    )
+    if not configured:
+        raise HTTPException(status_code=503, detail="Brain provider is not configured.")
+    return {"status": "ready", "provider_configured": True}
+
+
 @app.post("/v1/chat/completions")
 async def chat_completions(
     request: ChatRequest,
