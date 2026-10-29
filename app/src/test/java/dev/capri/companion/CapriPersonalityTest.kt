@@ -49,3 +49,31 @@ class CapriPersonalityTest {
         assertTrue(natural.contains("JUDGMENT AND TRUST"))
     }
 }
+
+class CapriGatewayUrlTest {
+    @org.junit.Test fun baseAddressBuildsAllRoutes() {
+        val endpoint = "https://brain.example"
+        org.junit.Assert.assertEquals("https://brain.example/health", CapriGatewayUrl.health(endpoint))
+        org.junit.Assert.assertEquals("https://brain.example/v1/status", CapriGatewayUrl.status(endpoint))
+        org.junit.Assert.assertEquals("https://brain.example/v1/chat/completions", CapriGatewayUrl.chat(endpoint))
+    }
+
+    @org.junit.Test fun knownEndpointSuffixesNormalizeConsistently() {
+        val endpoints = listOf(
+            "https://brain.example/health",
+            "https://brain.example/v1/status",
+            "https://brain.example/v1/chat/completions",
+            "https://brain.example/"
+        )
+        endpoints.forEach { endpoint ->
+            org.junit.Assert.assertEquals("https://brain.example/health", CapriGatewayUrl.health(endpoint))
+            org.junit.Assert.assertEquals("https://brain.example/v1/status", CapriGatewayUrl.status(endpoint))
+            org.junit.Assert.assertEquals("https://brain.example/v1/chat/completions", CapriGatewayUrl.chat(endpoint))
+        }
+    }
+
+    @org.junit.Test fun normalizationTrimsWhitespaceAndTrailingSlashes() {
+        org.junit.Assert.assertEquals("https://brain.example/v1/status",
+            CapriGatewayUrl.status("  https://brain.example///  "))
+    }
+}
