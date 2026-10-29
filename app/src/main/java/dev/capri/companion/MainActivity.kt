@@ -264,9 +264,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val outgoing = JSONArray()
         chatMessages.forEach { outgoing.put(JSONObject(it.toString())) }
         outgoing.put(userMessage)
+        val savedMemory = readMemories()
+        val memoryForBrain = JSONArray()
+        for (index in 0 until savedMemory.length()) {
+            val note = savedMemory.optJSONObject(index)?.optString("text").orEmpty().trim()
+            if (note.isNotEmpty()) memoryForBrain.put(note.take(1000))
+        }
         val payload = JSONObject()
             .put("messages", outgoing)
             .put("capri_profanity_style", selectedProfanityStyle.name)
+            .put("capri_memory", memoryForBrain)
         val chatUrl = if (endpoint.endsWith("/v1/chat/completions")) endpoint
             else "$endpoint/v1/chat/completions"
         chatRequestInProgress = true
