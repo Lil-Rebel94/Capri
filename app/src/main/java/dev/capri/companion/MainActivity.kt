@@ -137,6 +137,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, padding / 2, 0, padding / 2)
         }
         content.addView(chatStatus)
+        content.addView(Button(this).apply {
+            text = "Test gateway connection"
+            setOnClickListener { testGatewayConnection() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         chatHistory = TextView(this).apply {
             textSize = 16f
             setPadding(0, padding / 2, 0, padding / 2)
@@ -235,6 +239,43 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         engine.speak(CapriPersonality.sample(selectedMode, selectedProfanityStyle), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
     }
 
+    private fun testGatewayConnection() {
+        val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
+        if (!endpoint.startsWith("https://", ignoreCase = true)) {
+            chatStatus.text = "Enter an HTTPS gateway address first."
+            return
+        }
+        val healthUrl = if (endpoint.endsWith("/health")) endpoint else "$endpoint/health"
+        chatStatus.text = "Checking gateway reachability…"
+        Thread {
+            var result = "Could not reach the gateway. Check the address and network."
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL(healthUrl).openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 8000
+                connection.readTimeout = 8000
+                connection.setRequestProperty("Accept", "application/json")
+                val code = connection.responseCode
+                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val health = if (code in 200..299) runCatching { JSONObject(body).optString("service") }.getOrNull() else null
+                result = if (health == "capri-brain-gateway") {
+                    "Gateway reachable over HTTPS. This does not yet verify the token or upstream AI provider."
+                } else {
+                    "Gateway responded (HTTP $code), but its health response was not recognized."
+                }
+            } catch (_: Exception) {
+                // Keep diagnostics free of URLs, tokens, and server error bodies.
+            } finally {
+                connection?.disconnect()
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) chatStatus.text = result
+            }
+        }.start()
+    }
+
     private fun sendChatMessage() {
         if (chatRequestInProgress) {
             chatStatus.text = "Capri is still answering. Give her a second."
@@ -317,6 +358,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 failure = "Could not reach the brain. Check the HTTPS address and network connection."
             }
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 chatRequestInProgress = false
                 chatInput.isEnabled = true
                 val reply = answer
