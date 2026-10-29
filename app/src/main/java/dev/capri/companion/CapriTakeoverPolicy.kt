@@ -13,7 +13,7 @@ data class CapriDeviceAction(
 )
 
 /**
- * A time-bounded takeover lease for one paired endpoint.
+ * A persistent takeover authorization for one paired endpoint. Transport sessions may\n * reconnect indefinitely while this grant remains active; the owner can revoke it.
  *
  * This is an authorization model, not a transport or privilege-escalation mechanism.
  * The endpoint agent must independently authenticate the session and enforce its own
@@ -25,14 +25,14 @@ data class CapriTakeoverLease(
     val endpointId: String,
     val approvedCapabilities: Set<String>,
     val approvedAtEpochMillis: Long,
-    val expiresAtEpochMillis: Long,
+    val expiresAtEpochMillis: Long? = null,
     val approvedByUser: Boolean,
     val endpointAuthenticated: Boolean,
     val revoked: Boolean = false
 ) {
     fun isActiveAt(nowEpochMillis: Long): Boolean =
         approvedByUser && endpointAuthenticated && !revoked &&
-            nowEpochMillis >= approvedAtEpochMillis && nowEpochMillis < expiresAtEpochMillis
+            nowEpochMillis >= approvedAtEpochMillis &&\n            (expiresAtEpochMillis == null || nowEpochMillis < expiresAtEpochMillis)
 }
 
 data class CapriTakeoverDecision(
@@ -49,14 +49,14 @@ object CapriTakeoverPolicy {
         sessionId: String,
         requestedCapabilities: Set<String>,
         nowEpochMillis: Long,
-        leaseMillis: Long,
+        leaseMillis: Long? = null,
         userApproved: Boolean,
         endpointAuthenticated: Boolean
     ): CapriTakeoverLease? {
         if (endpoint.validate().isNotEmpty()) return null
         if (!sessionId.matches(Regex("[a-zA-Z0-9_-]{8,80}"))) return null
         if (!userApproved || !endpointAuthenticated) return null
-        if (nowEpochMillis < 0 || leaseMillis !in 1..MAX_LEASE_MILLIS) return null
+        if (nowEpochMillis < 0 || (leaseMillis != null && leaseMillis <= 0)) return null
         if (requestedCapabilities.isEmpty() || requestedCapabilities.size > 32) return null
         if (requestedCapabilities.any { !it.matches(capabilityPattern) }) return null
         if (!endpoint.grantedCapabilities.containsAll(requestedCapabilities)) return null
@@ -66,7 +66,7 @@ object CapriTakeoverPolicy {
             endpointId = endpoint.deviceId,
             approvedCapabilities = requestedCapabilities.toSet(),
             approvedAtEpochMillis = nowEpochMillis,
-            expiresAtEpochMillis = nowEpochMillis + leaseMillis,
+            expiresAtEpochMillis = leaseMillis?.let { nowEpochMillis + it },
             approvedByUser = true,
             endpointAuthenticated = true
         )
