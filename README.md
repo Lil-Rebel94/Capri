@@ -31,6 +31,10 @@ See [`docs/CAPABILITY_DISCOVERY_AND_TOOL_ENGINEERING.md`](docs/CAPABILITY_DISCOV
 
 See [`docs/PRESENCE_NETWORK_ARCHITECTURE.md`](docs/PRESENCE_NETWORK_ARCHITECTURE.md) for the design of a secure Capri Presence Network: unique device pairing, persistent encrypted reconnects, independent simultaneous endpoints, synchronized live UI, and optional distributed task workers. The current code includes a bounded in-memory endpoint registry model and tests; it does **not** yet implement wireless pairing, network sessions, multi-device UI synchronization, a desktop agent, or distributed compute.
 
+## Consent-bound device takeover
+
+See [`docs/TAKEOVER_CONTROL_ARCHITECTURE.md`](docs/TAKEOVER_CONTROL_ARCHITECTURE.md) for Capri's planned authenticated device-agent control plane. The Kotlin takeover policy now models explicit user-approved, endpoint-authenticated, time-bounded leases and per-action risk checks. This is authorization logic only; remote agents, secure transport, and actual device administration are not yet implemented.
+
 ## Netrunner and security research
 
 See [`docs/NETRUNNER_TOOLKIT.md`](docs/NETRUNNER_TOOLKIT.md) for Capri's security-tool architecture: network visibility, service mapping, vulnerability assessment, protocol inspection, evidence-backed reporting, remediation, and controlled lab validation. The initial Kotlin scope-policy model enforces exact host/port/time/test-class scope and requires a lab-only scope plus per-run confirmation for exploit validation. No scanner or exploit runner is implemented yet.
