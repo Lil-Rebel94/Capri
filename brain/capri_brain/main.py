@@ -1,0 +1,106 @@
+"""Provider-independent, authenticated gateway for Capri's cloud brain.
+
+The gateway forwards chat requests to an OpenAI-compatible upstream. Secrets stay
+on the server; never embed upstream API keys in the Android APK.
+"""
+from __future__ import annotations
+
+import hmac
+import os
+from typing import Any
+
+import httpx
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from .personality import build_system_prompt
+
+app = FastAPI(title="Capri Brain Gateway", version="0.1.0")
+
+
+class ChatRequest(BaseModel):
+    messages: list[dict[str, Any]] = Field(min_length=1)
+    model: str | None = None
+    capri_profanity_style: str = "NATURAL"
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    max_tokens: int | None = Field(default=None, ge=1, le=32768)
+    stream: bool = False
+
+
+def _require_gateway_token(authorization: str | None) -> None:
+    expected = os.getenv("CAPRI_GATEWAY_TOKEN", "").strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail="Gateway authentication is not configured.")
+    scheme, _, supplied = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="Invalid gateway credentials.")
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    # Deliberately does not expose provider URLs, model names, or secret state.
+    return {"status": "ok", "service": "capri-brain-gateway"}
+
+
+@app.post("/v1/chat/completions")
+async def chat_completions(
+    request: ChatRequest,
+    authorization: str | None = Header(default=None),
+) -> JSONResponse:
+    _require_gateway_token(authorization)
+
+    base_url = os.getenv("CAPRI_UPSTREAM_BASE_URL", "").strip().rstrip("/")
+    api_key = os.getenv("CAPRI_UPSTREAM_API_KEY", "").strip()
+    model = os.getenv("CAPRI_UPSTREAM_MODEL", "").strip()
+    if not base_url or not api_key or not model:
+        raise HTTPException(
+            status_code=503,
+            detail="Brain provider is not configured. Set upstream URL, API key, and model on the server.",
+        )
+    if request.stream:
+        raise HTTPException(status_code=400, detail="Streaming is not supported by this initial gateway version.")
+
+    style = request.capri_profanity_style.upper()
+    try:
+        system_prompt = build_system_prompt(style)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Unknown Capri profanity style.") from None
+
+    # Keep the model selector under server control. Ignore client-supplied system
+    # messages so clients cannot accidentally erase Capri's base character prompt.
+    messages = [{"role": "system", "content": system_prompt}]
+    for message in request.messages:
+        role = message.get("role")
+        if role == "system":
+            continue
+        if role not in {"user", "assistant", "tool"}:
+            raise HTTPException(status_code=422, detail="Unsupported message role.")
+        messages.append(message)
+
+    payload: dict[str, Any] = {"model": model, "messages": messages}
+    if request.temperature is not None:
+        payload["temperature"] = request.temperature
+    if request.max_tokens is not None:
+        payload["max_tokens"] = request.max_tokens
+
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=10.0)) as client:
+            upstream = await client.post(
+                f"{base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json=payload,
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="Brain provider timed out.") from None
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="Brain provider could not be reached.") from None
+
+    if upstream.status_code >= 400:
+        # Do not forward raw upstream body; it may contain sensitive provider details.
+        raise HTTPException(status_code=502, detail=f"Brain provider returned HTTP {upstream.status_code}.")
+    try:
+        response_data = upstream.json()
+    except ValueError:
+        raise HTTPException(status_code=502, detail="Brain provider returned an invalid response.") from None
+    return JSONResponse(content=response_data)
