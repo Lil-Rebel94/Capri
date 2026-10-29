@@ -12,6 +12,7 @@ class CapriAssessmentScopePolicyTest {
         allowedTests = setOf(
             CapriAssessmentTestClass.PASSIVE_DISCOVERY,
             CapriAssessmentTestClass.ACTIVE_SERVICE_CHECK,
+            CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE,
             CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION
         ),
         startsAtEpochMillis = 100,
@@ -58,7 +59,7 @@ class CapriAssessmentScopePolicyTest {
         ).allowed)
     }
 
-    @Test fun boundaryProbeRequiresLabScopeAndPerRunConfirmation() {
+    @Test fun boundaryProbeNeedsLabScopeAndPerRunConfirmation() {
         assertFalse(CapriAssessmentScopePolicy.authorize(
             scope, "192.168.1.50", 443,
             CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE, 500
