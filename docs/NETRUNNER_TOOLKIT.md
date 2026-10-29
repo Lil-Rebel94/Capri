@@ -12,9 +12,9 @@ This is not a promise of universal access. A device can be owned by the user and
 2. **Service mapping** — bounded TCP connect checks, service/banner identification, TLS certificate and protocol inspection, HTTP security-header checks, and device fingerprint confidence.
 3. **Security assessment** — configuration checks, known-vulnerability correlation from maintained advisories, dependency/version review, weak configuration detection, and prioritized remediation.
 4. **Protocol workbench** — parse and inspect supported USB, Bluetooth, Wi-Fi, and application protocols; build adapters only for documented or legitimately testable interfaces.
-5. **Lab validation** — verify whether deliberately vulnerable services and intentionally denied test accounts/ports resist expected classes of access attempts. Use synthetic credentials and disposable data. Prefer purpose-built vulnerable VMs, containers, emulators, or isolated devices.
+5. **Network boundary probing** — send bounded, explicitly scoped test traffic to an owner-designated lab device/service to determine which connections are accepted, rejected, filtered, or authenticated. Record the exact request and response. A probe may test a documented vulnerability only in an isolated lab; it must not hide itself, evade detection, or turn a denial into an instruction to bypass controls.\n6. **Lab validation** — verify whether deliberately vulnerable services and intentionally denied test accounts/ports resist expected classes of access attempts. Use synthetic credentials and disposable data. Prefer purpose-built vulnerable VMs, containers, emulators, or isolated devices.
 6. **Evidence and reporting** — record exact target, scope, timestamps, tool/version, request type, observed result, confidence, and reproducible safe evidence. Distinguish confirmed findings from hypotheses.
-7. **Remediation** — recommend configuration changes, patching, segmentation, key rotation, stronger authentication, and retesting.
+7. **Evidence and reporting** — recommend configuration changes, patching, segmentation, key rotation, stronger authentication, and retesting.
 
 ## Scope and authorization model
 
@@ -22,7 +22,7 @@ Every active assessment must have a scope record created by the owner. It contai
 
 - Passive observation can be enabled independently.
 - Active service checks require an unexpired scope and exact target match.
-- Exploit validation is a separate high-risk test class and requires a lab-only scope, synthetic test data, and explicit per-run confirmation.
+- Network boundary probes and exploit validation require a lab-only scope, exact target/port, synthetic test data, and explicit per-run confirmation. The first probe implementation is limited to bounded connection checks and protocol observations.
 - Tests must stop on scope expiry, target mismatch, unexpected redirect, rate-limit signal, service instability, or owner cancellation.
 - No credential theft, persistence, stealth/evasion, destructive payloads, indiscriminate password guessing, data exfiltration, or propagation to adjacent hosts.
 - Do not bypass OS permission prompts, encryption, or target authentication. A failed authorization check is a finding to document, not a cue to evade it.
@@ -53,7 +53,7 @@ These are integration candidates, not dependencies currently installed in Capri.
 
 - [x] Define capability families and test-scope requirements.
 - [x] Add a pure Kotlin scope-policy model and unit tests.
-- [ ] Add local network discovery and bounded service checks.
+- [ ] Add local network discovery and bounded service checks.\n- [x] Add a lab-only network-boundary-probe authorization class; actual probe execution beyond the existing single TCP check remains future work.
 - [ ] Add evidence/finding storage and report UI.
 - [ ] Add passive web assessment integration.
 - [ ] Add an isolated lab worker for explicitly scoped validation.
@@ -62,4 +62,4 @@ These are integration candidates, not dependencies currently installed in Capri.
 
 ## Current implementation status
 
-The first code increment only models and tests target-scope authorization. It does not scan networks, exploit services, bypass access controls, capture traffic, or execute external tools. Those require later adapters, permissions, and an isolated execution environment.
+The first code increment only models and tests target-scope authorization. It does not perform broad network scans, exploit services, bypass access controls, capture arbitrary traffic, or execute external tools. The existing single TCP probe and the new lab-only boundary-probe policy are separate: policy approval does not itself implement a probe runner. Those require later adapters, permissions, and an isolated execution environment.
