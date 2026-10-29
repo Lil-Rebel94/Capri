@@ -14,12 +14,12 @@ This is not a promise of universal access. A device can be owned by the user and
 4. **Protocol workbench** — parse and inspect supported USB, Bluetooth, Wi-Fi, and application protocols; build adapters only for documented or legitimately testable interfaces.
 5. **Network boundary probing** — send bounded, explicitly scoped test traffic to an owner-designated lab device/service to determine which connections are accepted, rejected, filtered, or authenticated. Record the exact request and response. A probe may test a documented vulnerability only in an isolated lab; it must not hide itself, evade detection, or turn a denial into an instruction to bypass controls.
 6. **Lab validation** — verify whether deliberately vulnerable services and intentionally denied test accounts/ports resist expected classes of access attempts. Use synthetic credentials and disposable data. Prefer purpose-built vulnerable VMs, containers, emulators, or isolated devices.
-6. **Evidence and reporting** — record exact target, scope, timestamps, tool/version, request type, observed result, confidence, and reproducible safe evidence. Distinguish confirmed findings from hypotheses.
+7. **Evidence and reporting** — record exact target, scope, timestamps, tool/version, request type, observed result, confidence, and reproducible safe evidence. Distinguish confirmed findings from hypotheses.
 8. **Remediation** — recommend configuration changes, patching, segmentation, key rotation, stronger authentication, and retesting.
 
 ## Scope and authorization model
 
-Every active assessment must have a scope record created by the owner. It contains exact hostnames/IPs or a narrowly bounded CIDR, allowed ports, permitted test classes, start/end time, and an explicit lab-validation flag. Wildcard Internet-wide targets are not valid scopes. DNS results must be checked against scope before a connection is attempted. Redirects and discovered secondary hosts do not silently expand scope.
+Every active assessment must have a scope record created by the owner. It contains exact hostnames/IPs, allowed ports, permitted test classes, start/end time, and an explicit lab-validation flag. The current policy accepts exact hosts only; CIDR expansion is not implemented. Wildcard Internet-wide targets are not valid scopes. DNS results must be checked against scope before a connection is attempted. Redirects and discovered secondary hosts do not silently expand scope.
 
 - Passive observation can be enabled independently.
 - Active service checks require an unexpired scope and exact target match.
