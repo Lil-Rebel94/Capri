@@ -115,9 +115,9 @@ object CapriToolbox {
         ),
         CapriTool(
             "takeover_session_policy", "Device control", "Consent-bound takeover sessions",
-            "Create short-lived, device-specific control leases after explicit user approval and endpoint authentication; gate each requested operation by approved capability and risk level.",
+            "Create persistent, device-specific control grants after explicit user approval and endpoint authentication; reconnect until revoked and gate each operation by approved capability and risk level.",
             CapriToolStatus.AVAILABLE,
-            "Authorization policy model only: no device-agent connection or remote command execution yet. Sensitive/destructive actions require separate per-action confirmation; the endpoint must enforce its own OS permissions."
+            "Authorization policy model only: no device-agent connection or remote command execution yet. Persistent grants have no arbitrary timeout and remain revocable; sensitive/destructive actions require separate per-action confirmation; the endpoint must enforce its own OS permissions."
         ),
         CapriTool(
             "device_agent_control", "Device control", "Authenticated device administration",
@@ -133,7 +133,7 @@ object CapriToolbox {
         ),
         CapriTool(
             "network_discovery", "Security research", "Network and service discovery",
-            "Future bounded discovery of local hosts, exposed services, and protocol fingerprints.",
+            "Future bounded discovery of local hosts, exposed services, protocol fingerprints, and lab-only Wi-Fi boundary probes.",
             CapriToolStatus.PLANNED,
             "Active probes require an exact, unexpired owner-defined scope. Discovery never expands the authorized target list."
         ),
