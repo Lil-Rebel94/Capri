@@ -266,7 +266,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Inspect Capri's local security settings"
             setOnClickListener {
                 localSecurityReport.text = runCatching {
-                    CapriLocalSecuritySnapshotCollector.collect(this@MainActivity).toReport()
+                    val snapshot = CapriLocalSecuritySnapshotCollector.collect(this@MainActivity)
+                    recordSecurityObservation(
+                        CapriObservationSource.SYSTEM_PACKAGE_SELF_CHECK,
+                        CapriObservationKind.NOTE,
+                        "Capri package self-check",
+                        "Collected Capri's own package settings and permission-grant snapshot."
+                    )
+                    snapshot.toReport()
                 }.getOrElse { error ->
                     "Could not collect Capri's package snapshot: ${error.javaClass.simpleName}"
                 }
