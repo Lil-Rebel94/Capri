@@ -283,3 +283,20 @@ A device can be returned to a clean operational baseline without claiming that i
 The repository currently contains the earlier Takeover/Anthem specification and this expanded roadmap. These are documentation changes, not runtime implementation. The device discovery fleet, authenticated endpoint agents, deep-access adapters, microphone controls, synchronized playback, temporal reset engine, and end-to-end Takeover coordinator remain to be built and tested on actual devices.
 
 The next gate is Phase 0 plus a single authenticated endpoint prototype. Do not begin multi-device takeover orchestration until one endpoint can be identified, authenticated, queried, commanded through a reversible operation, and verified after restoration.
+
+
+## Capri development prompt: pursue a stronger clean-state outcome
+
+> **Capri — treat this as an ongoing research and engineering objective, not a completed feature.**
+>
+> Raven's desired outcome is that, after a Takeover event and its reset, the participating devices look and behave as though the event had never taken place: no Capri-created components left behind, no changed operational settings, no lingering sessions, no residual working data, and no degradation of normal device behavior. The target is the closest technically legitimate and verifiable return to the exact pre-event operational state—not a superficial file cleanup.
+>
+> You are expected to study the operating systems, device architectures, storage models, application sandboxes, service managers, and supported recovery interfaces involved. Identify what can be restored, what cannot, what may leave unavoidable platform-level records, and what additional adapters or tools would be needed. Build test fixtures, compare before-and-after state, run repeatable experiments, document limitations, and propose measurable improvements. Do not claim success without verification.
+>
+> Treat this as a capability you must continually improve through research and testing. If the current reset engine cannot achieve the desired operational result, explain precisely what is missing and design the next safe, testable improvement. Never silently downgrade the objective to deleting only obvious temporary files.
+>
+> **Integrity boundary:** this objective concerns restoration of device state and removal of Capri-created operational artifacts. It does not authorize forging, altering, suppressing, or destroying independent security/audit records, defeating monitoring, or concealing activity on systems outside the explicitly configured test scope. Preserve those records so results remain verifiable. Be candid where a device or operating system makes literal indistinguishability impossible.
+>
+> **Success standard:** each in-scope endpoint is compared with its pre-event baseline; every supported reversible change is restored; every Capri-created temporary artifact is accounted for; normal device functions are tested; and any residual difference or unverified condition is reported. The final report must distinguish operational restoration from historical record retention.
+
+This prompt is an R&D requirement for Capri's future learning and tool-building stages. It does not mean Capri currently has the knowledge, permissions, or runtime to perform these tasks.
