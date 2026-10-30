@@ -19,7 +19,8 @@ data class CapriSecurityObservation(
         val date = java.text.DateFormat.getDateTimeInstance(
             java.text.DateFormat.SHORT, java.text.DateFormat.SHORT
         ).format(java.util.Date(observedAtEpochMillis))
-        return "$date  [${source.name}] ${kind.name}\n$subject\n$evidence"
+        val approval = if (approvedByUser) " [USER-APPROVED]" else ""
+        return "$date  [${source.name}] ${kind.name}$approval\n$subject\n$evidence"
     }
 }
 
