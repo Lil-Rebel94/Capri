@@ -23,7 +23,7 @@ def test_archive_retrieval_returns_relevant_sections():
     result = skills.retrieve_archive_sections("alternative path research and engineering workflow")
     assert result["status"]["status"] == "indexed"
     assert result["sections"]
-    joined = "\\n".join(item["content"].lower() for item in result["sections"])
+    joined = "\n".join(item["content"].lower() for item in result["sections"])
     assert "alternative" in joined or "research" in joined
 
 
