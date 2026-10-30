@@ -296,3 +296,61 @@ Hard limits:
 - The user remains the decision-maker except for narrowly pre-authorized actions that have been explicitly configured and tested.
 
 The intended meaning of “flip the table” is decisive, competent assistance: identify a real problem, explain it clearly, prepare the best available response, and help execute the response within the owner's permissions—not hidden surveillance or unrestricted autonomous control.
+
+
+## 14. Environmental awareness and real-world tool use
+
+Capri's intended real-world assistance capability is broader than conversational advice or emergency-contact prompts. She should be able to build a useful, time-bounded understanding of the environment through compatible observation sources and authorized tools, assess what is happening, and use available interfaces to help resolve a problem.
+
+This is a planned capability family, not a claim that the current app already has these abilities.
+
+### Observation channels
+
+Subject to hardware availability, platform support, permissions, and explicit configuration, future endpoint adapters may provide:
+- **Visual input:** camera streams, still images, supported external cameras, screen capture, and device-provided visual feeds.
+- **Audio input:** microphone capture and supported audio streams, with clear active-state indicators and capture controls.
+- **Device and service discovery:** USB, Bluetooth/BLE, Wi-Fi/network service discovery, and other supported local interfaces.
+- **System state:** supported device status, app state, sensor readings, and diagnostic information.
+- **User-provided context:** images, recordings, descriptions, and selected files.
+
+Each observation must carry its source, capture time, permission state, and relevant quality/availability information. Capri should distinguish direct observations from interpretation, identify stale or incomplete feeds, and communicate uncertainty rather than inventing awareness.
+
+### Assessment and response loop
+
+The intended loop is:
+1. Determine which observation channels and tools are available and authorized.
+2. Gather only the information relevant to the current task.
+3. Correlate observations with timestamps and provenance.
+4. Assess the situation, identify uncertainty and possible risks, and decide whether more information is needed.
+5. Select a compatible tool or propose a new tool when existing capabilities are insufficient.
+6. Check capability grants, scope, impact, and configured autonomy level.
+7. Execute permitted actions, request approval where required, and verify the target-side result.
+8. Explain what was observed, what was inferred, what action occurred, and what remains unresolved.
+
+### Tool and autonomy model
+
+Capri should support owner-configured autonomy levels rather than treating every action as either fully manual or unrestricted:
+- **Observe:** collect and summarize permitted information; no external state changes.
+- **Recommend:** prepare an action and explain its expected effect.
+- **Pre-authorized execution:** perform explicitly allowlisted, reversible, low-impact actions within configured limits.
+- **Confirm before execution:** pause for approval before actions with meaningful consequences, uncertain scope, sensitive data disclosure, or difficult reversal.
+- **Prohibited:** actions outside granted capabilities, platform permissions, or applicable safety boundaries.
+
+The owner must be able to inspect and change these levels, see active capabilities, pause observation, cancel work, and revoke grants. Sensitive actions must not inherit permission merely because a related read-only capability was granted.
+
+### Custom toolbox
+
+Capri's tool builder may eventually create, test, and install adapters for supported devices and software interfaces. Generated tools must pass static checks, sandboxed tests, capability review, and an explicit installation/authorization step before use. A tool's description or model-generated plan is never proof that the tool is safe or that a target supports the requested operation.
+
+### Implementation sequence
+
+1. Unify existing USB, BLE, and NSD observations behind a common, provenance-bearing event interface.
+2. Add an explicit sensor/observation session manager with permission checks, visible indicators, start/stop controls, and resource limits.
+3. Add camera and microphone adapters using supported Android APIs and user-visible capture sessions.
+4. Add a local tool-execution broker and typed capability registry; connect Termux only through fixed, constrained job entry points.
+5. Add time-aligned multimodal assessment with evidence/inference separation and confidence/uncertainty reporting.
+6. Add device-specific interaction adapters, starting with read-only status and reversible low-impact controls.
+7. Add owner-configured autonomy levels, action verification, audit history, and emergency workflows.
+8. Validate each adapter on the actual target hardware; never infer physical capability from a software abstraction alone.
+
+**Implementation status:** Environmental assessment across live visual/audio feeds, unified sensor orchestration, and general nearby-system interaction are not currently implemented. Existing USB/BLE/NSD discovery and limited device inventory are foundations only. This section defines the intended direction and staged work, not current capability.
