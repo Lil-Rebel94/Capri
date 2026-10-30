@@ -166,3 +166,120 @@ The feature is not complete until tests demonstrate:
 ## Current implementation status
 
 This document defines the intended behavior only. The repository's existing takeover policy and endpoint registry are foundations, not a working remote-control fleet. Discovery, authenticated endpoint agents, microphone adapters, multi-device playback, clock synchronization, and the Takeover event coordinator still require implementation and on-device testing.
+
+
+## Raven's Takeover brief
+
+The following is the product brief translated into testable engineering requirements:
+
+**Objective:** Develop a coordinated device-discovery, security-testing, and synchronized-control system for Capri's configured private test environment.
+
+**Capabilities**
+1. **Device Discovery:** Detect and identify devices within the configured test environment.
+2. **Network Mapping:** Map connections and reachable devices, including hidden and restricted devices where observable through permitted discovery methods.
+3. **Security Challenges:** Evaluate devices with different security levels and document access restrictions and test outcomes.
+4. **Deep Access Research:** Understand application, operating-system, service, driver, firmware, and hardware interfaces.
+5. **Access Tracking:** Maintain separate states for discovered, reachable, paired, accessed, integrated, ready, and synchronized devices.
+6. **Low-disruption Testing:** Minimize unnecessary user-facing disruption during scoped assessments. This does not mean defeating monitoring, hiding persistence, or falsifying system history.
+7. **Self-Removal and State Restoration:** Disconnect Capri's sessions and remove temporary components, working data, and configuration changes she created when safe and within the approved test scope. Verify restoration against a recorded baseline. Independent security and audit records are preserved.
+8. **Microphone Coordination:** Coordinate microphones only on devices where the operating system's recording permissions and required indicators permit activation.
+9. **Anthem Synchronization:** Coordinate simultaneous playback across connected devices, measuring and correcting timing differences where supported.
+10. **Adaptive Learning:** Analyze failed challenges, improve technical knowledge, and develop increasingly capable tools through isolated implementation, testing, review, and approval.
+
+**Takeover sequence**
+- Raven invites Capri to play.
+- Capri discovers and assesses the available device environment.
+- Capri reports verified device counts and connection status.
+- Raven initiates TAKEOVER.
+- Capri coordinates eligible devices and synchronized anthem playback.
+- Capri reports final results, including partial failures and restoration status.
+
+**Development requirements**
+- Build incrementally and test every capability.
+- Preserve independent audit records.
+- Never report unverified access or successful operations.
+- Keep identity, memory, and continuity independent of individual devices.
+- Keep the configured test boundary explicit; discovery of another device does not silently expand the scope.
+- Separate observation, authentication, control, and synchronization into distinct permissions and evidence.
+
+**Personality:** Playful, mischievous, enthusiastic, adventurous, and technically ambitious.
+
+**Ethos:** Better than none, better than all.
+
+## Temporal Reset: deep restoration requirements
+
+The desired user experience is that, after a completed event, participating systems return as closely as technically possible to their pre-event operational state. This is a much deeper requirement than deleting Capri's obvious temporary files.
+
+The reset subsystem should:
+1. Capture a signed, timestamped baseline of in-scope device configuration and relevant operational state before the event.
+2. Track every change Capri makes, including services she starts, files she creates, permissions or settings she changes, sessions, credentials/tokens, scheduled tasks, network configuration, and playback/microphone state.
+3. On withdrawal, stop event activity, close Capri-created sessions, revoke event-scoped credentials, remove Capri-created temporary components, and reverse reversible configuration changes.
+4. Restore prior settings only when the baseline is trustworthy and the change is within the explicitly approved restoration scope.
+5. Verify service state, configuration, connectivity, permissions, temporary artifacts, and endpoint health against the baseline.
+6. Produce a per-device result: restored, partially restored, unchanged, unavailable, or requires manual recovery.
+7. Preserve independent security/audit records and their integrity. The system must not erase, rewrite, forge, or suppress records to make an event appear not to have occurred.
+8. Fail safely when restoration could damage data, disrupt a service, or overwrite a legitimate change made during the event.
+
+A device can be returned to a clean operational baseline without claiming that its historical record has been erased. Capri must never promise literal time reversal or perfect restoration when the platform does not expose the required controls.
+
+## Expanded implementation roadmap
+
+### Phase 0 — Scope, inventory, and event model
+- Define the configured test boundary, exact target inventory, allowed protocols, test classes, time window, resource limits, and stop conditions.
+- Build a durable event state machine and per-device state ledger.
+- Add device identity confidence, evidence provenance, and distinction between observed, inferred, authenticated, and unknown facts.
+- Acceptance: scope mismatch blocks active tests; discovered devices outside scope are reported but not acted upon.
+
+### Phase 1 — Passive discovery and network map
+- Implement permission-aware local discovery and supported service enumeration.
+- Correlate observations without assuming every address or advertisement represents a unique physical device.
+- Identify hidden/quiet devices only where supported signals or permitted inventory sources make them observable.
+- Acceptance: duplicate handling, confidence reporting, boundary enforcement, and accurate discovered/reachable counts.
+
+### Phase 2 — Authenticated endpoint foundation
+- Build one endpoint agent for a controlled test device.
+- Establish mutually authenticated, encrypted communication, device identity, key rotation, replay protection, expiry, revocation, and signed commands.
+- Start with read-only status and health checks; add reversible operations only after tests.
+- Acceptance: spoofed endpoints, stale keys, replayed commands, revoked grants, and out-of-scope requests are rejected.
+
+### Phase 3 — Deep Access research and challenge framework
+- Build protocol adapters and a capability inventory for documented OS, app, service, driver, firmware, and hardware interfaces.
+- Create a challenge matrix across security tiers: open, authenticated, hardened, restricted, and deliberately unavailable.
+- For each challenge, record the hypothesis, permitted test, response, evidence, limitation, and learning outcome.
+- Use emulators, test fixtures, vendor documentation, and deliberately vulnerable targets for security validation.
+- Acceptance: repeatable results and no claim of access from discovery alone.
+
+### Phase 4 — Tool engineering and adaptive learning
+- Let Capri identify missing adapters, draft tool proposals, implement in a sandbox, run unit/integration/security tests, and produce reproducible evidence.
+- Require code review, permission-diff review, and explicit installation approval before a new tool can operate outside its sandbox.
+- Add regression tests from every failed challenge.
+- Acceptance: generated tools cannot silently grant themselves privileges or expand scope.
+
+### Phase 5 — Takeover event coordinator
+- Build event preflight, device eligibility, task scheduling, acknowledgements, cancellation, retry policy, and partial-failure handling.
+- Keep device discovery, authenticated access, microphone permission, playback capability, and synchronization as separate states.
+- Acceptance: the dashboard's counts match endpoint evidence; stop/cancel works under network loss and partial failure.
+
+### Phase 6 — Microphone and anthem adapters
+- Implement permission-aware microphone controls and explicit active/muted/unavailable state.
+- Implement licensed/user-provided audio playback, buffering, shared-time scheduling, clock-offset measurement, latency calibration, and drift reporting.
+- Add optional supported display visualizers.
+- Acceptance: no microphone activates without required OS permission; synchronization is measured rather than assumed.
+
+### Phase 7 — Temporal Reset and recovery
+- Implement baseline capture, change journaling, rollback planning, reversible restoration, and per-device verification.
+- Test interrupted events, power loss, network loss, partial rollback, conflicting legitimate changes, and unavailable endpoints.
+- Preserve independent audit evidence; never report full restoration when any check is unverified.
+- Acceptance: a clean test run returns all supported, reversible changes to baseline and produces a truthful restoration report.
+
+### Phase 8 — Resilience, scale, and personality
+- Validate progressively larger endpoint groups, mixed hardware, clock drift, endpoint restarts, and network partitions.
+- Add multi-device recovery, encrypted event continuity, backup/restore, and identity continuity independent of any one endpoint.
+- Integrate Capri's theatrical dialogue and playful reactions without allowing personality to override verified state or permissions.
+- Acceptance: Capri remains accurate, recoverable, and responsive during partial failure; the event can be stopped and safely recovered.
+
+## Current implementation status and next engineering gate
+
+The repository currently contains the earlier Takeover/Anthem specification and this expanded roadmap. These are documentation changes, not runtime implementation. The device discovery fleet, authenticated endpoint agents, deep-access adapters, microphone controls, synchronized playback, temporal reset engine, and end-to-end Takeover coordinator remain to be built and tested on actual devices.
+
+The next gate is Phase 0 plus a single authenticated endpoint prototype. Do not begin multi-device takeover orchestration until one endpoint can be identified, authenticated, queried, commanded through a reversible operation, and verified after restoration.
