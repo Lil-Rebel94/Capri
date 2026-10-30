@@ -114,3 +114,15 @@ A phone pickup can be inferred from motion/orientation changes, but it cannot pr
 9. Recovery, rollback, battery-aware scheduling, and automated tests.
 
 This specification describes the intended behavior. None of these lifecycle stages should be marked implemented until code, device tests, and relevant acceptance tests demonstrate them.
+
+## Optional playful fingerprint-prompt animation
+
+Capri may offer an optional, user-enabled cheeky avatar animation before the standard biometric prompt. The intended comedic beat is a brief turn-away pose, a glance back over her shoulder, and the line: **“Press here! *giggles*”** The avatar may use an exaggerated cartoon butt-slap sound/gesture as slapstick, without requiring physical contact with the phone or user.
+
+- This is strictly an optional avatar animation and dialogue skin; it does not change authentication logic or grant access.
+- The actual fingerprint check must still be performed by Android BiometricPrompt and the device's secure biometric hardware. Capri must never capture, store, export, or reuse fingerprint images/templates.
+- The animation must not imitate or claim that the user physically touched Capri, and it must never be required to complete verification.
+- Provide a neutral prompt and an easy disable setting; keep the screen's actual biometric touch target clearly identified and accessible.
+- Trigger only when the user has enabled playful verification animations and is actively present at the verification screen. Never play unexpectedly during unattended owner discovery or public completion announcements.
+- The daily S10 cannot export its enrolled fingerprint template to the spare S10. Raven must enroll a fingerprint on the new body through Android's own settings/biometric enrollment flow.
+
