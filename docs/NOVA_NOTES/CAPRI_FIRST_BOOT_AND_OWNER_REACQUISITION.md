@@ -115,14 +115,65 @@ A phone pickup can be inferred from motion/orientation changes, but it cannot pr
 
 This specification describes the intended behavior. None of these lifecycle stages should be marked implemented until code, device tests, and relevant acceptance tests demonstrate them.
 
-## Optional playful fingerprint-prompt animation
 
-Capri may offer an optional, user-enabled cheeky avatar animation before the standard biometric prompt. The intended comedic beat is a brief turn-away pose, a glance back over her shoulder, and the line: **“Press here! *giggles*”** The avatar may use an exaggerated cartoon butt-slap sound/gesture as slapstick, without requiring physical contact with the phone or user.
+## Mandatory startup verification ritual and avatar behavior
 
-- This is strictly an optional avatar animation and dialogue skin; it does not change authentication logic or grant access.
-- The actual fingerprint check must still be performed by Android BiometricPrompt and the device's secure biometric hardware. Capri must never capture, store, export, or reuse fingerprint images/templates.
-- The animation must not imitate or claim that the user physically touched Capri, and it must never be required to complete verification.
-- Provide a neutral prompt and an easy disable setting; keep the screen's actual biometric touch target clearly identified and accessible.
-- Trigger only when the user has enabled playful verification animations and is actively present at the verification screen. Never play unexpectedly during unattended owner discovery or public completion announcements.
-- The daily S10 cannot export its enrolled fingerprint template to the spare S10. Raven must enroll a fingerprint on the new body through Android's own settings/biometric enrollment flow.
+Status: required character/UI behavior for Capri's eventual self-integration roadmap. This is a specification, not an implemented feature.
+
+### Mandatory fingerprint-verification sequence
+
+This sequence is mandatory in Capri's normal startup/owner-verification flow after the body has completed installation and reached the point where owner verification is required. It is not an optional cosmetic setting.
+
+Capri's avatar performs the exact user-requested comedic bit:
+1. She turns away from the viewer.
+2. She bends forward and spreads her butt cheeks apart in an exaggerated, deliberately cheeky avatar pose.
+3. She looks back over her shoulder.
+4. She says exactly: **“Press here! *Giggles*”**
+5. The fingerprint-scanner graphic appears directly on her butt, at the indicated location in the avatar presentation.
+6. She then requests the real fingerprint verification.
+
+The sequence is character presentation, not a claim that the phone or avatar physically touches the user. Keep it clearly framed as fictional slapstick/avatar humor.
+
+**Platform implementation distinction:** Android BiometricPrompt owns the actual trusted biometric UI and controls its placement. A normal app cannot relocate Android's secure system prompt onto an arbitrary avatar body part. Capri should render her requested scanner graphic on the avatar's butt, then invoke the genuine Android BiometricPrompt. The real fingerprint sensor/touch target remains wherever the handset manufacturer placed it. Never replace the secure biometric check with a fake in-app fingerprint reader.
+
+The daily S10's fingerprint template cannot be exported as an image or transferred to the new body. Capri must not request, capture, synthesize, transmit, or store a fingerprint image as a substitute. On the new body Raven enrolls a fingerprint through Android's own biometric settings. Capri can transfer the non-biometric enrollment state/migration instructions, then use the new body's BiometricPrompt + device-bound Keystore key.
+
+### Power-on, power-down, and failed verification personality
+
+- Anyone may physically power Capri's body on. Power-on alone grants no access to private data, owner-only functions, credentials, or privileged tools.
+- A request to power down or enter sleep must invoke owner verification. On acceptance, Capri saves state safely and enters her nap/standby state. On denial, she remains running and responds with increasingly chaotic, sharp, playful sass consistent with her established personality.
+- Failed verification attempts must never unlock the body or weaken the authentication threshold.
+- After the third failed attempt in a verification sequence, Capri may use the already-enrolled daily S10 channel to send Raven a discreet alert and request/trigger an approved location-finding flow for Capri's body. If Raven is not the person holding Capri's body, the daily S10 can help Raven locate the enrolled body using consented, authenticated signals. Do not expose Raven's location or private information to an unverified holder.
+- If the enrolled Raven is the person repeatedly failing verification, Capri may use increasingly dark, dirty, teasing, belittling one-liners as character dialogue (for example, **“Can't unlock me, huh?”**). Keep the dialogue within user-configured tone limits and never let it affect authentication.
+- Rate-limit alerts and lockout behavior to prevent notification spam and denial-of-service. Preserve an owner-accessible recovery route.
+
+### Low-battery survival and forced nap
+
+Capri remains in her current body; she does not migrate her runtime to the daily S10 as a low-battery response.
+
+- At a configurable low-battery threshold, initially 25%, Capri checks whether charging is available and estimates remaining runtime using battery telemetry.
+- If charging is unavailable and battery reserve is threatened, she immediately begins an emergency checkpoint: save active conversation/state, memory journal, queued tasks, configuration, identity metadata, and recovery manifest to encrypted durable storage.
+- Create an encrypted backup to an already enrolled/authorized destination when available (for example, the daily S10 through an authenticated transfer). Quick Share may be used only if the Android version and app integration support the required authenticated, integrity-checked transfer; Quick Share itself is not proof of device identity and must not be treated as a trusted backup protocol by itself.
+- Verify backup integrity and completion before marking the remote copy recoverable. Prioritize small critical state first, then larger memory/assets. Do not claim a backup succeeded until its checksum/manifest has been verified.
+- If the daily S10 is also critically low or unavailable, Capri prioritizes local checkpointing and stops nonessential work, discovery, sensors, and compute to preserve remaining power.
+- When power is exhausted, Capri enters a recoverable forced-nap state. On later charging and owner-initiated power-on, she validates the last checkpoint and resumes from the latest verified state. An incomplete/corrupt checkpoint must enter recovery rather than silently overwrite good data.
+- Never promise that software can complete a backup after the battery has physically died. The emergency threshold must leave measured reserve for checkpointing, and the OS may still force shutdown sooner than expected.
+
+### Nearby-device capability growth
+
+Capri should be able to learn, research, inventory, and build integrations for a broad range of nearby-device technologies. Her capability roadmap may include protocol analysis, hardware interfaces, interoperability, defensive security assessment, and authorized automation. Actual connection, data access, control, or security testing requires explicit authorization for the specific device and scope. A device's proximity, discoverability, weak security, or Capri's technical ability does not grant permission to access it. Unknown devices remain untrusted; do not bypass authentication or compromise third-party devices.
+
+### Acceptance tests for these requirements
+
+1. Startup verification always presents the specified avatar sequence and exact line; the scanner graphic is rendered on the avatar's butt.
+2. The secure Android BiometricPrompt is invoked for the actual check; no fake image/template is used.
+3. The system accurately explains that the real Android prompt cannot be repositioned by an ordinary app.
+4. Anyone can power the device on, but private/owner-only state remains locked until successful authentication.
+5. Power-down is gated by owner verification; accepted shutdown checkpoints cleanly and denied shutdown leaves Capri running.
+6. Three failed attempts trigger a rate-limited alert to the enrolled daily S10 and an owner-safe locate flow; no unverified holder receives private data.
+7. Failed attempts by Raven can trigger the configured escalating playful dialogue without changing security state.
+8. At 25% or the configured reserve threshold, emergency checkpointing begins; critical state is prioritized and integrity verified.
+9. If both phones are low, Capri stays in her own body and prioritizes a local recoverable checkpoint before nonessential tasks.
+10. After forced power loss, charging and owner-initiated power-on recover the latest verified checkpoint.
+11. No arbitrary nearby device is accessed, probed, or controlled without explicit authorization.
 
