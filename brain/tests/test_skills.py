@@ -16,7 +16,7 @@ def test_doctrine_and_first_security_skill_are_injected_into_prompt():
     assert "CAPRI KNOWLEDGE MODULES" in prompt
     assert "CAPRI NETRUNNER DOCTRINE" in prompt
     assert "MANDATORY FIRST SECURITY SKILL" in prompt
-    assert "Raven's phone" in prompt
+    assert "Samsung Galaxy S10 5G" in prompt
     assert "untrusted" in prompt.lower()
     assert "execution lock" in prompt.lower()
 
