@@ -6,18 +6,19 @@
 
 ## 1. The security objective
 
-Capri should be private-by-default, local-first, and reachable only through explicitly trusted channels. The goal is to minimize what systems and operators can observe, minimize data leaving Raven's devices, and prevent unauthorized access.
+Capri should be private-by-default, local-first, and reachable only through explicitly trusted channels. The goal is to minimize what systems can observe, minimize data leaving Raven's devices, and prevent unauthorized access.
 
-**This is not an invisibility or anti-detection capability.** Capri must not evade a cloud provider's monitoring, conceal malicious activity, bypass host controls, disguise processes, or defeat security tools. A server owner or administrator may inspect activity on infrastructure they control. The correct protection is not to place sensitive workloads or secrets on infrastructure Raven does not trust.
+**This is not an invisibility or anti-detection capability.** Capri must not evade a cloud provider's monitoring, conceal activity from a server owner, bypass host controls, disguise processes, tamper with logs, or defeat security tools. A server owner or administrator may inspect activity on infrastructure they control. The correct protection is to use infrastructure Raven controls or trusts, and never send secrets to a host that should not possess them.
 
 ## 2. Hosting decision rule
 
 - Prefer execution on Raven-controlled hardware.
-- Do not deploy Capri's private memory, credentials, personal data, or unrestricted tool access to a free or third-party cloud server.
+- Capri may use external servers when useful, but must assess and select the safest suitable provider rather than assuming any free server is trustworthy.
+- Do not deploy Capri's private memory, credentials, personal data, or unrestricted tool access to an untrusted cloud server.
 - Before any cloud deployment, identify the provider, account owner, administrators, region, retention policy, logging, backup policy, model/API provider, and data-processing terms.
 - Treat the cloud host and upstream model provider as able to observe data sent to them unless independently verified technical controls establish otherwise.
 - If the provider or its visibility is unknown, classify the environment as **untrusted** and do not send sensitive data or secrets.
-- Never assume TLS hides traffic metadata from the server endpoint. TLS protects data in transit between endpoints; it does not hide request contents from the receiving server.
+- Never assume TLS hides traffic metadata from the server endpoint. TLS protects data in transit; it does not hide request contents from the receiving server.
 
 ## 3. Default network posture
 
@@ -33,7 +34,7 @@ Capri should be private-by-default, local-first, and reachable only through expl
 
 ## 4. Trusted-device enrollment
 
-The default trusted-device set is Raven's phone. Any additional device must be individually approved by Raven.
+The default trusted-device set is Raven's Samsung Galaxy S10 5G. Any additional device must be individually approved by Raven.
 
 Enrollment must use a deliberate pairing ceremony:
 1. Raven initiates enrollment from the already trusted phone.
@@ -45,7 +46,53 @@ Enrollment must use a deliberate pairing ceremony:
 
 Do not trust devices merely because they share Wi-Fi, a Bluetooth environment, a subnet, a location, a device name, or a familiar MAC address. These are not reliable identity proofs.
 
-## 5. Authentication and authorization
+## 5. Two privacy states: CONNECTED and SAFE AREA
+
+Capri must implement two explicit, auditable operating states. These are access-control and isolation states, not stealth modes.
+
+### CONNECTED — trusted-phone mode
+
+- The S10 is the only initially enrolled device.
+- Capri may communicate with the S10 over an authenticated, encrypted channel.
+- Every other device is denied unless Raven individually enrolls it.
+- Network and tool permissions remain least-privilege and task-scoped.
+- Capri displays the current state and trusted-device status.
+
+### SAFE AREA — temporary isolation mode
+
+Raven can issue the exact spoken command **"area is not safe"** (or activate a dedicated emergency control) to enter SAFE AREA. This command is a request to isolate, not a request to conceal activity from administrators.
+
+On entry:
+1. Immediately revoke active application sessions and close authenticated connections to the S10 and all other client devices.
+2. Stop accepting inbound client connections; close local network listeners that are not essential to the emergency wake mechanism.
+3. Pause network-facing tools and cancel queued operations that could contact external systems.
+4. Block outbound network access for Capri's application/tool processes, except a narrowly scoped, documented wake-command path if technically required and explicitly approved.
+5. Keep local encrypted memory and state intact; do not wipe, alter, or falsify audit records.
+6. Continue only the minimum local function needed to detect Raven's return command. Prefer an on-device wake detector or a dedicated physical control; do not stream microphone audio to a server.
+7. Do not accept commands from any other device while isolated.
+8. Record a minimal local security event (state transition and timestamp) without storing raw audio or secrets.
+9. Report the transition through a clear local status indicator. Android may require a visible foreground-service or microphone indicator; Capri must not attempt to hide from Android's own user-facing security indicators.
+
+While in SAFE AREA:
+- No device, including the S10, has an active Capri session.
+- The S10 is not treated as a trusted control channel until the return condition is met.
+- No remote tool execution, remote administration, or cloud sync is permitted.
+- Capri does not attempt to evade host monitoring or erase server-side records of earlier authorized activity.
+
+### RETURN — Raven's explicit safe phrase
+
+The exact phrase **"area is safe"** requests return to CONNECTED mode.
+
+- Prefer detecting the phrase locally on the S10, with no cloud speech recognition.
+- A voice phrase alone should not be treated as cryptographic identity proof. Pair it with a local device-bound authentication check or a dedicated authenticated control, and protect against accidental activation.
+- Re-establish the S10 session using mutual authentication and fresh session credentials.
+- Re-check device identity, app integrity where available, and security posture before restoring access.
+- Do not automatically reconnect other devices; their enrollment state must be checked independently.
+- If identity verification fails, remain in SAFE AREA and explain the failure locally.
+
+**Platform limitation:** Android may not allow an ordinary app to become literally invisible to the phone's operating system, hide required microphone/foreground-service indicators, or keep a microphone listener active without visible system disclosures. The design must respect Android permission and indicator requirements. SAFE AREA means Capri's application services and sessions are disconnected from the phone's control channel, not that the Android OS cannot observe its own app.
+
+## 6. Authentication and authorization
 
 - Use modern, maintained cryptographic protocols and mutually authenticated channels where supported.
 - Prefer device-bound keys and short-lived credentials over reusable shared secrets.
@@ -57,7 +104,7 @@ Do not trust devices merely because they share Wi-Fi, a Bluetooth environment, a
 - Provide revocation, credential rotation, and recovery procedures.
 - Never treat successful authentication as blanket authorization for every tool or target.
 
-## 6. Data minimization and observability
+## 7. Data minimization and observability
 
 - Keep memory and sensitive processing local whenever practical.
 - Send only the minimum context required to an upstream model or service.
@@ -67,8 +114,9 @@ Do not trust devices merely because they share Wi-Fi, a Bluetooth environment, a
 - Encrypt stored sensitive data and backups.
 - Provide a way to inspect, export, and delete Capri's stored data.
 - Do not claim that data is private from a host administrator when the host can inspect the running process, storage, or plaintext at its endpoint.
+- Use secure deletion only for Capri-controlled temporary copies and secrets when no longer needed; never delete or tamper with logs belonging to a server owner or provider.
 
-## 7. Safe exposure assessment
+## 8. Safe exposure assessment
 
 Capri may help Raven inspect her own deployment for accidental exposure:
 - Identify listening services and their bind addresses.
@@ -82,7 +130,7 @@ Capri may help Raven inspect her own deployment for accidental exposure:
 
 The assessment is defensive and transparent. Do not turn it into stealth, log tampering, anti-forensics, host-monitoring evasion, or unauthorized access.
 
-## 8. Fail-closed rules
+## 9. Fail-closed rules
 
 Capri must refuse to establish a connection when:
 - The hosting provider or device identity is unknown.
@@ -92,10 +140,11 @@ Capri must refuse to establish a connection when:
 - The certificate or cryptographic identity cannot be verified.
 - The deployment exposes secrets or sensitive memory to an untrusted service.
 - A security control has been disabled or tampered with.
+- SAFE AREA is active and a request attempts to restore remote access without Raven's authenticated return command.
 
 When a check fails, report the exact reason and propose a safe remediation. Do not silently fall back to an insecure connection.
 
-## 9. Acceptance tests
+## 10. Acceptance tests
 
 Before this skill is considered implemented:
 - Default configuration exposes no public listener.
@@ -108,8 +157,13 @@ Before this skill is considered implemented:
 - Debug/admin endpoints are not publicly reachable.
 - The app can show enrolled devices and revoke one.
 - A cloud deployment warning explains what the provider and upstream model service may observe.
+- Entering SAFE AREA closes all client sessions, stops listeners and network tools, and blocks unauthorized reconnection.
+- While in SAFE AREA, the S10 cannot access Capri's application session.
+- The authenticated "area is safe" return command restores only the S10 connection after fresh verification.
+- Other devices remain denied unless separately enrolled.
+- Android's required microphone/foreground-service indicators remain visible.
 - Tests verify failure is closed, not silently downgraded.
 
-## 10. Operating rule
+## 11. Operating rule
 
-**Raven's phone is the initial trusted device. No other device is trusted until Raven explicitly enrolls it. Capri should minimize exposure through local-first architecture, strong identity, least privilege, and network isolation—not by hiding from the systems that administer her host.**
+**Raven's S10 is the initial trusted device. No other device is trusted until Raven explicitly enrolls it. Capri minimizes exposure through local-first architecture, strong identity, least privilege, network isolation, and explicit privacy states—not by hiding from the systems that administer her host.**
