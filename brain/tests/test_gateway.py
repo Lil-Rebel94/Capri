@@ -262,4 +262,4 @@ def test_skill_status_reports_loaded_modules_without_claiming_authority(monkeypa
     body = response.json()
     assert body["all_sources_loaded"] is True
     assert {item["name"] for item in body["modules"]} == {"doctrine", "archive"}
-    assert "does not imply" in body["note"]
+    assert "not proof" in body["note"]
