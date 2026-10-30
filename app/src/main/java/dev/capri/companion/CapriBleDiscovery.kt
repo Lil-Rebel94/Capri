@@ -1,16 +1,17 @@
 package dev.capri.companion
 
-import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
-import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.content.Context
-import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelUuid
+import java.util.LinkedHashMap
 import java.util.UUID
 
-/** Nearby BLE advertisement discovery. It does not pair with or control devices. */
+/** Bounded nearby BLE advertisement discovery. It does not pair with or control devices. */
 class CapriBleDiscovery(
     context: Context,
     private val onDeviceFound: (CapriBleDevice) -> Unit,
@@ -18,9 +19,15 @@ class CapriBleDiscovery(
 ) {
     private val manager = context.applicationContext
         .getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var scanner: BluetoothLeScanner? = null
     private var callback: ScanCallback? = null
     private val seen = LinkedHashMap<String, CapriBleDevice>()
+    private var sessionId = 0L
+
+    private val timeout = Runnable {
+        stopWithStatus("Bluetooth scan automatically stopped after 75 seconds.")
+    }
 
     @Synchronized
     fun start() {
@@ -39,8 +46,11 @@ class CapriBleDiscovery(
             onStatus("The Bluetooth LE scanner is unavailable.")
             return
         }
+
+        val thisSession = ++sessionId
         val scanCallback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
+                if (!isCurrent(thisSession)) return
                 val device = result.device ?: return
                 val record = result.scanRecord
                 val address = runCatching { device.address }.getOrDefault("unknown")
@@ -53,39 +63,70 @@ class CapriBleDiscovery(
                     serviceUuids = services
                 )
                 val changed = synchronized(this@CapriBleDiscovery) {
+                    if (callback !== this) return
                     val previous = seen[address]
                     seen[address] = item
+                    while (seen.size > MAX_OBSERVED_DEVICES) {
+                        val oldest = seen.entries.iterator()
+                        if (oldest.hasNext()) {
+                            oldest.next()
+                            oldest.remove()
+                        } else break
+                    }
                     previous != item
                 }
-                if (changed) onDeviceFound(item)
+                if (changed && isCurrent(thisSession)) onDeviceFound(item)
             }
 
             override fun onScanFailed(errorCode: Int) {
-                synchronized(this@CapriBleDiscovery) {
-                    callback = null
-                    scanner = null
+                val wasCurrent = synchronized(this@CapriBleDiscovery) {
+                    if (callback !== this) false else {
+                        callback = null
+                        scanner = null
+                        sessionId++
+                        true
+                    }
                 }
-                onStatus("Bluetooth scan failed (code $errorCode).")
+                if (wasCurrent) {
+                    mainHandler.removeCallbacks(timeout)
+                    onStatus("Bluetooth scan failed (code $errorCode).")
+                }
             }
         }
+
         try {
             bleScanner.startScan(scanCallback)
             scanner = bleScanner
             callback = scanCallback
-            onStatus("Scanning for nearby Bluetooth LE advertisements.")
-        } catch (error: SecurityException) {
+            mainHandler.removeCallbacks(timeout)
+            mainHandler.postDelayed(timeout, SCAN_LIMIT_MS)
+            onStatus("Scanning for nearby Bluetooth LE advertisements (75-second limit).")
+        } catch (_: SecurityException) {
             onStatus("Bluetooth scan permission is missing.")
         } catch (error: RuntimeException) {
             onStatus("Could not start Bluetooth scan: ${error.javaClass.simpleName}")
         }
     }
 
+    private fun isCurrent(expectedSession: Long): Boolean =
+        synchronized(this) { callback != null && sessionId == expectedSession }
+
     @Synchronized
     fun stop() {
+        stopInternal("Bluetooth LE discovery stopped.")
+    }
+
+    private fun stopWithStatus(message: String) {
+        synchronized(this) { stopInternal(message) }
+    }
+
+    private fun stopInternal(message: String) {
         val activeScanner = scanner
         val activeCallback = callback
         scanner = null
         callback = null
+        sessionId++
+        mainHandler.removeCallbacks(timeout)
         if (activeScanner != null && activeCallback != null) {
             try {
                 activeScanner.stopScan(activeCallback)
@@ -95,7 +136,7 @@ class CapriBleDiscovery(
                 onStatus("Bluetooth scan was already stopped.")
             }
         }
-        onStatus("Bluetooth LE discovery stopped.")
+        onStatus(message)
     }
 
     @Synchronized
@@ -104,6 +145,11 @@ class CapriBleDiscovery(
     @Synchronized
     fun clear() {
         seen.clear()
+    }
+
+    companion object {
+        private const val SCAN_LIMIT_MS = 75_000L
+        private const val MAX_OBSERVED_DEVICES = 200
     }
 }
 
