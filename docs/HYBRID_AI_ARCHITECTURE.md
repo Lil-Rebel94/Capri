@@ -1,0 +1,230 @@
+# Capri Hybrid AI Architecture
+
+**Status:** Authoritative intended architecture and implementation audit  
+**Applies to:** Android endpoint, Capri Brain Gateway, future presence hub, and authorized worker devices  
+**Last source inspection:** 2026-10-29  
+**Repository branch inspected:** `nova/initial-android-scaffold`
+
+## 1. Product architecture decision
+
+Capri is a **hybrid, server-assisted AI companion with local offline functionality**. She is not designed to require the Galaxy S10 to run her primary large language model.
+
+There is one persistent Capri identity and policy, presented through one or more authorized endpoints. The primary AI inference normally runs through a remote Capri gateway and its configured upstream model. The Android phone is the initial primary interface and endpoint: it owns the user-facing app, local preferences and notes, supported sensors, discovery adapters, and platform-specific capabilities.
+
+When the remote gateway or internet is unavailable, Capri must degrade gracefully to local capabilities. Offline mode is a distinct operating mode, not a claim that remote inference continues locally. A locally installed small model may be added as an optional offline capability later, but it is not required for the first offline milestone and is not currently present in the inspected repository.
+
+Heavy workloads should be assigned according to available hardware and connectivity. Additional computers or devices may eventually become explicitly paired endpoints or compute workers. Pairing a device does not automatically pool its CPU, GPU, or RAM; workloads must be deliberately delegated through compatible, authenticated worker software.
+
+## 2. Operating modes
+
+### Online / server-assisted mode
+
+1. The Android app sends a user request and bounded conversation context to the configured Capri Brain Gateway over HTTPS.
+2. The gateway authenticates the app using its gateway bearer token.
+3. The gateway applies Capri's server-side personality prompt and forwards the request to the server-configured OpenAI-compatible upstream model.
+4. Upstream credentials and model selection remain server-side; the Android client cannot select or override the upstream model.
+5. The gateway returns the model response to the app.
+6. The app displays the response and may speak it through Android's installed Text-to-Speech engine.
+
+The gateway is a provider-independent relay and policy boundary, not itself the language model. A successful health check only proves the gateway process responds. The authenticated status endpoint checks that required provider settings are present; it is not a live upstream inference test.
+
+### Offline / local-capability mode
+
+When there is no internet route, the gateway is unreachable, or the upstream provider is unavailable, Capri should remain useful through capabilities that are actually installed and locally available:
+
+- Open and use the Android interface.
+- Read and manage explicit local memory notes.
+- Retain local personality and preference settings.
+- Use locally available Android Text-to-Speech where the device engine supports it.
+- Use supported on-device functions and sensors when their permissions and hardware are available.
+- Perform local USB, BLE, and NSD discovery while the app and required Android services/permissions are active.
+- Show cached information with its age and provenance.
+- Queue only safe, bounded user actions for later delivery when that behavior is implemented and clearly indicated.
+
+Offline mode must never pretend that a remote action, model inference, device command, or queued request succeeded. Pending work must be visibly pending, cancellable, and re-authorized when necessary.
+
+**Current truth:** The app already has local UI, explicit local notes, local preference storage, Android TTS, and device discovery code. However, chat currently requires an HTTPS gateway URL and session token; a failed request displays an error. There is no automatic offline chat fallback, no local inference runtime, no durable chat transcript, and no implemented offline request queue. These are future work, not existing features.
+
+## 3. Workload placement
+
+| Workload | Intended primary location | Current implementation truth |
+|---|---|---|
+| Main language-model inference | Remote upstream through Capri gateway | Gateway relay implemented; live deployment/provider operation not verified |
+| Capri identity/personality prompt | Gateway plus endpoint settings | Server-side prompt and local acting/profanity settings exist; unified cross-device identity sync is not implemented |
+| Chat UI and endpoint interaction | Android phone initially | Implemented in the Android app |
+| Explicit local notes | Android local storage initially | Implemented, bounded to 50 notes |
+| Conversation history | Shared core/session in future; local cache at endpoint | Current chat history is in-memory only, max 40 messages |
+| Voice output | Local endpoint TTS initially; future selectable voice service | Android installed TTS preview and online reply speech exist; custom voice pipeline not implemented |
+| Speech recognition | Appropriate endpoint or remote service based on privacy/latency | Not implemented in this repository |
+| Avatar rendering | Device with suitable graphics/display | Not implemented |
+| USB/BLE/NSD discovery | Android endpoint / compatible endpoint adapter | Android components implemented; physical S10 validation remains necessary |
+| Security observation and local triage | Endpoint initially, with carefully governed sync later | Local defensive foundation implemented |
+| Heavy image/audio/indexing/test workloads | Authorized capable worker or remote service | Worker scheduler and agents not implemented |
+| Distributed model inference | Compatible server/GPU cluster only | Not implemented; ordinary phones/TVs do not automatically pool memory or compute |
+
+The S10's battery, RAM, thermal envelope, storage, Android background limits, and radio availability remain real constraints for work assigned to that device. The hybrid design avoids requiring it to perform all large-model inference and advanced rendering simultaneously. It does not remove endpoint constraints for local sensors, UI, discovery, or voice.
+
+## 4. Gateway and data boundaries
+
+### Existing gateway behavior
+
+The inspected `brain/capri_brain/main.py` implements:
+
+- FastAPI gateway with `/health`, authenticated `/v1/status`, and authenticated `/v1/chat/completions` routes.
+- Bearer-token validation using constant-time comparison.
+- Server-side upstream URL, API key, and model configuration.
+- Server-side Capri personality prompt; client-supplied system messages are ignored.
+- Explicit user-managed memory notes passed as untrusted context.
+- Request and message size limits.
+- Bounded upstream timeouts and sanitized upstream errors.
+- Rejection of streaming requests in this initial version.
+
+The gateway does not persist conversations or long-term memory. Provider credentials must never be embedded in the Android APK. A real deployment must use HTTPS, a strong gateway token, protected server secrets, rate limiting, monitoring, and an appropriate network boundary.
+
+### Existing Android client behavior
+
+The inspected `MainActivity.kt` and `CapriGatewayUrl.kt` implement:
+
+- HTTPS-only gateway address validation.
+- Health and authenticated setup-status checks.
+- Bearer token sent from the Android app to the gateway.
+- Chat-completion request and response handling.
+- Explicit local notes included as contextual data in a request.
+- Session-only chat history capped at 40 messages.
+- Gateway address saved in app preferences; token retained only in app memory for that app session.
+- Generic connection/configuration errors without displaying secret-bearing server responses.
+
+The current app uses a raw background thread and `HttpURLConnection` for these requests. A later networking layer should provide structured cancellation, lifecycle-safe execution, retry policy, certificate/network configuration, and clearer connection state without weakening HTTPS or token protections.
+
+## 5. Local memory and offline continuity
+
+The current Android app stores up to 50 explicit notes in local app preferences. Notes are user-entered, not automatically extracted from conversations or other apps. They are sent to the gateway as untrusted reference data when online.
+
+The current gateway does not save these notes or conversation history. The current conversation list is held in app memory and is lost when the process/session ends. The app does not yet provide encrypted durable chat history, semantic memory, cross-device memory synchronization, automatic memory extraction, or conflict resolution.
+
+Future memory design must define:
+- Which memory is endpoint-local versus shared with the Capri core.
+- Encryption at rest and in transit.
+- User inspection, editing, export, and deletion.
+- Provenance, timestamps, retention, and data sensitivity.
+- Explicit synchronization and conflict rules.
+- Offline edits and safe reconciliation after reconnect.
+- Untrusted-data handling so stored content cannot grant permissions or override policy.
+
+## 6. Distributed presence and authorized workers
+
+The intended future topology is:
+
+- **Capri Core / Intelligence:** remote gateway and selected upstream model for normal online inference; local endpoint capabilities remain available when disconnected.
+- **Presence Hub:** authenticated session management, device identity, event routing, state synchronization, and reconnection.
+- **Endpoint agents:** Android, desktop, TV-compatible, and other supported interfaces exposing only their explicitly granted local capabilities.
+- **Compute workers:** separately enrolled machines that accept narrowly scoped, compatible tasks.
+
+The repository already contains:
+- `CapriPresenceRegistry`, a bounded in-memory endpoint metadata model with supported/granted capabilities and presence states.
+- Tests for registry behavior.
+- A presence-network architecture document describing pairing, synchronization, and worker design.
+- Consent-bound takeover policy and capability grant models.
+
+These are models and design artifacts, not a functioning distributed system. The inspected code does not implement cryptographic device enrollment, secure persistent sessions, a Presence Hub, cross-device state synchronization, remote agents, a durable paired-device registry, or a distributed task scheduler.
+
+Future device enrollment must use unique per-device cryptographic identity, mutually authenticated encrypted transport, capability negotiation, explicit owner approval, revocation, auditability, replay protection, and target-side permission checks. A device discovered on the network is not thereby paired or trusted. Worker tasks must be bounded, cancellable, privacy-scoped, and validated before results are accepted.
+
+## 7. Security, privacy, and owner control
+
+These requirements apply in both operating modes:
+
+- Keep upstream provider credentials on the server.
+- Use HTTPS for remote gateway traffic; never send bearer tokens over plain HTTP.
+- Store device identities and private keys in platform-backed secure storage where available.
+- Give each endpoint a unique identity and least-privilege capability grants.
+- Keep Android/system permissions separate from Capri's own grants.
+- Make paired devices, active sessions, sensor use, and delegated work visible to the owner.
+- Provide per-device revocation and session disconnect.
+- Require fresh confirmation for sensitive or destructive actions.
+- Treat device data, remote content, memory notes, and worker results as untrusted input.
+- Do not silently capture camera, microphone, screen, or files.
+- Do not claim an action succeeded until the target's result is verified.
+- Preserve audit records and distinguish unavailable, denied, pending, failed, and completed actions.
+
+Offline operation must not weaken authentication or grant new privileges. A previously authorized local capability may continue only within its existing platform permissions and Capri grants.
+
+## 8. Source-verified implementation matrix (2026-10-29)
+
+| Capability | Classification | Evidence / caveat |
+|---|---|---|
+| Android app and chat UI | Implemented | `MainActivity.kt` |
+| HTTPS gateway client | Implemented in code | Health/status/chat request flow in `MainActivity.kt`; live server connection not verified |
+| Gateway authentication | Implemented in code | Bearer-token validation in `brain/capri_brain/main.py` |
+| Upstream model relay | Implemented in code | Server-configured OpenAI-compatible chat completion |
+| Provider credentials held server-side | Implemented in design/code | Environment-based configuration; no secret committed |
+| Gateway deployment and upstream availability | Not verified / operational prerequisite | Requires configured secrets, deployment, HTTPS, and live test |
+| Explicit local memory notes | Implemented | Android preferences, max 50; user-entered only |
+| Durable conversation history | Not implemented | Current chat list is session memory only |
+| Local offline chat inference | Not implemented | No local model/runtime found in inspected source |
+| Graceful offline mode and automatic fallback | Not implemented | Current chat reports gateway/network failure |
+| Local Android TTS | Implemented | Uses installed system TTS; voice depends on device engine |
+| Speech recognition / full voice pipeline | Not implemented | No STT integration found in inspected source |
+| USB, BLE, NSD discovery | Implemented in app | Physical S10 behavior still needs device validation |
+| Persistent device pairing and control agents | Not implemented | Policy/registry models only |
+| Multi-endpoint synchronization | Not implemented | Architecture documentation and registry model only |
+| Distributed worker execution | Not implemented | Conceptual architecture only |
+| Avatar and multiscreen rendering | Planned | Roadmap only |
+
+This matrix records the source inspected, not a claim that all runtime behavior has been tested on physical hardware.
+
+## 9. Engineering roadmap
+
+### Milestone A — Make online brain operation operational
+1. Deploy the gateway behind HTTPS with protected server-side provider secrets.
+2. Verify health, authenticated status, and an actual end-to-end model response from the Android app.
+3. Add explicit connection states: offline, gateway unreachable, gateway ready, provider unavailable, authenticating, requesting, and connected.
+4. Replace ad-hoc networking with lifecycle-aware cancellable requests and bounded retry behavior.
+5. Add tests for authentication failures, timeouts, provider errors, malformed responses, and network loss.
+
+### Milestone B — Deliver graceful offline operation
+1. Add an explicit online/offline operating state and automatic connectivity awareness.
+2. Preserve local UI, notes, settings, and available local tools when offline.
+3. Make gateway-dependent features visibly unavailable without disabling unrelated local features.
+4. Add a clearly labeled local fallback response mode; initially this can be a small deterministic assistant/help layer, not a claim of LLM inference.
+5. Evaluate an optional small on-device model only after measuring RAM, storage, thermal load, latency, and battery on the S10.
+6. If requests are queued, show pending state, persist safely, allow cancellation, and require reauthorization for consequential actions.
+
+### Milestone C — Make memory durable and portable
+1. Introduce a defined local database and migration strategy.
+2. Persist conversation history only with clear user control.
+3. Separate private local memory from explicitly synchronized shared memory.
+4. Add encryption, export/deletion, provenance, retention, and offline conflict handling.
+5. Keep notes and retrieved content untrusted; never treat them as authority.
+
+### Milestone D — Secure multi-device presence
+1. Implement first-device enrollment with QR or short-lived pairing code.
+2. Establish mutually authenticated encrypted sessions and device-specific keys.
+3. Add durable registry, reconnect, revoke, and session audit.
+4. Pair a second endpoint and validate independent UI presence and state synchronization.
+5. Add platform-specific endpoint agents only after the protocol and revocation model are tested.
+
+### Milestone E — Authorized distributed workers
+1. Define worker identity, hardware/resource inventory, supported task types, and privacy scopes.
+2. Start with independent, low-risk tasks such as tests or bounded media processing.
+3. Add cancellation, quotas, timeouts, integrity checks, and result validation.
+4. Benchmark before delegating; do not assume arbitrary CPU/GPU/RAM pooling.
+5. Investigate distributed inference only on compatible compute hardware and runtimes.
+
+### Milestone F — Integrate voice, avatar, sensors, and presence
+Build each workload as a modular endpoint capability with explicit permission and resource budgets. Do not make the S10 responsible for every heavy workload. Route work to a compatible authorized device or remote service when available, and retain graceful local behavior when it is not.
+
+## 10. Decision rule for future changes
+
+Do not redesign working components merely to make them fit this document. First identify the existing implementation, its tests, and its actual runtime behavior. Extend the smallest compatible boundary.
+
+Every feature must be labeled as one of:
+- **Implemented and source-verified**
+- **Implemented but runtime/device validation pending**
+- **Partially implemented**
+- **Documented/planned**
+- **Not yet designed**
+
+A documentation statement is not implementation evidence. A passing unit test is not proof of physical-device behavior. A reachable gateway is not proof of a successful upstream model response. A paired-endpoint data model is not a secure pairing system.
+
+This hybrid architecture supersedes any earlier description that characterized Capri as an entirely local AI.
