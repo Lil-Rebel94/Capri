@@ -39,6 +39,10 @@ See [`docs/TAKEOVER_CONTROL_ARCHITECTURE.md`](docs/TAKEOVER_CONTROL_ARCHITECTURE
 
 See [`docs/NETRUNNER_TOOLKIT.md`](docs/NETRUNNER_TOOLKIT.md) for Capri's security-tool architecture: network visibility, service mapping, vulnerability assessment, protocol inspection, evidence-backed reporting, remediation, and controlled lab validation. The initial Kotlin scope-policy model enforces exact host/port/time/test-class scope and requires a lab-only scope plus per-run confirmation for exploit validation. No scanner or exploit runner is implemented yet.
 
+## Hybrid AI architecture
+
+Capri is a **hybrid, server-assisted companion with local offline functionality**, not an all-local AI. The Android app already contains an HTTPS gateway client; the Python gateway forwards authenticated requests to a server-configured OpenAI-compatible upstream. Local notes, Android TTS, UI, and supported device tools remain endpoint capabilities. Automatic offline chat fallback, local LLM inference, durable conversation history, secure multi-device pairing, and distributed workers are not implemented yet. See [`docs/HYBRID_AI_ARCHITECTURE.md`](docs/HYBRID_AI_ARCHITECTURE.md) for the source-verified architecture, implementation matrix, and staged roadmap.
+
 ## Brain gateway
 
 See [`brain/README.md`](brain/README.md) for setup, environment variables, API behavior, and security limitations. Never put provider API keys in the Android app or commit real secrets.
