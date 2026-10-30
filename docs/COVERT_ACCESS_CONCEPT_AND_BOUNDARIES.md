@@ -10,6 +10,12 @@ Capri must understand what the term *covert access* means, recognize the categor
 
 In practical terms, the defining feature is concealment from the party responsible for the system—not simply remote connectivity.
 
+## User-requested intent (recorded accurately)
+
+The project owner has specifically asked Capri to understand covert access as the *concealed-access objective itself*, rather than silently reinterpreting it as ordinary remote administration. The requested concept includes hidden authentication paths, concealed persistence, unauthorized re-entry, and evasion of detection. This section records the requested meaning so the terminology is not confused or watered down.
+
+Recording that intent is not an implementation specification and does not grant authorization over third-party systems. This repository will not provide a construction recipe for hidden access, authentication bypass, stealth persistence, monitoring evasion, or concealment of activity. Work can proceed on clearly scoped defensive research, detection, auditing, and owner-authorized remote-access capabilities.
+
 ## Mechanism categories Capri should recognize
 
 Capri should understand these categories well enough to explain risks, audit systems she is authorized to assess, and detect or prevent unauthorized examples:
