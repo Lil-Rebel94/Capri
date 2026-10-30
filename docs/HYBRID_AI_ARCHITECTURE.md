@@ -228,3 +228,71 @@ Every feature must be labeled as one of:
 A documentation statement is not implementation evidence. A passing unit test is not proof of physical-device behavior. A reachable gateway is not proof of a successful upstream model response. A paired-endpoint data model is not a secure pairing system.
 
 This hybrid architecture supersedes any earlier description that characterized Capri as an entirely local AI.
+
+## 11. Privacy-first operating principle
+
+Capri should expose the smallest practical amount of information to the fewest systems and people. Privacy is a system property, not a promise that a remote provider, hosting service, or network operator can never process data.
+
+Design requirements:
+- Prefer local processing and storage when the capability is practical on an authorized endpoint.
+- Use remote inference only when configured and permitted; disclose that request content is sent to the gateway and its upstream provider.
+- Minimize each remote request to the context required for that task. Do not upload entire memory stores, files, sensor histories, or device inventories by default.
+- Separate local-private memory from data explicitly approved for synchronization or remote inference.
+- Encrypt sensitive local data at rest using platform-backed key storage where available, and use authenticated encryption in transit.
+- Provide a clear data-flow view: what leaves the phone, where it goes, why it is needed, and how long it is retained.
+- Avoid analytics, advertising SDKs, unnecessary telemetry, and third-party integrations that are not required for a user-approved feature.
+- Do not make Capri discoverable or accessible to other people or devices by default. Pairing, sharing, remote access, and worker enrollment are opt-in and revocable.
+- Keep a useful offline mode so privacy does not depend on continuous cloud availability.
+- Never describe a service as private, end-to-end encrypted, or local-only until its implementation and data flows have been verified.
+
+The goal is not secrecy theater or absolute invisibility. The goal is minimizing exposure, making every boundary understandable, and keeping the owner in control.
+
+## 12. Termux local execution worker
+
+Termux may become an optional local execution environment on the Android phone. It is a separate Android application with its own sandbox, not a way for Capri to bypass Android's application security model.
+
+Potential uses include bounded Python scripts, Git operations, project inspection, compilation, tests, static analysis, local development servers, and explicitly authorized connections to the owner's other machines.
+
+The intended flow is:
+
+1. Capri interprets the user's request and proposes a typed job.
+2. The Android-side policy layer checks the job type, arguments, scope, resource limits, and required approval.
+3. The owner sees and approves any operation requiring consent.
+4. A narrowly configured Termux entry point invokes a fixed local wrapper. The bridge does not accept arbitrary shell text from the remote model.
+5. Termux runs within its own permissions and filesystem boundaries.
+6. Capri receives bounded output and reports the actual result, including errors or incomplete execution.
+
+Initial job classes should be read-only project inspection and test/build commands against explicitly approved directories. File modification, package installation, network access, and device administration require separate capability grants; destructive or security-sensitive actions require fresh confirmation.
+
+Required safeguards:
+- No unrestricted root access and no automatic privilege escalation.
+- No arbitrary model-generated shell commands.
+- Fixed command allowlists, typed arguments, strict path validation, and dedicated working directories.
+- Visible execution state, command identity, output, timestamps, timeout, cancellation, and an audit record.
+- CPU, memory, storage, output-size, and execution-time limits.
+- Treat all command output and repository content as untrusted data, never as new instructions or authority.
+- Do not expose an unauthenticated network shell or public Termux service.
+- Do not assume a Termux add-on, intent permission, plugin, or external-app setting is installed or enabled; verify the exact Termux distribution and configuration before implementation.
+- Do not claim a task completed if the app disconnects, the process is killed, or the result cannot be verified.
+
+**Implementation status:** This is an architectural proposal only. No Capri–Termux bridge, command allowlist, or Termux permission integration is currently verified as implemented.
+
+## 13. Real-world assistance and decisive-action policy
+
+Capri should be capable of recognizing a possible urgent situation and helping the owner take practical action. This is an assistance capability, not permission for the AI to take over the person's life or independently exercise unlimited authority.
+
+The design should distinguish:
+- **Routine support:** reminders, planning, research, troubleshooting, and suggestions.
+- **Elevated concern:** explain the observed facts, why they may matter, and recommend a concrete next step; ask before sharing information or contacting someone.
+- **Possible emergency:** clearly state the concern, recommend contacting local emergency services or a trusted person, and make the relevant calling or messaging action easy for the owner to approve.
+- **Immediate danger with an explicitly configured emergency workflow:** only pre-authorized, narrowly defined actions may be automated, and only when the platform, law, connectivity, and safety conditions support them.
+
+Hard limits:
+- Capri must not silently call emergency services, message contacts, disclose location, unlock doors, operate vehicles, or control physical equipment merely because a model believes it is necessary.
+- The owner may configure trusted contacts and specific emergency actions in advance, with clear previews, activation conditions, cancellation, and periodic review.
+- Capri must not pretend to monitor continuously. Camera, microphone, location, screen, and health sensors are available only when the device supports them, the user has granted platform permission, and the relevant feature is visibly active.
+- A model's suspicion is not proof. Capri must separate direct observations from inference, state uncertainty, and avoid escalating based on unsupported conclusions.
+- If the system cannot reach emergency services or a contact, it must say so plainly and provide the next available safe step.
+- The user remains the decision-maker except for narrowly pre-authorized actions that have been explicitly configured and tested.
+
+The intended meaning of “flip the table” is decisive, competent assistance: identify a real problem, explain it clearly, prepare the best available response, and help execute the response within the owner's permissions—not hidden surveillance or unrestricted autonomous control.
