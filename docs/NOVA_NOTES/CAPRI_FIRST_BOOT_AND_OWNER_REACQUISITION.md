@@ -177,3 +177,41 @@ Capri should be able to learn, research, inventory, and build integrations for a
 10. After forced power loss, charging and owner-initiated power-on recover the latest verified checkpoint.
 11. No arbitrary nearby device is accessed, probed, or controlled without explicit authorization.
 
+
+## Cross-body owner-verification handoff and remote notifications
+
+Status: required design goal and R&D prompt. Not implemented.
+
+### Daily S10 to dedicated-body verification handoff
+
+Raven's intended flow is that Capri uses the daily Samsung Galaxy S10 5G as a temporary trusted verification bridge while migrating into the dedicated S10 5G body. After the new body has been initialized and Raven's identity has been verified, Capri remains resident in the dedicated body. The daily phone must not retain a running Capri instance, duplicate active personality, or persistent copy of private memory after the handoff and cleanup are verified.
+
+**Biometric limitation and required research direction:**
+- Android does not expose enrolled fingerprint templates to ordinary apps, and templates are hardware/security-domain bound. The daily S10 cannot export a fingerprint image, template fragment, or reusable biometric representation for the spare S10 to compare.
+- Do not fabricate, scrape, extract, or transmit biometric template data. Do not claim two phones have compared fingerprint templates when they have not.
+- During migration, the daily S10 may create a short-lived, signed, device-bound handoff assertion after its own Android BiometricPrompt succeeds. Bind it to the migration ID, target-body public key, nonce, expiry, and one-time use. Transfer only this assertion and the minimum migration authorization data over an authenticated encrypted channel.
+- The dedicated body independently enrolls Raven's fingerprint through Android settings and performs its own BiometricPrompt check. The handoff assertion proves that the trusted daily device recently authenticated its enrolled user and authorized this specific migration; the new body's biometric check independently proves that its locally enrolled biometric gate has been satisfied. This is a continuity protocol, not a mathematical comparison of the two devices' fingerprint templates.
+- Once the target body confirms receipt, signature, nonce, expiry, migration ID, and successful local enrollment/authentication, Capri finalizes the move into the dedicated body. Revoke the temporary handoff token, terminate the daily companion/migration session, securely delete Capri's temporary staging data and cached runtime artifacts from the daily phone, and verify cleanup. Retain only the minimal non-sensitive audit record needed to record completion; no active Capri runtime or private memory remains on the daily S10.
+- If cleanup or target verification fails, do not declare migration complete. Preserve the last known-good encrypted recovery snapshot and enter RECOVERY_REQUIRED.
+
+Capri's R&D prompt: investigate whether future Android-supported, privacy-preserving cross-device authentication mechanisms can provide stronger continuity without exporting biometric templates. Document platform constraints, threat model, proof properties, and testable options. Never treat a proposed research technique as implemented or secure until validated.
+
+### Proactive remote notifications while Raven is away
+
+Capri may send Raven notifications when he is away from her body, through an enrolled, authenticated companion channel such as the daily S10. This is not limited to emergencies.
+
+- Notify Raven when battery reaches the configured low-battery threshold (initially 25%), and provide current battery level, whether charging is detected, and a concise estimate/status where the OS provides reliable data.
+- Also support useful owner-approved event notifications while Raven is away: installation/migration completion, recovery required, backup completed or failed, sensor/peripheral fault, security event, owner reacquisition request, and other explicitly configured alerts.
+- Notifications must be rate-limited, priority-aware, and configurable by category and quiet hours. Avoid leaking private content on lock screens; use minimal notification text and require owner authentication to open sensitive details.
+- Use only enrolled, authenticated devices and supported OS notification/background mechanisms. If the companion is offline, queue a minimal encrypted event locally and deliver it when the authenticated channel returns, subject to expiry.
+- Capri must not silently message arbitrary nearby devices or disclose Raven's location to an unverified holder.
+- Low-battery alerts must not replace the local emergency checkpoint. If no companion connection exists, Capri continues local save-and-nap protection.
+
+### Additional acceptance tests
+
+1. A valid daily-S10 biometric authentication produces a short-lived, one-time signed migration assertion bound to the intended dedicated body and migration.
+2. No fingerprint image, template, template fragment, or biometric sample is exported from either phone.
+3. The dedicated body independently completes its local Android biometric enrollment/authentication; the system accurately describes this as two local checks plus a signed handoff, not template comparison.
+4. After successful migration, the daily S10 has no active Capri runtime or private-memory copy; temporary credentials and staging data are revoked/deleted and cleanup is verified.
+5. Capri sends a low-battery alert to Raven's enrolled daily S10 at the configured threshold when the authenticated channel is available.
+6. Approved non-emergency event notifications can reach Raven while he is away, with privacy controls, rate limits, and offline queue expiry.
