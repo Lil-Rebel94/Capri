@@ -48,3 +48,21 @@ The model name and upstream credentials are server-controlled; client-supplied s
 - The gateway caps raw request bodies at 1 MiB and individual text messages at 32,000 characters. Add rate limiting at a trusted proxy or shared limiter, provider/model health checks, monitoring, and production deployment configuration before public exposure.
 - A successful `/health` response means only that the gateway process is reachable. A successful `/v1/status` response means required provider configuration exists; neither proves that the upstream model can currently complete an inference request. Verify with an actual authenticated chat request.
 - If the gateway or provider is unavailable, the current Android chat reports an error. Local notes, UI, preferences, local TTS preview, and supported local device functions remain available, but automatic offline chat fallback and local model inference are not yet implemented.
+
+## Operating knowledge modules
+
+The Brain now loads these repository documents into the model's system prompt on each chat request:
+
+- `docs/NOVA_NOTES/CAPRI_NETRUNNER_DOCTRINE.md` — persistent operating charter.
+- `docs/NOVA_NOTES/RESTRICTION_GAP_ARCHIVE.md` — query-ranked reference sections retrieved for the current user message.
+
+The loader is implemented in `capri_brain/skills/__init__.py`. It records SHA-256 hashes, rejects missing/empty/oversized/invalid-UTF-8 sources, reports failures instead of pretending a module loaded, and treats retrieved archive content as reference data rather than authority. Set `CAPRI_REPOSITORY_ROOT` to the repository root if the default relative path is unsuitable. Alternatively, set `CAPRI_KNOWLEDGE_DIR` to a directory containing both Markdown source files.
+
+Authenticated module status:
+
+```http
+GET /v1/skills/status
+Authorization: Bearer <CAPRI_GATEWAY_TOKEN>
+```
+
+This reports source availability and hashes. It does not grant real-world device permissions or prove a capability is operational. The archive retrieval is a lightweight heading/keyword ranker, not a semantic vector database. Run `pytest` from `brain/` to exercise the loader, prompt assembly, retrieval, missing-source behavior, and status endpoint.
