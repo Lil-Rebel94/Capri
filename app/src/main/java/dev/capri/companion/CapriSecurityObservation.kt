@@ -13,18 +13,24 @@ data class CapriSecurityObservation(
     val subject: String,
     val evidence: String,
     val observedAtEpochMillis: Long,
-    val approvedByUser: Boolean = false
+    val approvedByUser: Boolean = false,
+    val firstObservedAtEpochMillis: Long = observedAtEpochMillis,
+    val sightings: Int = 1
 ) {
     fun displayLine(): String {
         val date = java.text.DateFormat.getDateTimeInstance(
             java.text.DateFormat.SHORT, java.text.DateFormat.SHORT
         ).format(java.util.Date(observedAtEpochMillis))
         val approval = if (approvedByUser) " [USER-APPROVED]" else ""
-        return "$date  [${source.name}] ${kind.name}$approval\n$subject\n$evidence"
+        val repeated = if (sightings > 1) " [SEEN $sightings TIMES]" else ""
+        return "$date  [${source.name}] ${kind.name}$approval$repeated\n$subject\n$evidence"
     }
 }
 
-/** Bounded in-memory session store; clearing or ending the app session discards these observations. */
+/**
+ * Bounded in-memory session store. Repeated updates to the same source/kind/subject
+ * refresh one record instead of allowing noisy signal updates to crowd out other devices.
+ */
 class CapriSecurityObservationStore(private val maxEntries: Int = DEFAULT_MAX_ENTRIES) {
     private val entries = ArrayDeque<CapriSecurityObservation>()
 
@@ -34,7 +40,20 @@ class CapriSecurityObservationStore(private val maxEntries: Int = DEFAULT_MAX_EN
     fun record(observation: CapriSecurityObservation) {
         require(observation.subject.isNotBlank() && observation.evidence.isNotBlank())
         require(observation.observedAtEpochMillis >= 0)
-        entries.addLast(observation)
+        require(observation.firstObservedAtEpochMillis in 0..observation.observedAtEpochMillis)
+        require(observation.sightings >= 1)
+
+        val previous = entries.firstOrNull {
+            it.source == observation.source &&
+                it.kind == observation.kind &&
+                it.subject == observation.subject
+        }
+        val updated = if (previous == null) observation else observation.copy(
+            firstObservedAtEpochMillis = previous.firstObservedAtEpochMillis,
+            sightings = previous.sightings + 1
+        )
+        if (previous != null) entries.remove(previous)
+        entries.addLast(updated)
         while (entries.size > maxEntries) entries.removeFirst()
     }
 
