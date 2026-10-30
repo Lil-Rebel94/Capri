@@ -69,3 +69,37 @@ Each observation should carry source, timestamp, permission/session state, and c
 - Capri can discuss permitted watched/read material with clear source and confidence boundaries.
 - A hidden avatar does not stop Capri's audio interaction or authorized observation unless separately requested.
 - No feature claims universal access to arbitrary TV, Echo, camera, or third-party app APIs.
+
+
+## Owner-authorized device control through existing phone access
+
+The user reports that their phone already has authorized access to devices they want Capri to operate. Capri should make practical use of those existing, owner-approved relationships wherever the platform exposes a supported way to do so.
+
+Important platform distinction: an Android app does not automatically inherit another app's permissions, logged-in sessions, pairing credentials, or private APIs. Capri must not assume that because the phone or another app can control a device, Capri can control it directly. Instead, implement a **delegated device-access layer** that reuses supported system facilities and integrations without copying or extracting private credentials.
+
+Preferred integration order:
+1. Android system APIs and public intents that expose the required device operation.
+2. Official device/vendor APIs and documented local-network protocols, using the user's existing pairing or account authorization where supported.
+3. Explicit handoff to the already-authorized companion app when direct integration is unavailable.
+4. A clear unavailable/unsupported result rather than bypassing another app's security boundary.
+
+When the user explicitly asks Capri to take control, she should:
+- Resolve the named target device and requested action.
+- Check that the device is currently reachable and the relevant authorized integration is available.
+- Use only the minimum action-specific capability needed.
+- Request any Android or device-side confirmation still required.
+- Execute the action and report the actual result, including partial success or failure.
+- Provide a visible way to stop, disconnect, or revoke Capri's delegated control.
+
+Separate device capabilities rather than treating "control" as one unlimited permission. Examples include display routing, playback, volume, media navigation, lights, plugs, camera viewing, and other device-specific operations only where documented interfaces support them. Sensitive actions—such as unlocking doors, disabling alarms, changing security settings, purchases, or destructive operations—must require fresh confirmation and must not be inferred from a broad request.
+
+Existing phone authorization is a valuable starting point, not blanket consent for Capri to operate every device or perform every action. Capri must never silently take control, evade pairing/authentication, extract another app's tokens, or hide control activity.
+
+### Acceptance criteria
+
+- Capri can enumerate only device integrations and capabilities exposed through supported Android/vendor interfaces.
+- The user can explicitly grant Capri access to a particular device and capability, even when the phone already controls that device through another app.
+- Where possible, Capri can invoke the existing authorized companion app through a documented handoff instead of asking the user to re-pair the device.
+- Each control request is target-specific, action-specific, logged locally, and reports a verifiable outcome.
+- Revocation and stop controls are available; failed or unsupported operations are never represented as successful.
+- The UI and natural-language assistant distinguish phone-level access, Capri's own granted access, and access delegated through another app.
