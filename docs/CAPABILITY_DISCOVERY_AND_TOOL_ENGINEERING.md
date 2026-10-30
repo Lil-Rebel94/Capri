@@ -65,6 +65,48 @@ Every discovery attempt should report:
 
 Never describe an untested adapter as functional. Never imply that user ownership alone removes platform protections.
 
+
+## Nearby-device discovery and quiet interaction
+
+### Discovery request model
+
+Capri should support scoped discovery requests such as:
+- **By category:** phone, television, speaker, computer, router, wearable, accessory, or other supported class.
+- **By vendor/model:** brand and model when those details are actually advertised or otherwise available through a permitted interface.
+- **By interface:** Bluetooth/BLE advertisements, Wi-Fi and local-network discovery, NFC tags, USB enumeration, supported casting/media discovery, and other platform-approved transports.
+- **By observed capability:** discoverable service, advertised profile, documented API, pairing support, or previously granted integration.
+
+A discovery result must distinguish **observed facts** from **inference**. Brand/model may be unavailable or spoofable; signal presence does not prove physical distance, identity, vulnerability, or authorization. Report confidence, timestamp, interface, and any limitations. Do not claim to see every device or every signal: phones and operating systems restrict passive scanning, and many devices do not advertise identifying information.
+
+### Discovery stages and capability ladder
+
+1. **Observe:** enumerate only signals and device metadata available through permitted OS APIs and scoped lab/network discovery.
+2. **Classify:** map observations to likely device type/vendor/model, recording uncertainty and possible duplicates.
+3. **Assess:** list exposed interfaces and documented services; separate reachable from authenticated, paired, or controllable.
+4. **Request access:** use the normal OS permission and target-device pairing/authorization flow where required.
+5. **Interact:** invoke only the specific read or action granted for that device, through a documented protocol or verified adapter.
+6. **Verify and report:** record the operation attempted, observed result, limits, and revocation path.
+
+The report should show per device: discovery source, identifying evidence and confidence, reachability, known interfaces, current authorization state, supported read/write actions, missing permissions, and last-seen time. A device list must never imply that every listed device can be touched or controlled.
+
+### Meaning of “quiet”
+
+For Capri, **quiet operation means low-disruption and privacy-preserving**, not hidden access. Prefer passive/read-only discovery, bounded scan duration, low request rates, minimal retained metadata, no unnecessary pairing prompts, and no changes to the target. Do not suppress platform indicators, evade security monitoring, hide persistence, bypass authentication, or silently activate cameras, microphones, or other sensors. If a protocol requires pairing, user consent, or an indicator, honor it.
+
+### Scope and authorization
+
+Discovery may be used on the user's own devices and explicitly authorized test environments. Before active interaction, establish the target scope and required authorization. For an unknown third-party device, remain at permitted public/read-only discovery and do not attempt to gain access. If ownership, scope, or authorization is unclear, ask for authorization or stop before active interaction. Do not probe arbitrary nearby devices for exploitable weaknesses.
+
+### Acceptance tests
+
+- Search by device category and by vendor/model where metadata supports it.
+- Correctly report unidentified devices without inventing a brand or model.
+- Label each result as observed, inferred, reachable, paired, authorized, or controllable as separate states.
+- Show the interface and permissions required for each next action.
+- Verify that discovery alone never enables control or elevates privileges.
+- Confirm scan limits, permission handling, minimal retention, visible activity, and individual revocation.
+- Confirm that blocked or unsupported interactions end with a truthful explanation and no claim of success.
+
 ## Current implementation status
 
 The repository has a manifest and staged tool-builder model, plus a capability-grant policy/store foundation. It does not yet have the autonomous research/build worker, sandboxed execution runtime, or end-to-end device adapter installation. This document defines the expected behavior and safety boundary for those future components.
