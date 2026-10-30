@@ -239,6 +239,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         content.addView(TextView(this).apply {
+            text = "CAPRI SECURITY SELF-CHECK"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Review Capri's own installed package settings and permission grants. This is a limited self-check, not a whole-phone malware scan."
+            textSize = 14f
+        })
+        val localSecurityReport = TextView(this).apply {
+            text = "No local security snapshot collected yet."; textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(Button(this).apply {
+            text = "Inspect Capri's local security settings"
+            setOnClickListener {
+                localSecurityReport.text = runCatching {
+                    CapriLocalSecuritySnapshotCollector.collect(this@MainActivity).toReport()
+                }.getOrElse { error ->
+                    "Could not collect Capri's package snapshot: ${error.javaClass.simpleName}"
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(localSecurityReport)
+
+        content.addView(TextView(this).apply {
             text = "USB DEVICE ACCESS"; textSize = 20f
             setPadding(0, padding, 0, padding / 2)
         })
