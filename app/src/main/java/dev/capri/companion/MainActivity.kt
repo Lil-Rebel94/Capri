@@ -49,6 +49,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var bleDiscovery: CapriBleDiscovery? = null
     private lateinit var bleStatus: TextView
     private lateinit var bleResults: TextView
+    private lateinit var securityObservationResults: TextView
+    private val securityObservations = CapriSecurityObservationStore()
     private var usbReceiverRegistered = false
     private val usbPermissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -63,6 +65,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (device == null) {
                         usbStatus.text = "A USB device connected. Scan to inspect it."
                     } else {
+                        recordSecurityObservation(
+                            CapriObservationSource.USB, CapriObservationKind.USB_ATTACHED,
+                            "${device.vendorId}:${device.productId}", "USB device attached."
+                        )
                         usbStatus.text = "USB device detected (${device.vendorId}:${device.productId}). Requesting Android's permission prompt…"
                         val permissionIntent = PendingIntent.getBroadcast(
                             this@MainActivity, 4107, Intent(ACTION_USB_PERMISSION).setPackage(packageName),
@@ -76,6 +82,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 ACTION_USB_PERMISSION -> {
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                    if (device != null) recordSecurityObservation(
+                        CapriObservationSource.USB, CapriObservationKind.USB_PERMISSION,
+                        "${device.vendorId}:${device.productId}",
+                        if (granted) "Android granted Capri USB access." else "Android USB access was denied.",
+                        approved = granted
+                    )
                     usbStatus.text = when {
                         device == null -> "USB permission response had no device details. Scan again."
                         granted -> "USB access granted for ${device.vendorId}:${device.productId}. Capri can inspect exposed interfaces; control still depends on a supported device protocol."
@@ -263,6 +275,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(localSecurityReport)
 
         content.addView(TextView(this).apply {
+            text = "SESSION SECURITY OBSERVATIONS"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Temporary, unified records from authorized BLE, network-service, and USB discovery. Nearby devices are inventory—not evidence of compromise."
+            textSize = 14f
+        })
+        securityObservationResults = TextView(this).apply {
+            text = "No observations recorded in this session."; textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(securityObservationResults)
+        content.addView(Button(this).apply {
+            text = "Clear session observations"
+            setOnClickListener {
+                securityObservations.clear()
+                refreshSecurityObservations()
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        content.addView(TextView(this).apply {
             text = "USB DEVICE ACCESS"; textSize = 20f
             setPadding(0, padding, 0, padding / 2)
         })
@@ -444,6 +477,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val uuids = if (device.serviceUuids.isEmpty()) "No service UUIDs advertised"
                     else device.serviceUuids.joinToString()
                     val line = "${device.name}\n${device.address}  RSSI ${device.rssi} dBm\n${uuids}"
+                    recordSecurityObservation(
+                        CapriObservationSource.BLE, CapriObservationKind.DEVICE_SEEN,
+                        device.name.ifBlank { "Unnamed BLE device" },
+                        "Address ${device.address}; RSSI ${device.rssi} dBm; services: $uuids"
+                    )
                     val existing = bleResults.text.toString()
                     bleResults.text = if (existing.startsWith("No Bluetooth") ||
                         existing.startsWith("Listening")) line else {
@@ -485,6 +523,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 runOnUiThread {
                     val current = nsdResults.text.toString()
                     val entry = "${service.name}\n${service.serviceType}  ${service.host}:${service.port}"
+                    recordSecurityObservation(
+                        CapriObservationSource.NSD, CapriObservationKind.SERVICE_RESOLVED,
+                        service.name, "${service.serviceType} at ${service.host}:${service.port}"
+                    )
                     nsdResults.text = if (current.startsWith("No services") ||
                         current.startsWith("Listening")) entry else current + "\n\n" + entry
                 }
@@ -508,10 +550,40 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun recordSecurityObservation(
+        source: CapriObservationSource, kind: CapriObservationKind,
+        subject: String, evidence: String, approved: Boolean = false
+    ) {
+        runCatching {
+            securityObservations.record(
+                CapriSecurityObservation(source, kind, subject, evidence, System.currentTimeMillis(), approved)
+            )
+            refreshSecurityObservations()
+        }
+    }
+
+    private fun refreshSecurityObservations() {
+        if (!::securityObservationResults.isInitialized) return
+        val observations = securityObservations.snapshot()
+        securityObservationResults.text = if (observations.isEmpty()) {
+            "No observations recorded in this session."
+        } else {
+            observations.asReversed().joinToString("\n\n") { it.displayLine() } +
+                "\n\nInventory observations are not automatically suspicious."
+        }
+    }
+
     private fun scanUsbDevices() {
         val devices = runCatching { CapriUsbInspector.devices(this) }.getOrElse {
             usbStatus.text = "USB inspection failed: ${it.javaClass.simpleName}"
             return
+        }
+        devices.forEach { device ->
+            recordSecurityObservation(
+                CapriObservationSource.USB, CapriObservationKind.USB_ATTACHED,
+                "${device.vendorId}:${device.productId}",
+                "USB inventory: ${device.displayName()}; interfaces: ${device.interfaceSummary}"
+            )
         }
         usbStatus.text = if (devices.isEmpty()) {
             "No USB host devices are currently attached. Use a USB-OTG adapter where needed."
