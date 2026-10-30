@@ -261,5 +261,5 @@ def test_skill_status_reports_loaded_modules_without_claiming_authority(monkeypa
     assert response.status_code == 200
     body = response.json()
     assert body["all_sources_loaded"] is True
-    assert {item["name"] for item in body["modules"]} == {"doctrine", "archive"}
+    assert {item["name"] for item in body["modules"]} == {"doctrine", "archive", "privacy_device_trust"}
     assert "not proof" in body["note"]
