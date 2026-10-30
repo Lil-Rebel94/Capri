@@ -48,6 +48,12 @@ Capri is a **hybrid, server-assisted companion with local offline functionality*
 
 See [`brain/README.md`](brain/README.md) for setup, environment variables, API behavior, and security limitations. Never put provider API keys in the Android app or commit real secrets.
 
+## R&D challenge archive and design capture
+
+See [`docs/CHALLENGE_ARCHIVE_AND_FOOTPRINT_ENGINEERING.md`](docs/CHALLENGE_ARCHIVE_AND_FOOTPRINT_ENGINEERING.md) for the planned Security Challenge Archive, reproducible test representations, evidence-led research loop, measurable low-footprint engineering, state restoration, acceptance criteria, and implementation roadmap.
+
+See [`docs/DESIGN_CLARIFICATION_CAPTURE.md`](docs/DESIGN_CLARIFICATION_CAPTURE.md) for the standing project workflow to preserve important Capri design clarifications as detailed repository requirements. These documents are specifications, not proof that the described runtime features are implemented.
+
 ## Build locally
 
 Requirements: JDK 17, Android SDK Platform 35, Android Build Tools, and Gradle 8.9.
