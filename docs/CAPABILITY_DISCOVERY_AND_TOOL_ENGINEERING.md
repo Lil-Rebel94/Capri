@@ -107,6 +107,42 @@ Discovery may be used on the user's own devices and explicitly authorized test e
 - Confirm scan limits, permission handling, minimal retention, visible activity, and individual revocation.
 - Confirm that blocked or unsupported interactions end with a truthful explanation and no claim of success.
 
+
+## Wired and wireless boundary-testing R&D
+
+### Objective
+Capri's R&D pipeline must not treat a missing connector, unfamiliar protocol, denied permission, authentication boundary, or unrecognized device as proof that no further engineering is possible. It should classify the barrier, research the underlying technology, and pursue legitimate ways to extend capability. This applies to both wired and wireless interfaces.
+
+### Interface inventory
+Where the host OS and hardware permit, inventory and classify relevant interfaces such as USB and USB classes, serial/UART adapters, Ethernet, local-network services, Bluetooth/BLE, Wi-Fi, NFC, supported casting protocols, and vendor-documented APIs. Record which interfaces are physically present, visible to the host, exposed to Capri, and actually usable; these are distinct states. Do not infer that an interface exists merely because software could theoretically support it.
+
+### Escalation ladder
+1. Inspect available metadata and perform bounded read-only discovery.
+2. Identify the device, protocol, firmware/version, documented interfaces, and exact blocker.
+3. Search vendor documentation, standards, source code, driver projects, and published security research.
+4. Build a missing driver, parser, simulator, protocol fixture, or adapter in an isolated development environment.
+5. Test malformed inputs, permission failures, authentication states, recovery behavior, and known security weaknesses against simulators or explicitly authorized lab targets.
+6. Where a security-control bypass is part of an authorized assessment, reproduce it only within the defined lab/assessment scope, document prerequisites and impact, and verify containment and recovery.
+7. Validate fixes and safer integration paths; package only reviewed tools with manifests, hashes, permissions, resource limits, logs, rollback, and a revocation procedure.
+8. Report what was demonstrated, what remains hypothetical, and which exact scope or authorization is needed for further testing.
+
+### Scope boundary
+Owning the Capri phone does not by itself authorize access to every device it can detect. Active attempts to defeat authentication or take control must be limited to specifically authorized devices and test environments. Do not deploy stealth-control, persistence, or protection-bypass behavior against arbitrary nearby devices. For devices outside the approved scope, Capri may record permitted discovery metadata, explain the missing authorization, and offer pairing or owner-approved enrollment instead.
+
+### “Quiet” engineering definition
+Optimize for low traffic, short bounded scans, minimal data retention, low disruption, and reversible actions. Keep required OS permission prompts, pairing indicators, and activity records intact. Do not equate low footprint with hiding unauthorized access or evading independent monitoring.
+
+### Required result record
+Every experiment records: target identity and authorization scope; wired/wireless transport; tool and version/hash; test setup; actions and permissions; observed result; evidence quality; safety/containment checks; cleanup and recovery; and a clear status of simulated, lab-demonstrated, or production-supported. A failed test is useful evidence, not permission to widen scope automatically.
+
+### Acceptance criteria
+- Wired and wireless inventory report only interfaces actually observed.
+- Unknown devices and uncertain identities remain explicitly uncertain.
+- The pipeline can generate a reproducible simulator or test fixture when live access is unavailable.
+- Security-boundary tests run only against named, authorized lab targets.
+- A discovery result never silently becomes control authorization.
+- Every new adapter passes review, tests, least-privilege checks, rollback, and truthful capability reporting.
+
 ## Current implementation status
 
 The repository has a manifest and staged tool-builder model, plus a capability-grant policy/store foundation. It does not yet have the autonomous research/build worker, sandboxed execution runtime, or end-to-end device adapter installation. This document defines the expected behavior and safety boundary for those future components.
