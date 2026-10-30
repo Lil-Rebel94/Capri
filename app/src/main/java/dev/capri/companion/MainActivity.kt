@@ -486,7 +486,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val line = "${device.name}\n${device.address}  RSSI ${device.rssi} dBm\n${uuids}"
                     recordSecurityObservation(
                         CapriObservationSource.BLE, CapriObservationKind.DEVICE_SEEN,
-                        device.name.ifBlank { "Unnamed BLE device" },
+                        "${device.name.ifBlank { "Unnamed BLE device" }} (${device.address})",
                         "Address ${device.address}; RSSI ${device.rssi} dBm; services: $uuids"
                     )
                     val existing = bleResults.text.toString()
@@ -532,7 +532,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val entry = "${service.name}\n${service.serviceType}  ${service.host}:${service.port}"
                     recordSecurityObservation(
                         CapriObservationSource.NSD, CapriObservationKind.SERVICE_RESOLVED,
-                        service.name, "${service.serviceType} at ${service.host}:${service.port}"
+                        "${service.name} (${service.host}:${service.port})",
+                        "${service.serviceType} at ${service.host}:${service.port}"
                     )
                     nsdResults.text = if (current.startsWith("No services") ||
                         current.startsWith("Listening")) entry else current + "\n\n" + entry
