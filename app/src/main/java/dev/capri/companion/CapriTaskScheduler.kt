@@ -9,6 +9,7 @@ data class CapriEngineeringTask(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val objective: String,
+    val handlerId: String = "capri.self_check",
     val priority: Int = 0,
     val risk: CapriTaskRisk = CapriTaskRisk.SAFE_LOCAL,
     val state: CapriTaskState = CapriTaskState.QUEUED,
@@ -24,6 +25,7 @@ data class CapriEngineeringTask(
     init {
         require(title.isNotBlank())
         require(objective.isNotBlank())
+        require(handlerId.matches(Regex("[a-z][a-z0-9_.-]{2,63}")))
         require(priority >= 0)
         require(maxAttempts > 0)
         require(attempts >= 0)
@@ -105,6 +107,14 @@ class CapriTaskScheduler(
             lastError = reason,
             updatedAtMillis = now()
         ))
+    }
+
+    @Synchronized
+    fun block(id: String, reason: String) {
+        require(reason.isNotBlank())
+        val task = requireNotNull(repository.get(id)) { "Unknown task" }
+        require(task.state == CapriTaskState.RUNNING)
+        repository.update(task.copy(state = CapriTaskState.BLOCKED, lastError = reason, updatedAtMillis = now()))
     }
 
     @Synchronized
