@@ -55,8 +55,9 @@ class CapriEnvironmentalObservationHub(
 
     fun snapshot(): List<CapriSecurityObservation> = store.snapshot()
 
+    @Synchronized
     fun clearSession() {
-        synchronized(this) { usbDevices.clear() }
+        usbDevices.clear()
         store.clear()
     }
 
