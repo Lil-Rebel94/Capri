@@ -79,6 +79,21 @@ class CapriOwnerApprovalCoordinatorTest {
         assertNull(CapriOwnerApprovalCoordinator.markExecuted(failed))
     }
 
+    @Test fun failedAuthenticationReturnsToFreshOwnerDecision() {
+        val awaitingBio = requireNotNull(
+            CapriOwnerApprovalCoordinator.decide(pending, CapriOwnerDecision.APPROVE, 110L)
+        )
+        val failed = requireNotNull(
+            CapriOwnerApprovalCoordinator.biometricResult(awaitingBio, false)
+        )
+        val reopened = requireNotNull(
+            CapriOwnerApprovalCoordinator.retryAfterAuthenticationFailure(failed)
+        )
+        assertEquals(CapriOwnerApprovalState.AWAITING_OWNER_DECISION, reopened.state)
+        assertNull(reopened.authenticatedAtEpochMillis)
+        assertNull(CapriOwnerApprovalCoordinator.retryAfterAuthenticationFailure(reopened))
+    }
+
     @Test fun invalidTransitionsAreRejected() {
         assertNull(CapriOwnerApprovalCoordinator.decide(pending, CapriOwnerDecision.APPROVE, 99L))
         assertNull(CapriOwnerApprovalCoordinator.decide(pending, CapriOwnerDecision.DEFER, 110L, 110L))
