@@ -177,6 +177,36 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "A mischievous companion in progress."
             textSize = 16f; setPadding(0, padding / 2, 0, padding)
         })
+        content.addView(TextView(this).apply {
+            text = "PERSISTENT RUNTIME"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Start Capri's visible background runtime independently of chat. Android may still apply battery and background-execution limits."
+            textSize = 14f
+        })
+        content.addView(Button(this).apply {
+            text = "Start / Resume Runtime"
+            setOnClickListener {
+                val intent = Intent(this@MainActivity, CapriRuntimeService::class.java)
+                    .setAction(CapriRuntimeService.ACTION_RESUME)
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Pause Runtime"
+            setOnClickListener {
+                startService(Intent(this@MainActivity, CapriRuntimeService::class.java)
+                    .setAction(CapriRuntimeService.ACTION_PAUSE))
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Stop Runtime"
+            setOnClickListener {
+                startService(Intent(this@MainActivity, CapriRuntimeService::class.java)
+                    .setAction(CapriRuntimeService.ACTION_STOP))
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         modeText = TextView(this).apply { textSize = 18f }
         sampleText = TextView(this).apply {
             textSize = 20f; setPadding(0, padding, 0, padding)
