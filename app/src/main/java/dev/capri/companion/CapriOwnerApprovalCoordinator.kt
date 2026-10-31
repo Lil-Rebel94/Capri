@@ -34,7 +34,8 @@ data class CapriOwnerApprovalRecord(
     val request: CapriOwnerApprovalRequest,
     val state: CapriOwnerApprovalState,
     val deferredAtEpochMillis: Long? = null,
-    val remindAtEpochMillis: Long? = null
+    val remindAtEpochMillis: Long? = null,
+    val authenticatedAtEpochMillis: Long? = null
 )
 
 object CapriOwnerApprovalCoordinator {
@@ -93,9 +94,13 @@ object CapriOwnerApprovalCoordinator {
 
     fun biometricResult(
         record: CapriOwnerApprovalRecord,
-        authenticated: Boolean
+        authenticated: Boolean,
+        authenticatedAtEpochMillis: Long? = null
     ): CapriOwnerApprovalRecord? {
-        if (record.state != CapriOwnerApprovalState.AWAITING_BIOMETRIC) return null
+        if (record.state != CapriOwnerApprovalState.AWAITING_BIOMETRIC ||
+            (authenticated && (authenticatedAtEpochMillis == null ||
+                authenticatedAtEpochMillis < record.request.createdAtEpochMillis))
+        ) return null
         return record.copy(
             state = if (authenticated) {
                 CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION
