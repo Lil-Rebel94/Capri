@@ -106,7 +106,7 @@ class CapriTaskScheduler(
         require(reason.isNotBlank())
         val task = requireNotNull(repository.get(id)) { "Unknown task" }
         require(task.state == CapriTaskState.RUNNING)
-        val terminal = task.attempts >= task.maxAttempts
+        val terminal = task.attempts >= task.maxAttempts || !CapriFailurePolicy.isRetryable(reason)
         repository.update(task.copy(
             state = if (terminal) CapriTaskState.FAILED else CapriTaskState.QUEUED,
             lastError = reason,
