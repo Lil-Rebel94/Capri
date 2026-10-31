@@ -52,7 +52,8 @@ class CapriEnvironmentalObservationHubTest {
         val items = hub.snapshot()
         assertEquals(3, items.size)
         assertEquals(CapriObservationKind.USB_PERMISSION, items.last().kind)
-        assertTrue(items.last().approvedByUser)
+        assertFalse(items.last().approvedByUser)
+        assertTrue(items.last().evidence.contains("currently granted"))
         assertEquals(1, items.count { it.kind == CapriObservationKind.USB_ATTACHED })
     }
 
