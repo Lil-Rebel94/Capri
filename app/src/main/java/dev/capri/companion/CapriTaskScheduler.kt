@@ -106,9 +106,16 @@ class CapriTaskScheduler(
         require(reason.isNotBlank())
         val task = requireNotNull(repository.get(id)) { "Unknown task" }
         require(task.state == CapriTaskState.RUNNING)
-        val terminal = task.attempts >= task.maxAttempts || !CapriFailurePolicy.isRetryable(reason)
+        val retryable = CapriFailurePolicy.isRetryable(reason)
+        val exhausted = task.attempts >= task.maxAttempts
         repository.update(task.copy(
-            state = if (terminal) CapriTaskState.FAILED else CapriTaskState.QUEUED,
+            // Keep the objective alive for review when an access path is denied.
+            // Do not repeat the same denied operation; queue separate diagnostics.
+            state = when {
+                !retryable -> CapriTaskState.BLOCKED
+                exhausted -> CapriTaskState.FAILED
+                else -> CapriTaskState.QUEUED
+            },
             lastError = reason,
             updatedAtMillis = now()
         ))
