@@ -52,6 +52,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var bleResults: TextView
     private lateinit var securityObservationResults: TextView
     private val securityObservations = CapriSecurityObservationStore()
+    private val usbSessions = CapriUsbSessionRegistry()
     private var usbReceiverRegistered = false
     private val usbPermissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -66,6 +67,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (device == null) {
                         usbStatus.text = "A USB device connected. Scan to inspect it."
                     } else {
+                        val usbSnapshot = CapriUsbInspector.devices(this@MainActivity)
+                            .firstOrNull { it.deviceName == device.deviceName }
+                        if (usbSnapshot != null) usbSessions.detected(usbSnapshot)
                         recordSecurityObservation(
                             CapriObservationSource.USB, CapriObservationKind.USB_ATTACHED,
                             "${device.vendorId}:${device.productId}", "USB device attached."
@@ -83,9 +87,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             .setMessage(description)
                             .setNegativeButton("Not now") { dialog, _ ->
                                 dialog.dismiss()
+                                if (usbSnapshot != null) usbSessions.userDecision(usbSnapshot, false)
                                 usbStatus.text = "USB access was not requested. The device remains detected."
                             }
                             .setPositiveButton("Continue") { _, _ ->
+                                if (usbSnapshot != null) usbSessions.userDecision(usbSnapshot, true)
                                 val permissionIntent = PendingIntent.getBroadcast(
                                     this@MainActivity, 4107, Intent(ACTION_USB_PERMISSION).setPackage(packageName),
                                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -97,10 +103,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
-                    usbStatus.text = "USB device disconnected. Capri will stop using that device; scan to refresh the inventory."
+                    if (device != null) {
+                        val detached = CapriUsbDevice(
+                            deviceName = device.deviceName,
+                            vendorId = device.vendorId,
+                            productId = device.productId,
+                            deviceClass = device.deviceClass,
+                            interfaceCount = device.interfaceCount,
+                            interfaceSummary = "device disconnected",
+                            permissionGranted = false
+                        )
+                        usbSessions.disconnected(detached)
+                    }
+                    usbStatus.text = "USB device disconnected. Its active Capri session was invalidated; scan to refresh the inventory."
                 }
                 ACTION_USB_PERMISSION -> {
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                    if (device != null) {
+                        val snapshot = CapriUsbDevice(
+                            deviceName = device.deviceName,
+                            vendorId = device.vendorId,
+                            productId = device.productId,
+                            deviceClass = device.deviceClass,
+                            interfaceCount = device.interfaceCount,
+                            interfaceSummary = "permission response",
+                            permissionGranted = false
+                        )
+                        usbSessions.androidPermissionResult(snapshot, granted)
+                    }
                     if (device != null) recordSecurityObservation(
                         CapriObservationSource.USB, CapriObservationKind.USB_PERMISSION,
                         "${device.vendorId}:${device.productId}",
