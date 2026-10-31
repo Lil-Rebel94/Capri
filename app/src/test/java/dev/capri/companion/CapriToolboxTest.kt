@@ -28,6 +28,13 @@ class CapriToolboxTest {
         assertTrue(CapriToolbox.find("usb_device_control")!!.approvalBoundary.contains("protocol"))
     }
 
+    @Test fun futureEnvironmentalAndTermuxToolsRemainClearlyPlanned() {
+        for (id in listOf("environment_observation", "camera_input", "microphone_input",
+            "environment_assessment", "termux_bridge")) {
+            assertEquals(CapriToolStatus.PLANNED, CapriToolbox.find(id)?.status)
+        }
+    }
+
     @Test fun everyToolExplainsItsApprovalBoundary() {
         assertTrue(CapriToolbox.tools.all {
             it.name.isNotBlank() && it.description.isNotBlank() && it.approvalBoundary.isNotBlank()
