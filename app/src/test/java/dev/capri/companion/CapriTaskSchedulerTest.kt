@@ -63,6 +63,14 @@ class CapriTaskSchedulerTest {
         assertEquals(CapriTaskState.FAILED, repo.get("flaky")?.state)
     }
 
+    @Test fun runningTaskIsNotLeasedTwice() {
+        scheduler.enqueue(task("first", priority = 10))
+        scheduler.enqueue(task("second", priority = 5))
+        assertEquals("first", scheduler.next().task?.id)
+        assertEquals("second", scheduler.next().task?.id)
+        assertEquals(1, repo.get("first")?.attempts)
+    }
+
     @Test fun priorityWinsAndCompletedTasksAreNotRescheduled() {
         scheduler.enqueue(task("low", priority = 1))
         scheduler.enqueue(task("high", priority = 9))
