@@ -18,7 +18,8 @@ data class CapriEngineeringTask(
     val maxAttempts: Int = 3,
     val checkpoint: String? = null,
     val lastError: String? = null,
-    val requiredApprovalId: String? = null
+    val requiredApprovalId: String? = null,
+    val approvalGranted: Boolean = false
 ) {
     init {
         require(title.isNotBlank())
@@ -58,11 +59,11 @@ class CapriTaskScheduler(
     }
 
     @Synchronized
-    fun next(approvedRiskTaskIds: Set<String> = emptySet()): CapriTaskDecision {
+    fun next(): CapriTaskDecision {
         val candidate = repository.all()
             .filter { it.state == CapriTaskState.QUEUED }
             .filter { it.attempts < it.maxAttempts }
-            .filter { it.risk == CapriTaskRisk.SAFE_LOCAL || it.id in approvedRiskTaskIds }
+            .filter { it.risk == CapriTaskRisk.SAFE_LOCAL || it.approvalGranted }
             .sortedWith(compareByDescending<CapriEngineeringTask> { it.priority }
                 .thenBy { it.createdAtMillis }
                 .thenBy { it.id })
@@ -127,6 +128,7 @@ class CapriTaskScheduler(
         repository.update(task.copy(
             state = if (approved) CapriTaskState.QUEUED else CapriTaskState.CANCELLED,
             requiredApprovalId = null,
+            approvalGranted = approved,
             updatedAtMillis = now(),
             lastError = if (approved) task.lastError else "User declined access/action"
         ))
