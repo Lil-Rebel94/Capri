@@ -24,6 +24,36 @@ data class CapriTool(
 object CapriToolbox {
     val tools = listOf(
         CapriTool(
+            "environment_observation", "Environmental awareness", "Unified environmental observations",
+            "Future coordination of timestamped observations from supported cameras, microphones, sensors, and discovered devices.",
+            CapriToolStatus.PLANNED,
+            "Requires a visible observation session, supported hardware, Android permissions, source provenance, and explicit stop/revoke controls. No unified live observation pipeline exists yet."
+        ),
+        CapriTool(
+            "camera_input", "Environmental awareness", "Camera observation",
+            "Future still-image and supported camera-stream input for environmental assessment.",
+            CapriToolStatus.PLANNED,
+            "Requires Android camera permission and a visible active capture state; no background or permission bypass."
+        ),
+        CapriTool(
+            "microphone_input", "Environmental awareness", "Audio observation",
+            "Future microphone and supported audio-stream input for environmental assessment.",
+            CapriToolStatus.PLANNED,
+            "Requires microphone permission and clear recording indicators and controls; continuous listening is not currently implemented."
+        ),
+        CapriTool(
+            "environment_assessment", "Environmental awareness", "Multimodal situation assessment",
+            "Future correlation of timestamped visual, audio, sensor, and device observations with evidence/inference separation.",
+            CapriToolStatus.PLANNED,
+            "Must report source, freshness, uncertainty, and unavailable channels; inference is not proof."
+        ),
+        CapriTool(
+            "termux_bridge", "Local execution", "Termux execution bridge",
+            "Future constrained local worker for approved project inspection, scripts, builds, tests, and development tasks.",
+            CapriToolStatus.PLANNED,
+            "No bridge exists yet. Requires verified Termux configuration, fixed typed job wrappers, approved directories, resource limits, visible output, and no arbitrary remote shell."
+        ),
+        CapriTool(
             "speech_output", "Voice", "Speak replies",
             "Read Capri's replies aloud using the installed Android text-to-speech engine.",
             CapriToolStatus.AVAILABLE,
