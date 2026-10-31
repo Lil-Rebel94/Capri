@@ -27,7 +27,11 @@ class CapriSqliteTaskRepository(context: Context) :
                 checkpoint TEXT,
                 last_error TEXT,
                 approval_id TEXT,
-                approval_granted INTEGER NOT NULL DEFAULT 0
+                approval_granted INTEGER NOT NULL DEFAULT 0,
+                target_id TEXT,
+                requested_capability TEXT,
+                requested_scope TEXT,
+                authorization_grant_id TEXT
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX idx_capri_tasks_state_priority ON $TABLE(state, priority DESC, created_at ASC)")
