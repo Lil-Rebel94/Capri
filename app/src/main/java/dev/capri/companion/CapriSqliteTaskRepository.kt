@@ -16,6 +16,7 @@ class CapriSqliteTaskRepository(context: Context) :
                 id TEXT PRIMARY KEY NOT NULL,
                 title TEXT NOT NULL,
                 objective TEXT NOT NULL,
+                handler_id TEXT NOT NULL DEFAULT 'capri.self_check',
                 priority INTEGER NOT NULL,
                 risk TEXT NOT NULL,
                 state TEXT NOT NULL,
@@ -35,6 +36,9 @@ class CapriSqliteTaskRepository(context: Context) :
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN approval_granted INTEGER NOT NULL DEFAULT 0")
+        }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN handler_id TEXT NOT NULL DEFAULT 'capri.self_check'")
         }
     }
 
@@ -56,7 +60,7 @@ class CapriSqliteTaskRepository(context: Context) :
     }
 
     private fun CapriEngineeringTask.toValues() = ContentValues().apply {
-        put("id", id); put("title", title); put("objective", objective)
+        put("id", id); put("title", title); put("objective", objective); put("handler_id", handlerId)
         put("priority", priority); put("risk", risk.name); put("state", state.name)
         put("created_at", createdAtMillis); put("updated_at", updatedAtMillis)
         put("attempts", attempts); put("max_attempts", maxAttempts)
@@ -72,6 +76,7 @@ class CapriSqliteTaskRepository(context: Context) :
             id = getString(getColumnIndexOrThrow("id")),
             title = getString(getColumnIndexOrThrow("title")),
             objective = getString(getColumnIndexOrThrow("objective")),
+            handlerId = getString(getColumnIndexOrThrow("handler_id")),
             priority = getInt(getColumnIndexOrThrow("priority")),
             risk = CapriTaskRisk.valueOf(getString(getColumnIndexOrThrow("risk"))),
             state = CapriTaskState.valueOf(getString(getColumnIndexOrThrow("state"))),
@@ -88,7 +93,7 @@ class CapriSqliteTaskRepository(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "capri_engineering.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
         private const val TABLE = "engineering_tasks"
     }
 }
