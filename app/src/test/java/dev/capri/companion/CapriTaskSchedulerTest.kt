@@ -44,7 +44,7 @@ class CapriTaskSchedulerTest {
         assertTrue(repo.get("approved-device")?.approvalGranted == true)
     }
 
-    @Test fun checkpointSurvivesSchedulerRecreationWhenRepositoryIsDurable() {
+    @Test fun checkpointRemainsInRepositoryAcrossSchedulerRecreation() {
         scheduler.enqueue(task("build"))
         val running = scheduler.next().task!!
         scheduler.checkpoint(running.id, "compiled module A")
