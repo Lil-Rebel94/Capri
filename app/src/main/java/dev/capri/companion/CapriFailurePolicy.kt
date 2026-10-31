@@ -1,10 +1,11 @@
 package dev.capri.companion
 
 /**
- * Retry policy shared by the scheduler and diagnostic handlers.
+ * Classifies whether the exact failed operation is safe to retry unchanged.
  *
- * A refusal or authorization failure is a hard stop: retrying cannot create
- * permission and may turn a safe failure into unwanted repeated access attempts.
+ * A denial or revocation blocks that route, not the parent objective. The engine
+ * preserves the objective and schedules a separate review to investigate causes,
+ * prerequisites, and alternative supported access methods.
  */
 object CapriFailurePolicy {
     private val nonRetryableSignals = listOf(
