@@ -37,6 +37,10 @@ See [`docs/CAPABILITY_DISCOVERY_AND_TOOL_ENGINEERING.md`](docs/CAPABILITY_DISCOV
 
 See [`docs/PRESENCE_NETWORK_ARCHITECTURE.md`](docs/PRESENCE_NETWORK_ARCHITECTURE.md) for the design of a secure Capri Presence Network: unique device pairing, persistent encrypted reconnects, independent simultaneous endpoints, synchronized live UI, and optional distributed task workers. The current code includes a bounded in-memory endpoint registry model and tests; it does **not** yet implement wireless pairing, network sessions, multi-device UI synchronization, a desktop agent, or distributed compute.
 
+## Action authorization gate
+
+`brain/capri_brain/authorization.py` now provides a provider-independent, fail-closed policy decision gate for scoped read-only actions, consequential-action approval, and protected S10 handling. It is deliberately not an executor: a trusted owner-approval channel, guarded action broker, target-side agent enforcement, Android permissions, and audit/revocation UI remain required before Capri can perform consequential device actions. See [`docs/ACTION_AUTONOMY_AND_AUTHORIZATION.md`](docs/ACTION_AUTONOMY_AND_AUTHORIZATION.md).
+
 ## Consent-bound device takeover
 
 See [`docs/TAKEOVER_CONTROL_ARCHITECTURE.md`](docs/TAKEOVER_CONTROL_ARCHITECTURE.md) for Capri's planned authenticated device-agent control plane. The Kotlin takeover policy now models explicit user-approved, endpoint-authenticated, time-bounded leases and per-action risk checks. This is authorization logic only; remote agents, secure transport, and actual device administration are not yet implemented.
