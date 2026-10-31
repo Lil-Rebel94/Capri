@@ -97,6 +97,13 @@ class CapriOwnerApprovalStore(context: Context) {
     }
 
     @Synchronized
+    fun retryAfterAuthenticationFailure(requestId: String): Boolean {
+        val current = records[requestId] ?: return false
+        val updated = CapriOwnerApprovalCoordinator.retryAfterAuthenticationFailure(current) ?: return false
+        return replaceAndPersist(requestId, updated)
+    }
+
+    @Synchronized
     fun markExecuted(requestId: String): Boolean {
         val current = records[requestId] ?: return false
         val updated = CapriOwnerApprovalCoordinator.markExecuted(current) ?: return false
