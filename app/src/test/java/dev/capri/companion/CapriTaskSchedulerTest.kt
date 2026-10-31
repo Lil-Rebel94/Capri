@@ -1,0 +1,64 @@
+package dev.capri.companion
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class CapriTaskSchedulerTest {
+    private var clock = 100L
+    private val repo = CapriInMemoryTaskRepository()
+    private val scheduler = CapriTaskScheduler(repo) { clock++ }
+    private fun task(id: String, risk: CapriTaskRisk = CapriTaskRisk.SAFE_LOCAL, priority: Int = 1) =
+        CapriEngineeringTask(id = id, title = id, objective = "objective $id", risk = risk,
+            priority = priority, createdAtMillis = clock)
+
+    @Test fun safeWorkRunsWithoutAnyChatOrApprovalSignal() {
+        scheduler.enqueue(task("research"))
+        assertEquals("research", scheduler.next().task?.id)
+    }
+
+    @Test fun consequentialWorkWaitsForExplicitMatchingApproval() {
+        scheduler.enqueue(task("device", CapriTaskRisk.PRIVILEGED_DEVICE))
+        assertNull(scheduler.next().task)
+        assertEquals(CapriTaskState.QUEUED, repo.get("device")?.state)
+        scheduler.requireApproval("device", "approval-7")
+    }
+
+    @Test fun approvalMustMatchAndDeclineCancelsTask() {
+        scheduler.enqueue(task("external", CapriTaskRisk.EXTERNAL_COMMUNICATION))
+        scheduler.requireApproval("external", "approval-8")
+        try {
+            scheduler.resolveApproval("external", "wrong", true)
+            fail("Mismatched approval must be rejected")
+        } catch (_: IllegalArgumentException) { }
+        scheduler.resolveApproval("external", "approval-8", false)
+        assertEquals(CapriTaskState.CANCELLED, repo.get("external")?.state)
+    }
+
+    @Test fun checkpointSurvivesSchedulerRecreationWhenRepositoryIsDurable() {
+        scheduler.enqueue(task("build"))
+        val running = scheduler.next().task!!
+        scheduler.checkpoint(running.id, "compiled module A")
+        val resumed = CapriTaskScheduler(repo) { clock++ }
+        resumed.recoverInterrupted()
+        assertEquals(CapriTaskState.QUEUED, repo.get("build")?.state)
+        assertEquals("compiled module A", repo.get("build")?.checkpoint)
+    }
+
+    @Test fun failuresRetryWithinBoundAndThenBecomeTerminal() {
+        scheduler.enqueue(task("flaky").copy(maxAttempts = 2))
+        scheduler.next()
+        scheduler.fail("flaky", "first failure")
+        scheduler.next()
+        scheduler.fail("flaky", "second failure")
+        assertEquals(CapriTaskState.FAILED, repo.get("flaky")?.state)
+    }
+
+    @Test fun priorityWinsAndCompletedTasksAreNotRescheduled() {
+        scheduler.enqueue(task("low", priority = 1))
+        scheduler.enqueue(task("high", priority = 9))
+        val first = scheduler.next().task!!
+        assertEquals("high", first.id)
+        scheduler.complete(first.id)
+        assertEquals("low", scheduler.next().task?.id)
+    }
+}
