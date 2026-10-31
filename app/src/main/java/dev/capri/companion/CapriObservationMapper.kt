@@ -60,7 +60,7 @@ object CapriObservationMapper {
                 "Android USB permission is no longer granted."
             },
             observedAtEpochMillis = observedAtEpochMillis,
-            approvedByUser = device.permissionGranted
+            approvedByUser = false
         )
     }
 
