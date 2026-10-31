@@ -40,7 +40,7 @@ class CapriObservationMapperTest {
         assertTrue(results[1].evidence.contains("not currently granted"))
     }
 
-    @Test fun usbGrantedPermissionIsRecordedAsAnObservedApprovalFact() {
+    @Test fun usbGrantedPermissionIsRecordedWithoutAssumingUserApproval() {
         val results = CapriObservationMapper.fromUsb(
             CapriUsbDevice("usb2", 1234, 5679, 0, 1, "class=3", true), 789L
         )
