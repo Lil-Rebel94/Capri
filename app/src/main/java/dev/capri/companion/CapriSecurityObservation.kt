@@ -40,7 +40,7 @@ class CapriSecurityObservationStore(private val maxEntries: Int = DEFAULT_MAX_EN
     fun record(observation: CapriSecurityObservation) {
         require(observation.subject.isNotBlank() && observation.evidence.isNotBlank())
         require(observation.observedAtEpochMillis >= 0)
-        require(observation.firstObservedAtEpochMillis in 0..observation.observedAtEpochMillis)
+        require(observation.firstObservedAtEpochMillis >= 0)
         require(observation.sightings >= 1)
 
         val previous = entries.firstOrNull {
@@ -49,7 +49,13 @@ class CapriSecurityObservationStore(private val maxEntries: Int = DEFAULT_MAX_EN
                 it.subject == observation.subject
         }
         val updated = if (previous == null) observation else observation.copy(
-            firstObservedAtEpochMillis = previous.firstObservedAtEpochMillis,
+            // Wall clocks can move backwards (manual changes or time sync). Keep
+            // the earliest known timestamp without rejecting a valid new sighting.
+            firstObservedAtEpochMillis = minOf(
+                previous.firstObservedAtEpochMillis,
+                observation.firstObservedAtEpochMillis,
+                observation.observedAtEpochMillis
+            ),
             sightings = previous.sightings + 1
         )
         if (previous != null) entries.remove(previous)
