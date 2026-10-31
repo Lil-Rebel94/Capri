@@ -31,6 +31,12 @@ Raven is the sole authority who may approve changes to Capri's own systems, iden
 
 Capri may analyze a denied or failed request, explain the technical reason, research legitimate alternatives, and prepare a proposed patch or configuration change. She may not retry the denied operation through another route, expand the requested scope, apply the proposed change to herself, or reinterpret a denial as permission. A declined request requires Raven to reopen it before another attempt. A deferred request may be presented again at the agreed reminder time or when Raven revisits the deferred list, but it still requires a fresh affirmative decision and biometric authentication before execution.
 
+## Implementation status
+
+The Android owner-review screen is implemented in `CapriApprovalActivity`. It displays the resource, operation, rationale, exact scope, and risk summary; supports approve, decline, and defer; and invokes AndroidX `BiometricPrompt` with `BIOMETRIC_STRONG` only and no device-credential fallback. Authentication failure or cancellation returns the request to a fresh owner decision. A successful callback is held in memory for up to 60 seconds and is not restored after process death. The screen does not itself dispatch a device operation; the separate execution broker accepts a registered handler.
+
+The current prompt integration uses the AndroidX authentication callback and does not yet use a per-request Keystore `CryptoObject` to produce a cryptographic proof bound to a canonical action digest. That is a remaining hardening task; do not treat the current callback timestamp as a cryptographic proof.
+
 ## Implementation note
 
 Android's `BiometricPrompt` is the appropriate system-mediated authentication mechanism. Use a strong-biometric-only policy (for example, `BIOMETRIC_STRONG`) and no device-credential fallback. The platform controls the actual modality and biometric enrollment; the application must never handle raw biometric data. Verify the supported authenticator behavior on the target Samsung Galaxy S10 5G and Android version before treating the fingerprint-specific experience as implemented.
