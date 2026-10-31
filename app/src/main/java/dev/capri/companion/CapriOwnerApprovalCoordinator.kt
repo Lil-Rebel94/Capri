@@ -106,7 +106,8 @@ object CapriOwnerApprovalCoordinator {
                 CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION
             } else {
                 CapriOwnerApprovalState.AUTHENTICATION_FAILED
-            }
+            },
+            authenticatedAtEpochMillis = if (authenticated) authenticatedAtEpochMillis else null
         )
     }
 
