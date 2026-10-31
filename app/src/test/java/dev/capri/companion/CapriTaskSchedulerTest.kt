@@ -98,6 +98,22 @@ class CapriTaskSchedulerTest {
         assertEquals("compiled module A", repo.get("build")?.checkpoint)
     }
 
+    @Test fun permissionDenialStopsImmediatelyWithoutRetry() {
+        scheduler.enqueue(task("permission-stop").copy(maxAttempts = 5))
+        val running = scheduler.next().task!!
+        scheduler.fail(running.id, "USB permission denied by Android")
+        assertEquals(1, repo.get(running.id)?.attempts)
+        assertEquals(CapriTaskState.FAILED, repo.get(running.id)?.state)
+    }
+
+    @Test fun transientNetworkFailureCanStillRetry() {
+        scheduler.enqueue(task("network-retry").copy(maxAttempts = 3))
+        val running = scheduler.next().task!!
+        scheduler.fail(running.id, "Network connection timed out")
+        assertEquals(CapriTaskState.QUEUED, repo.get(running.id)?.state)
+        assertEquals(1, repo.get(running.id)?.attempts)
+    }
+
     @Test fun failuresRetryWithinBoundAndThenBecomeTerminal() {
         scheduler.enqueue(task("flaky").copy(maxAttempts = 2))
         scheduler.next()
