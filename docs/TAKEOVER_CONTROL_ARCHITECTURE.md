@@ -94,4 +94,4 @@ Session close-out sequence:
 5. Verify cleanup where possible; mark each item complete, failed, or unverifiable.
 6. Keep or revoke the approved pairing according to the owner's enrollment choice; never silently create persistence.
 
-These requirements apply to all future platform agents, tool adapters, lab workflows, and self-extending capabilities.
+These requirements apply to all future platform agents, tool adapters, authorized assessment workflows, and self-extending capabilities.
