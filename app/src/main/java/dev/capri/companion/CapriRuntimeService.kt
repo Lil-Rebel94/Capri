@@ -27,31 +27,36 @@ class CapriRuntimeService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        startForeground(NOTIFICATION_ID, notification("Restoring durable task state"))
+        val settings = getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE)
+        paused = settings.getBoolean(KEY_PAUSED, false)
+        startForeground(NOTIFICATION_ID, notification(if (paused) "Runtime paused" else "Restoring durable task state"))
         val repository = CapriSqliteTaskRepository(applicationContext)
         try {
             CapriTaskScheduler(repository) { System.currentTimeMillis() }.recoverInterrupted()
         } finally {
             repository.close()
         }
-        updateNotification("Runtime active · task state recovered")
-        handler.post(heartbeat)
+        updateNotification(if (paused) "Runtime paused" else "Runtime active · task state recovered")
+        if (!paused) handler.post(heartbeat)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_PAUSE -> {
                 paused = true
+                getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, true).apply()
                 handler.removeCallbacks(heartbeat)
                 updateNotification("Runtime paused")
             }
             ACTION_RESUME -> {
                 paused = false
+                getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, false).apply()
                 handler.removeCallbacks(heartbeat)
                 handler.post(heartbeat)
                 updateNotification("Runtime active")
             }
             ACTION_STOP -> {
+                getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, true).apply()
                 handler.removeCallbacksAndMessages(null)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -106,6 +111,8 @@ class CapriRuntimeService : Service() {
         const val ACTION_PAUSE = "dev.capri.companion.runtime.PAUSE"
         const val ACTION_RESUME = "dev.capri.companion.runtime.RESUME"
         const val ACTION_STOP = "dev.capri.companion.runtime.STOP"
+        private const val RUNTIME_PREFS = "capri_runtime_state"
+        private const val KEY_PAUSED = "runtime_paused"
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 6201
         private const val HEARTBEAT_INTERVAL_MS = 15_000L
