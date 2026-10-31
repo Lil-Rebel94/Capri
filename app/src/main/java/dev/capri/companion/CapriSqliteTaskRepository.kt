@@ -115,7 +115,7 @@ class CapriSqliteTaskRepository(context: Context) :
     @Synchronized override fun findLatest(targetId: String, capability: String, scope: String): CapriAccessGrant? =
         readableDatabase.query(
             AUTH_TABLE, null, "target_id = ? AND capability = ? AND scope = ?",
-            arrayOf(targetId, capability, scope), null, null, "granted_at DESC", "1"
+            arrayOf(targetId, capability, scope), null, null, "granted_at DESC, rowid DESC", "1"
         ).use { cursor -> if (cursor.moveToFirst()) cursor.toGrant() else null }
 
     @Synchronized override fun revoke(id: String, atMillis: Long) {
