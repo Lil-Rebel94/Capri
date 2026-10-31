@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 /** Durable task storage. Secrets must live in a separate Keystore-backed store. */
 class CapriSqliteTaskRepository(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION),
-    CapriTaskRepository {
+    CapriTaskRepository, CapriAuthorizationRepository {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -31,6 +31,19 @@ class CapriSqliteTaskRepository(context: Context) :
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX idx_capri_tasks_state_priority ON $TABLE(state, priority DESC, created_at ASC)")
+        db.execSQL("""
+            CREATE TABLE $AUTH_TABLE (
+                id TEXT PRIMARY KEY NOT NULL,
+                target_id TEXT NOT NULL,
+                capability TEXT NOT NULL,
+                scope TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                granted_at INTEGER NOT NULL,
+                expires_at INTEGER,
+                revoked_at INTEGER
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX idx_capri_grants_scope ON $AUTH_TABLE(target_id, capability, scope, granted_at DESC)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -39,6 +52,21 @@ class CapriSqliteTaskRepository(context: Context) :
         }
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN handler_id TEXT NOT NULL DEFAULT 'capri.self_check'")
+        }
+        if (oldVersion < 4) {
+            db.execSQL("""
+                CREATE TABLE $AUTH_TABLE (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    target_id TEXT NOT NULL,
+                    capability TEXT NOT NULL,
+                    scope TEXT NOT NULL,
+                    decision TEXT NOT NULL,
+                    granted_at INTEGER NOT NULL,
+                    expires_at INTEGER,
+                    revoked_at INTEGER
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX idx_capri_grants_scope ON $AUTH_TABLE(target_id, capability, scope, granted_at DESC)")
         }
     }
 
@@ -57,6 +85,52 @@ class CapriSqliteTaskRepository(context: Context) :
     @Synchronized override fun update(task: CapriEngineeringTask) {
         val changed = writableDatabase.update(TABLE, task.toValues(), "id = ?", arrayOf(task.id))
         check(changed == 1) { "Task update affected " + changed + " rows for " + task.id }
+    }
+
+    @Synchronized override fun put(grant: CapriAccessGrant) {
+        val values = ContentValues().apply {
+            put("id", grant.id); put("target_id", grant.targetId)
+            put("capability", grant.capability); put("scope", grant.scope)
+            put("decision", grant.decision.name); put("granted_at", grant.grantedAtMillis)
+            put("expires_at", grant.expiresAtMillis); put("revoked_at", grant.revokedAtMillis)
+        }
+        writableDatabase.insertWithOnConflict(AUTH_TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    @Synchronized override fun find(id: String): CapriAccessGrant? =
+        readableDatabase.query(AUTH_TABLE, null, "id = ?", arrayOf(id), null, null, null, "1")
+            .use { cursor -> if (cursor.moveToFirst()) cursor.toGrant() else null }
+
+    @Synchronized override fun findLatest(targetId: String, capability: String, scope: String): CapriAccessGrant? =
+        readableDatabase.query(
+            AUTH_TABLE, null, "target_id = ? AND capability = ? AND scope = ?",
+            arrayOf(targetId, capability, scope), null, null, "granted_at DESC", "1"
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.toGrant() else null }
+
+    @Synchronized override fun revoke(id: String, atMillis: Long) {
+        val grant = requireNotNull(find(id)) { "Unknown grant" }
+        val values = ContentValues().apply {
+            put("decision", CapriAccessDecision.REVOKED.name)
+            put("revoked_at", atMillis)
+        }
+        check(writableDatabase.update(AUTH_TABLE, values, "id = ?", arrayOf(id)) == 1)
+    }
+
+    private fun android.database.Cursor.toGrant(): CapriAccessGrant {
+        fun nullableLong(column: String): Long? {
+            val index = getColumnIndexOrThrow(column)
+            return if (isNull(index)) null else getLong(index)
+        }
+        return CapriAccessGrant(
+            id = getString(getColumnIndexOrThrow("id")),
+            targetId = getString(getColumnIndexOrThrow("target_id")),
+            capability = getString(getColumnIndexOrThrow("capability")),
+            scope = getString(getColumnIndexOrThrow("scope")),
+            decision = CapriAccessDecision.valueOf(getString(getColumnIndexOrThrow("decision"))),
+            grantedAtMillis = getLong(getColumnIndexOrThrow("granted_at")),
+            expiresAtMillis = nullableLong("expires_at"),
+            revokedAtMillis = nullableLong("revoked_at")
+        )
     }
 
     private fun CapriEngineeringTask.toValues() = ContentValues().apply {
@@ -93,7 +167,8 @@ class CapriSqliteTaskRepository(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "capri_engineering.db"
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
         private const val TABLE = "engineering_tasks"
+        private const val AUTH_TABLE = "access_grants"
     }
 }
