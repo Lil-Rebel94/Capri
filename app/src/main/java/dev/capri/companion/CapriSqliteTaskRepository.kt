@@ -33,7 +33,9 @@ class CapriSqliteTaskRepository(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Preserve task history. Add explicit, versioned migrations before increasing DATABASE_VERSION.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN approval_granted INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     @Synchronized override fun insert(task: CapriEngineeringTask) {
@@ -86,7 +88,7 @@ class CapriSqliteTaskRepository(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "capri_engineering.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val TABLE = "engineering_tasks"
     }
 }
