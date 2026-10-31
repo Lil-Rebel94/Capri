@@ -36,8 +36,8 @@ class CapriApprovalExecutionBroker(
 
         return try {
             if (handler(consumed, requestId)) {
-                store.markExecuted(requestId)
-                CapriExecutionResult.SUCCEEDED
+                if (store.markExecuted(requestId)) CapriExecutionResult.SUCCEEDED
+                else CapriExecutionResult.HANDLER_SUCCEEDED_AUDIT_SAVE_FAILED
             } else {
                 CapriExecutionResult.HANDLER_FAILED_AFTER_CONSUMPTION
             }
@@ -50,5 +50,6 @@ class CapriApprovalExecutionBroker(
 enum class CapriExecutionResult {
     REJECTED,
     SUCCEEDED,
-    HANDLER_FAILED_AFTER_CONSUMPTION
+    HANDLER_FAILED_AFTER_CONSUMPTION,
+    HANDLER_SUCCEEDED_AUDIT_SAVE_FAILED
 }
