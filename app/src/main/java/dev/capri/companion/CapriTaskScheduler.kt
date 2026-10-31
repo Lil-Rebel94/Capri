@@ -1,0 +1,163 @@
+package dev.capri.companion
+
+import java.util.UUID
+
+enum class CapriTaskState { QUEUED, RUNNING, WAITING_FOR_APPROVAL, BLOCKED, COMPLETED, FAILED, CANCELLED }
+enum class CapriTaskRisk { SAFE_LOCAL, PRIVATE_DATA, PRIVILEGED_DEVICE, EXTERNAL_COMMUNICATION, DEPLOYMENT, FINANCIAL_COST }
+
+data class CapriEngineeringTask(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val objective: String,
+    val priority: Int = 0,
+    val risk: CapriTaskRisk = CapriTaskRisk.SAFE_LOCAL,
+    val state: CapriTaskState = CapriTaskState.QUEUED,
+    val createdAtMillis: Long,
+    val updatedAtMillis: Long = createdAtMillis,
+    val attempts: Int = 0,
+    val maxAttempts: Int = 3,
+    val checkpoint: String? = null,
+    val lastError: String? = null,
+    val requiredApprovalId: String? = null
+) {
+    init {
+        require(title.isNotBlank())
+        require(objective.isNotBlank())
+        require(priority >= 0)
+        require(maxAttempts > 0)
+        require(attempts >= 0)
+    }
+}
+
+/** Storage contract. Implementations must make each mutation atomic and durable. */
+interface CapriTaskRepository {
+    fun insert(task: CapriEngineeringTask)
+    fun get(id: String): CapriEngineeringTask?
+    fun all(): List<CapriEngineeringTask>
+    fun update(task: CapriEngineeringTask)
+}
+
+data class CapriTaskDecision(
+    val task: CapriEngineeringTask?,
+    val reason: String
+)
+
+/**
+ * Deterministic scheduler policy. It never treats silence as approval and never
+ * schedules a consequential task without a matching explicit approval record.
+ */
+class CapriTaskScheduler(
+    private val repository: CapriTaskRepository,
+    private val now: () -> Long
+) {
+    @Synchronized
+    fun enqueue(task: CapriEngineeringTask) {
+        require(task.state == CapriTaskState.QUEUED)
+        require(repository.get(task.id) == null) { "Task ID already exists" }
+        repository.insert(task)
+    }
+
+    @Synchronized
+    fun next(approvedRiskTaskIds: Set<String> = emptySet()): CapriTaskDecision {
+        val candidate = repository.all()
+            .filter { it.state == CapriTaskState.QUEUED || it.state == CapriTaskState.RUNNING }
+            .filter { it.attempts < it.maxAttempts }
+            .filter { it.risk == CapriTaskRisk.SAFE_LOCAL || it.id in approvedRiskTaskIds }
+            .sortedWith(compareByDescending<CapriEngineeringTask> { it.priority }
+                .thenBy { it.createdAtMillis }
+                .thenBy { it.id })
+            .firstOrNull()
+        if (candidate == null) {
+            val waiting = repository.all().any {
+                it.state == CapriTaskState.QUEUED && it.risk != CapriTaskRisk.SAFE_LOCAL
+            }
+            return CapriTaskDecision(null, if (waiting) "Approval required for remaining tasks" else "No eligible tasks")
+        }
+        val running = candidate.copy(
+            state = CapriTaskState.RUNNING,
+            attempts = if (candidate.state == CapriTaskState.RUNNING) candidate.attempts else candidate.attempts + 1,
+            updatedAtMillis = now()
+        )
+        repository.update(running)
+        return CapriTaskDecision(running, "Scheduled")
+    }
+
+    @Synchronized
+    fun checkpoint(id: String, checkpoint: String) {
+        require(checkpoint.isNotBlank())
+        val task = requireNotNull(repository.get(id)) { "Unknown task" }
+        require(task.state == CapriTaskState.RUNNING)
+        repository.update(task.copy(checkpoint = checkpoint, updatedAtMillis = now()))
+    }
+
+    @Synchronized
+    fun complete(id: String) = transition(id, CapriTaskState.COMPLETED, null)
+
+    @Synchronized
+    fun fail(id: String, reason: String) {
+        require(reason.isNotBlank())
+        val task = requireNotNull(repository.get(id)) { "Unknown task" }
+        require(task.state == CapriTaskState.RUNNING)
+        val terminal = task.attempts >= task.maxAttempts
+        repository.update(task.copy(
+            state = if (terminal) CapriTaskState.FAILED else CapriTaskState.QUEUED,
+            lastError = reason,
+            updatedAtMillis = now()
+        ))
+    }
+
+    @Synchronized
+    fun requireApproval(id: String, approvalId: String) {
+        require(approvalId.isNotBlank())
+        val task = requireNotNull(repository.get(id)) { "Unknown task" }
+        require(task.state == CapriTaskState.RUNNING || task.state == CapriTaskState.QUEUED)
+        require(task.risk != CapriTaskRisk.SAFE_LOCAL)
+        repository.update(task.copy(
+            state = CapriTaskState.WAITING_FOR_APPROVAL,
+            requiredApprovalId = approvalId,
+            updatedAtMillis = now()
+        ))
+    }
+
+    @Synchronized
+    fun resolveApproval(id: String, approvalId: String, approved: Boolean) {
+        val task = requireNotNull(repository.get(id)) { "Unknown task" }
+        require(task.state == CapriTaskState.WAITING_FOR_APPROVAL)
+        require(task.requiredApprovalId == approvalId) { "Approval does not match this task" }
+        repository.update(task.copy(
+            state = if (approved) CapriTaskState.QUEUED else CapriTaskState.CANCELLED,
+            requiredApprovalId = null,
+            updatedAtMillis = now(),
+            lastError = if (approved) task.lastError else "User declined access/action"
+        ))
+    }
+
+    @Synchronized
+    fun recoverInterrupted() {
+        repository.all().filter { it.state == CapriTaskState.RUNNING }.forEach { task ->
+            repository.update(task.copy(
+                state = if (task.attempts >= task.maxAttempts) CapriTaskState.FAILED else CapriTaskState.QUEUED,
+                updatedAtMillis = now(),
+                lastError = task.lastError ?: "Recovered after worker interruption"
+            ))
+        }
+    }
+
+    private fun transition(id: String, state: CapriTaskState, error: String?) {
+        val task = requireNotNull(repository.get(id)) { "Unknown task" }
+        require(task.state == CapriTaskState.RUNNING)
+        repository.update(task.copy(state = state, lastError = error, updatedAtMillis = now()))
+    }
+}
+
+/** Small in-memory implementation for deterministic policy tests only. */
+class CapriInMemoryTaskRepository : CapriTaskRepository {
+    private val tasks = linkedMapOf<String, CapriEngineeringTask>()
+    @Synchronized override fun insert(task: CapriEngineeringTask) { tasks[task.id] = task }
+    @Synchronized override fun get(id: String) = tasks[id]
+    @Synchronized override fun all() = tasks.values.toList()
+    @Synchronized override fun update(task: CapriEngineeringTask) {
+        require(tasks.containsKey(task.id)) { "Unknown task" }
+        tasks[task.id] = task
+    }
+}
