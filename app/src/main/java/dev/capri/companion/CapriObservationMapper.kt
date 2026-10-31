@@ -35,6 +35,46 @@ object CapriObservationMapper {
         )
     }
 
+    fun fromNsdLost(service: CapriDiscoveredService, observedAtEpochMillis: Long): CapriSecurityObservation {
+        require(observedAtEpochMillis >= 0)
+        require(service.host.isNotBlank() && service.port in 1..65535)
+        return CapriSecurityObservation(
+            source = CapriObservationSource.NSD,
+            kind = CapriObservationKind.SERVICE_LOST,
+            subject = "${service.name} (${service.serviceType})",
+            evidence = "Previously advertised endpoint=${service.host}:${service.port}; advertisement is no longer visible.",
+            observedAtEpochMillis = observedAtEpochMillis
+        )
+    }
+
+    fun fromUsbPermission(device: CapriUsbDevice, observedAtEpochMillis: Long): CapriSecurityObservation {
+        require(observedAtEpochMillis >= 0)
+        val identity = "USB ${device.vendorId}:${device.productId} (${device.deviceName})"
+        return CapriSecurityObservation(
+            source = CapriObservationSource.USB,
+            kind = CapriObservationKind.USB_PERMISSION,
+            subject = identity,
+            evidence = if (device.permissionGranted) {
+                "Android USB permission is currently granted."
+            } else {
+                "Android USB permission is no longer granted."
+            },
+            observedAtEpochMillis = observedAtEpochMillis,
+            approvedByUser = device.permissionGranted
+        )
+    }
+
+    fun fromUsbDetached(device: CapriUsbDevice, observedAtEpochMillis: Long): CapriSecurityObservation {
+        require(observedAtEpochMillis >= 0)
+        return CapriSecurityObservation(
+            source = CapriObservationSource.USB,
+            kind = CapriObservationKind.USB_DETACHED,
+            subject = "USB ${device.vendorId}:${device.productId} (${device.deviceName})",
+            evidence = "Device is no longer present in the Android USB inventory.",
+            observedAtEpochMillis = observedAtEpochMillis
+        )
+    }
+
     fun fromUsb(device: CapriUsbDevice, observedAtEpochMillis: Long): List<CapriSecurityObservation> {
         require(observedAtEpochMillis >= 0)
         val identity = "USB ${device.vendorId}:${device.productId} (${device.deviceName})"
