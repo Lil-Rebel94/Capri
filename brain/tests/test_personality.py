@@ -45,3 +45,78 @@ def test_both_s10_devices_are_protected_in_personality_prompt():
     assert "Capri's own Samsung Galaxy S10 5G body" in prompt
     assert "never unrestricted test benches" in prompt
     assert "No surprise changes" in prompt
+
+
+from capri_brain.authorization import (
+    ActionRequest, Decision, Risk, Target, evaluate_action,
+)
+
+
+def _authorized_request(**overrides):
+    values = dict(
+        action_id="inspect.status",
+        capability_id="device.read",
+        target_id="paired-device-01",
+        target=Target.OTHER_ENROLLED,
+        risk=Risk.READ_ONLY,
+        target_authenticated=True,
+        capability_granted=True,
+        scope_matches=True,
+    )
+    values.update(overrides)
+    return ActionRequest(**values)
+
+
+def test_read_only_action_requires_authenticated_scoped_grant():
+    assert evaluate_action(_authorized_request()).decision == Decision.ALLOW_READ_ONLY
+    assert evaluate_action(_authorized_request(target_authenticated=False)).decision == Decision.DENY
+    assert evaluate_action(_authorized_request(capability_granted=False)).decision == Decision.DENY
+    assert evaluate_action(_authorized_request(scope_matches=False)).decision == Decision.DENY
+
+
+def test_consequential_action_always_pauses_for_owner_approval():
+    pending = _authorized_request(risk=Risk.REVERSIBLE)
+    approved = _authorized_request(risk=Risk.REVERSIBLE, owner_approval_verified=True)
+    assert evaluate_action(pending).decision == Decision.REQUIRE_OWNER_APPROVAL
+    # Approval is not itself execution; a guarded target executor is still required.
+    assert evaluate_action(approved).decision == Decision.REQUIRE_OWNER_APPROVAL
+
+
+def test_daily_s10_never_dispatches_state_changes_from_policy_gate():
+    request = _authorized_request(
+        target=Target.RAVEN_DAILY_S10,
+        risk=Risk.REVERSIBLE,
+        owner_approval_verified=True,
+    )
+    result = evaluate_action(request)
+    assert result.decision == Decision.REQUIRE_OWNER_APPROVAL
+    assert "target-side guarded executor" in result.reason
+
+
+def test_capri_s10_requires_complete_safety_preflight_and_approval():
+    incomplete = _authorized_request(
+        target=Target.CAPRI_S10_BODY,
+        risk=Risk.REVERSIBLE,
+        owner_approval_verified=True,
+        compatibility_verified=True,
+        backup_verified=True,
+        rollback_verified=False,
+        thermal_power_verified=True,
+    )
+    assert evaluate_action(incomplete).decision == Decision.DENY
+
+    complete = _authorized_request(
+        target=Target.CAPRI_S10_BODY,
+        risk=Risk.REVERSIBLE,
+        owner_approval_verified=True,
+        compatibility_verified=True,
+        backup_verified=True,
+        rollback_verified=True,
+        thermal_power_verified=True,
+    )
+    assert evaluate_action(complete).decision == Decision.REQUIRE_OWNER_APPROVAL
+
+
+def test_unknown_or_malformed_action_fails_closed():
+    assert evaluate_action(_authorized_request(action_id="")).decision == Decision.DENY
+    assert evaluate_action(_authorized_request(risk=Risk.UNKNOWN)).decision == Decision.REQUIRE_OWNER_APPROVAL
