@@ -16,6 +16,26 @@ class CapriTaskEngineTest {
         createdAtMillis = clock
     )
 
+    @Test fun objectivePlanHandlerStoresAnInspectableCheckpoint() {
+        val repo = CapriInMemoryTaskRepository()
+        val scheduler = CapriTaskScheduler(repo, { 100L })
+        val registry = CapriTaskHandlerRegistry.builtIns()
+        val task = CapriEngineeringTask(
+            id = "plan-software", title = "Plan software work",
+            objective = "Implement a durable memory module",
+            handlerId = "capri.objective_plan",
+            risk = CapriTaskRisk.SAFE_LOCAL, createdAtMillis = 100L
+        )
+        scheduler.enqueue(task)
+        val engine = CapriTaskEngine(repo, scheduler, registry)
+        val result = engine.runOne()
+        assertEquals(CapriEngineOutcome.EXECUTED, result.first)
+        assertTrue(result.second.contains("software_engineering"))
+        assertTrue(result.second.contains("execution has not yet been performed"))
+        assertEquals(CapriTaskState.COMPLETED, repo.get(task.id)?.state)
+        assertEquals(result.second, repo.get(task.id)?.checkpoint)
+    }
+
     @Test fun registeredHandlerExecutesAndCompletesTask() {
         val repo = CapriInMemoryTaskRepository()
         val scheduler = scheduler(repo)
