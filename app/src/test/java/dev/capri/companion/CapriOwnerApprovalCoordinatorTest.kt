@@ -28,9 +28,12 @@ class CapriOwnerApprovalCoordinatorTest {
             CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION,
             authenticated.state
         )
+        val consumed = requireNotNull(CapriOwnerApprovalCoordinator.beginExecution(authenticated))
+        assertEquals(CapriOwnerApprovalState.EXECUTION_ATTEMPTED, consumed.state)
+        assertNull(CapriOwnerApprovalCoordinator.beginExecution(consumed))
         assertEquals(
             CapriOwnerApprovalState.EXECUTED,
-            requireNotNull(CapriOwnerApprovalCoordinator.markExecuted(authenticated)).state
+            requireNotNull(CapriOwnerApprovalCoordinator.markExecuted(consumed)).state
         )
     }
 
@@ -80,6 +83,7 @@ class CapriOwnerApprovalCoordinatorTest {
         assertNull(CapriOwnerApprovalCoordinator.decide(pending, CapriOwnerDecision.APPROVE, 99L))
         assertNull(CapriOwnerApprovalCoordinator.decide(pending, CapriOwnerDecision.DEFER, 110L, 110L))
         assertNull(CapriOwnerApprovalCoordinator.markExecuted(pending))
+        assertNull(CapriOwnerApprovalCoordinator.beginExecution(pending))
         assertNull(CapriOwnerApprovalCoordinator.biometricResult(pending, true))
     }
 
