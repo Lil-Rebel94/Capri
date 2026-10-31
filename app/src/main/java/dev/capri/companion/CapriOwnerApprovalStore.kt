@@ -80,6 +80,17 @@ class CapriOwnerApprovalStore(context: Context) {
         return replaceAndPersist(requestId, updated)
     }
 
+    /** Atomically consumes an authenticated request before an external handler runs. */
+    @Synchronized
+    fun beginExecution(requestId: String, nowEpochMillis: Long): CapriOwnerApprovalRequest? {
+        val current = records[requestId] ?: return null
+        if (nowEpochMillis < current.request.createdAtEpochMillis ||
+            nowEpochMillis - current.request.createdAtEpochMillis > AUTHORIZATION_TTL_MILLIS
+        ) return null
+        val updated = CapriOwnerApprovalCoordinator.beginExecution(current) ?: return null
+        return if (replaceAndPersist(requestId, updated)) current.request else null
+    }
+
     @Synchronized
     fun markExecuted(requestId: String): Boolean {
         val current = records[requestId] ?: return false
@@ -111,6 +122,7 @@ class CapriOwnerApprovalStore(context: Context) {
         private const val KEY_RECORDS = "approval_records"
         private const val MAX_RECORDS = 200
         private const val MAX_SERIALIZED_CHARS = 512_000
+        private const val AUTHORIZATION_TTL_MILLIS = 60_000L
 
         internal fun encode(records: List<CapriOwnerApprovalRecord>): String =
             JSONArray().apply {
