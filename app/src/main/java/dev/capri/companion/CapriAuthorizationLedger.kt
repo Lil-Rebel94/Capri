@@ -35,6 +35,8 @@ class CapriAuthorizationLedger(
         repository.put(grant)
     }
 
+    fun findGrant(grantId: String): CapriAccessGrant? = repository.find(grantId)
+
     fun mayUse(targetId: String, capability: String, scope: String): Boolean {
         if (targetId.isBlank() || capability.isBlank() || scope.isBlank()) return false
         val grant = repository.findLatest(targetId, capability, scope) ?: return false
