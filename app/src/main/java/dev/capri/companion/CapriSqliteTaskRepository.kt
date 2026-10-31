@@ -53,6 +53,13 @@ class CapriSqliteTaskRepository(context: Context) :
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN handler_id TEXT NOT NULL DEFAULT 'capri.self_check'")
         }
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN target_id TEXT")
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN requested_capability TEXT")
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN requested_scope TEXT")
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN authorization_grant_id TEXT")
+            db.execSQL("UPDATE $TABLE SET approval_granted = 0")
+        }
         if (oldVersion < 4) {
             db.execSQL("""
                 CREATE TABLE $AUTH_TABLE (
@@ -108,7 +115,7 @@ class CapriSqliteTaskRepository(context: Context) :
         ).use { cursor -> if (cursor.moveToFirst()) cursor.toGrant() else null }
 
     @Synchronized override fun revoke(id: String, atMillis: Long) {
-        val grant = requireNotNull(find(id)) { "Unknown grant" }
+        requireNotNull(find(id)) { "Unknown grant" }
         val values = ContentValues().apply {
             put("decision", CapriAccessDecision.REVOKED.name)
             put("revoked_at", atMillis)
@@ -138,7 +145,7 @@ class CapriSqliteTaskRepository(context: Context) :
         put("priority", priority); put("risk", risk.name); put("state", state.name)
         put("created_at", createdAtMillis); put("updated_at", updatedAtMillis)
         put("attempts", attempts); put("max_attempts", maxAttempts)
-        put("checkpoint", checkpoint); put("last_error", lastError); put("approval_id", requiredApprovalId); put("approval_granted", if (approvalGranted) 1 else 0)
+        put("checkpoint", checkpoint); put("last_error", lastError); put("approval_id", requiredApprovalId); put("approval_granted", 0); put("target_id", targetId); put("requested_capability", requestedCapability); put("requested_scope", requestedScope); put("authorization_grant_id", authorizationGrantId)
     }
 
     private fun android.database.Cursor.toTask(): CapriEngineeringTask {
@@ -161,13 +168,17 @@ class CapriSqliteTaskRepository(context: Context) :
             checkpoint = text("checkpoint"),
             lastError = text("last_error"),
             requiredApprovalId = text("approval_id"),
-            approvalGranted = getInt(getColumnIndexOrThrow("approval_granted")) == 1
+            approvalGranted = false,
+            targetId = text("target_id"),
+            requestedCapability = text("requested_capability"),
+            requestedScope = text("requested_scope"),
+            authorizationGrantId = text("authorization_grant_id")
         )
     }
 
     companion object {
         private const val DATABASE_NAME = "capri_engineering.db"
-        private const val DATABASE_VERSION = 4
+        private const val DATABASE_VERSION = 5
         private const val TABLE = "engineering_tasks"
         private const val AUTH_TABLE = "access_grants"
     }
