@@ -1,0 +1,63 @@
+package dev.capri.companion
+
+enum class CapriAccessDecision { GRANTED, DECLINED, REVOKED }
+
+data class CapriAccessGrant(
+    val id: String,
+    val targetId: String,
+    val capability: String,
+    val scope: String,
+    val decision: CapriAccessDecision,
+    val grantedAtMillis: Long,
+    val expiresAtMillis: Long?,
+    val revokedAtMillis: Long? = null
+) {
+    init {
+        require(id.isNotBlank() && targetId.isNotBlank() && capability.isNotBlank() && scope.isNotBlank())
+        require(expiresAtMillis == null || expiresAtMillis > grantedAtMillis)
+    }
+}
+
+interface CapriAuthorizationRepository {
+    fun put(grant: CapriAccessGrant)
+    fun find(id: String): CapriAccessGrant?
+    fun findLatest(targetId: String, capability: String, scope: String): CapriAccessGrant?
+    fun revoke(id: String, atMillis: Long)
+}
+
+/** Exact-match, expiring authorization checks. Silence and partial matches never grant access. */
+class CapriAuthorizationLedger(
+    private val repository: CapriAuthorizationRepository,
+    private val now: () -> Long
+) {
+    fun recordDecision(grant: CapriAccessGrant) {
+        require(grant.decision != CapriAccessDecision.REVOKED)
+        repository.put(grant)
+    }
+
+    fun mayUse(targetId: String, capability: String, scope: String): Boolean {
+        if (targetId.isBlank() || capability.isBlank() || scope.isBlank()) return false
+        val grant = repository.findLatest(targetId, capability, scope) ?: return false
+        return grant.decision == CapriAccessDecision.GRANTED &&
+            grant.revokedAtMillis == null &&
+            (grant.expiresAtMillis == null || now() < grant.expiresAtMillis)
+    }
+
+    fun revoke(grantId: String) {
+        requireNotNull(repository.find(grantId)) { "Unknown grant" }
+        repository.revoke(grantId, now())
+    }
+}
+
+class CapriInMemoryAuthorizationRepository : CapriAuthorizationRepository {
+    private val grants = linkedMapOf<String, CapriAccessGrant>()
+    @Synchronized override fun put(grant: CapriAccessGrant) { grants[grant.id] = grant }
+    @Synchronized override fun find(id: String) = grants[id]
+    @Synchronized override fun findLatest(targetId: String, capability: String, scope: String) =
+        grants.values.filter { it.targetId == targetId && it.capability == capability && it.scope == scope }
+            .maxByOrNull { it.grantedAtMillis }
+    @Synchronized override fun revoke(id: String, atMillis: Long) {
+        val grant = requireNotNull(grants[id]) { "Unknown grant" }
+        grants[id] = grant.copy(decision = CapriAccessDecision.REVOKED, revokedAtMillis = atMillis)
+    }
+}
