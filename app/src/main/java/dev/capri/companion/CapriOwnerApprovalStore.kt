@@ -27,10 +27,17 @@ class CapriOwnerApprovalStore(context: Context) {
             storageReadable = false
             ""
         }
-        if (storageReadable && runCatching { JSONArray(decoded) }.isSuccess) {
-            records.putAll(decode(decoded).associateBy { it.request.requestId })
-        } else {
+        val sourceArray = if (storageReadable) runCatching { JSONArray(decoded) }.getOrNull() else null
+        if (sourceArray == null) {
             storageReadable = false
+        } else {
+            val restored = decode(decoded)
+            val ids = restored.map { it.request.requestId }
+            if (restored.size != sourceArray.length() || ids.distinct().size != ids.size) {
+                storageReadable = false
+            } else {
+                records.putAll(restored.associateBy { it.request.requestId })
+            }
         }
     }
 
