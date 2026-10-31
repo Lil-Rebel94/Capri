@@ -70,8 +70,23 @@ class CapriTaskEngine(
             val reason = failure.message?.take(1000)?.ifBlank { null } ?: failure.javaClass.simpleName
             scheduler.fail(task.id, reason)
             val current = repository.get(task.id)
-            if (current?.state == CapriTaskState.FAILED) CapriEngineOutcome.FAILED to reason
-            else CapriEngineOutcome.RETRY_SCHEDULED to reason
+            if (current?.state == CapriTaskState.FAILED) {
+                val reviewId = "failure-review-" + task.id
+                if (repository.get(reviewId) == null) {
+                    scheduler.enqueue(CapriEngineeringTask(
+                        id = reviewId,
+                        title = "Review failed task: " + task.title.take(80),
+                        objective = "Analyze the recorded failure for task " + task.id +
+                            "; identify evidence-backed causes, missing prerequisites, and safe next diagnostics.",
+                        handlerId = "capri.failure_review",
+                        priority = task.priority,
+                        risk = CapriTaskRisk.SAFE_LOCAL,
+                        createdAtMillis = System.currentTimeMillis(),
+                        lastError = reason
+                    ))
+                }
+                CapriEngineOutcome.FAILED to reason
+            } else CapriEngineOutcome.RETRY_SCHEDULED to reason
         }
     }
 }
