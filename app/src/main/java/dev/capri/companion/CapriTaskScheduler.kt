@@ -60,7 +60,7 @@ class CapriTaskScheduler(
     @Synchronized
     fun next(approvedRiskTaskIds: Set<String> = emptySet()): CapriTaskDecision {
         val candidate = repository.all()
-            .filter { it.state == CapriTaskState.QUEUED || it.state == CapriTaskState.RUNNING }
+            .filter { it.state == CapriTaskState.QUEUED }
             .filter { it.attempts < it.maxAttempts }
             .filter { it.risk == CapriTaskRisk.SAFE_LOCAL || it.id in approvedRiskTaskIds }
             .sortedWith(compareByDescending<CapriEngineeringTask> { it.priority }
