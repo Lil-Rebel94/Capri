@@ -1,10 +1,8 @@
 name: Android and Brain CI
 
 on:
-  push:
-    branches: [main, "nova/**"]
-  pull_request:
-    branches: [main]
+  # Run CI only when explicitly requested. Local verification is the default
+  # so routine development does not consume the repository Actions allowance.
   workflow_dispatch:
 
 permissions:
