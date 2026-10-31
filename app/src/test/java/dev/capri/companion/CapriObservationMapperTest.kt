@@ -44,7 +44,7 @@ class CapriObservationMapperTest {
         val results = CapriObservationMapper.fromUsb(
             CapriUsbDevice("usb2", 1234, 5679, 0, 1, "class=3", true), 789L
         )
-        assertTrue(results[1].approvedByUser)
+        assertFalse(results[1].approvedByUser)
         assertTrue(results[1].evidence.contains("currently granted"))
     }
 
