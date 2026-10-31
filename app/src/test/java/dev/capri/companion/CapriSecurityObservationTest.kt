@@ -36,6 +36,16 @@ class CapriSecurityObservationTest {
         assertEquals(listOf("two", "three"), store.snapshot().map { it.subject })
     }
 
+    @Test fun clockRollbackDoesNotDiscardARepeatedSighting() {
+        val store = CapriSecurityObservationStore()
+        store.record(item(CapriObservationSource.BLE).copy(observedAtEpochMillis = 2_000L))
+        store.record(item(CapriObservationSource.BLE).copy(observedAtEpochMillis = 1_000L))
+        val saved = store.snapshot().single()
+        assertEquals(2, saved.sightings)
+        assertEquals(1_000L, saved.firstObservedAtEpochMillis)
+        assertEquals(1_000L, saved.observedAtEpochMillis)
+    }
+
     @Test fun clearRemovesSessionObservations() {
         val store = CapriSecurityObservationStore()
         store.record(item(CapriObservationSource.BLE))
