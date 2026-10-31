@@ -37,7 +37,9 @@ class CapriTaskHandlerRegistry {
             register("capri.failure_review") { task, checkpoint ->
                 val error = (task.lastError ?: task.checkpoint ?: "No failure detail recorded").lowercase()
                 val category = when {
-                    "permission" in error || "denied" in error || "approval" in error -> "authorization_or_permission"
+                    "permission" in error || "denied" in error || "approval" in error ||
+                        "declined" in error || "revoked" in error || "unauthorized" in error ||
+                        "forbidden" in error -> "authorization_or_permission"
                     "timeout" in error || "timed out" in error -> "timeout_or_unavailable_target"
                     "network" in error || "connect" in error || "host" in error -> "connectivity_or_endpoint"
                     "unsupported" in error || "adapter" in error || "protocol" in error -> "missing_or_unsupported_adapter"
