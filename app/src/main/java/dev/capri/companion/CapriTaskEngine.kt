@@ -27,6 +27,13 @@ class CapriTaskHandlerRegistry {
                 checkpoint(report)
                 report
             }
+            register("capri.objective_plan") { task, checkpoint ->
+                checkpoint("objective-planning:started")
+                val plan = CapriObjectivePlanner().plan(task.objective)
+                val report = CapriObjectivePlanner().render(plan)
+                checkpoint(report)
+                report
+            }
             register("capri.failure_review") { task, checkpoint ->
                 val error = (task.lastError ?: task.checkpoint ?: "No failure detail recorded").lowercase()
                 val category = when {
