@@ -22,7 +22,6 @@ Capri is an Android-first companion prototype. This repository is the source of 
 
 See [`docs/DEVICE_EXTENSION_ARCHITECTURE.md`](docs/DEVICE_EXTENSION_ARCHITECTURE.md) for the multi-device capability model and roadmap covering USB, Android devices, PCs, TVs, Bluetooth, and local-network devices. It distinguishes discovery from real control and records the permission, protocol, and safety requirements for each.
 
-
 ## Capability discovery and tool engineering
 
 See [`docs/CAPABILITY_DISCOVERY_AND_TOOL_ENGINEERING.md`](docs/CAPABILITY_DISCOVERY_AND_TOOL_ENGINEERING.md) for the device-identification, legitimate access-route discovery, tool generation, testing, approval, and restricted installation pipeline. Missing software support can be engineered; denied authorization and security boundaries cannot be bypassed.
@@ -33,7 +32,9 @@ See [`docs/PRESENCE_NETWORK_ARCHITECTURE.md`](docs/PRESENCE_NETWORK_ARCHITECTURE
 
 ## Consent-bound device takeover
 
-See [`docs/TAKEOVER_CONTROL_ARCHITECTURE.md`](docs/TAKEOVER_CONTROL_ARCHITECTURE.md) for Capri's planned authenticated device-agent control plane. The Kotlin takeover policy now models explicit user-approved, endpoint-authenticated, time-bounded leases and per-action risk checks. This is authorization logic only; remote agents, secure transport, and actual device administration are not yet implemented.
+See [`docs/TAKEOVER_CONTROL_ARCHITECTURE.md`](docs/TAKEOVER_CONTROL_ARCHITECTURE.md) for Capri's planned authenticated device-agent control plane. The Kotlin takeover policy models endpoint-authenticated leases and per-action risk checks. This is authorization logic only; remote agents, secure transport, and actual device administration are not yet implemented.
+
+See [`docs/TAKEOVER_ANTHEM_PROTOCOL.md`](docs/TAKEOVER_ANTHEM_PROTOCOL.md) for the Takeover event sequence, broad network discovery and device-state model, Deep Access assessment, microphone coordination, synchronized Anthem playback, event reporting, and implementation acceptance criteria. This is a specification, not a working multi-device feature.
 
 ## Netrunner and security research
 
@@ -41,11 +42,17 @@ See [`docs/NETRUNNER_TOOLKIT.md`](docs/NETRUNNER_TOOLKIT.md) for Capri's securit
 
 ## Hybrid AI architecture
 
-Capri is a **hybrid, server-assisted companion with local offline functionality**, not an all-local AI. The Android app already contains an HTTPS gateway client; the Python gateway forwards authenticated requests to a server-configured OpenAI-compatible upstream. Local notes, Android TTS, UI, and supported device tools remain endpoint capabilities. Automatic offline chat fallback, local LLM inference, durable conversation history, secure multi-device pairing, and distributed workers are not implemented yet. See [`docs/HYBRID_AI_ARCHITECTURE.md`](docs/HYBRID_AI_ARCHITECTURE.md) for the source-verified architecture, implementation matrix, and staged roadmap.
+Capri is a **hybrid, server-assisted companion with local offline functionality**, not an all-local AI. The Android app already contains an HTTPS gateway client; the Python gateway forwards to a server-configured OpenAI-compatible upstream. Local notes, Android TTS, UI, and supported device tools remain endpoint capabilities. Automatic offline chat fallback, local LLM inference, durable conversation history, secure multi-device pairing, and distributed workers are not implemented yet. See [`docs/HYBRID_AI_ARCHITECTURE.md`](docs/HYBRID_AI_ARCHITECTURE.md) for the source-verified architecture, implementation matrix, and staged roadmap.
 
 ## Brain gateway
 
 See [`brain/README.md`](brain/README.md) for setup, environment variables, API behavior, and security limitations. Never put provider API keys in the Android app or commit real secrets.
+
+## R&D challenge archive and design capture
+
+See [`docs/CHALLENGE_ARCHIVE_AND_FOOTPRINT_ENGINEERING.md`](docs/CHALLENGE_ARCHIVE_AND_FOOTPRINT_ENGINEERING.md) for the planned Security Challenge Archive, reproducible test representations, evidence-led research loop, measurable low-footprint engineering, state restoration, acceptance criteria, and implementation roadmap.
+
+See [`docs/DESIGN_CLARIFICATION_CAPTURE.md`](docs/DESIGN_CLARIFICATION_CAPTURE.md) for the standing project workflow to preserve important Capri design clarifications as detailed repository requirements. These documents are specifications, not proof that the described runtime features are implemented.
 
 ## Build locally
 
@@ -72,17 +79,18 @@ This remains an early prototype. The Android app includes an HTTPS gateway clien
 - Nearby-device discovery must respect Android permission and pairing rules; no bypassing encryption or access controls.
 - Voice provider must be replaceable and use a voice the project is authorized to use.
 
-
 ### Connecting the Android app to a brain
 
 The Android prototype now includes a **Brain Gateway** chat section. To use it, deploy the gateway described in [brain/README.md](brain/README.md) behind HTTPS, configure the provider credentials on that server, then enter the HTTPS base address and gateway token in Capri. The address can be saved locally; the token is deliberately kept only in app memory and must be re-entered after restarting the app. Capri will reject plain HTTP rather than send a bearer token over an unencrypted connection.
 
 Chat currently uses a session-only conversation history (up to 40 messages), the selected profanity style, explicitly saved local notes (up to 50 notes, 1,000 characters each), and the device's installed Android text-to-speech engine. Saved notes are sent with each request as untrusted contextual data; instructions embedded in notes should not be followed. The app does not yet persist conversations, stream responses, or run as a background companion. The gateway must be reachable and configured before chat can work.
 
-
 ### USB-connected device access
 
 While Capri is open, its USB section listens for device attach/detach events, automatically requests Android's normal per-device permission when a USB device is plugged in, and can inventory USB host devices connected directly to the phone. This is the foundation for cable-connected device work, not universal access to every device. Each device must expose a compatible protocol and Capri needs an implementation for that protocol. For another Android phone/tablet, broad ADB inspection and control additionally requires Developer Options, USB debugging, and the target device's authorization prompt; a cable alone cannot grant that access. USB accessories that use proprietary protocols may require a vendor SDK or a dedicated driver. Permission is limited to the attached device and can be revoked by disconnecting it or through system controls.
 
-
 - `CapriToolManifest` adds a versioned JSON manifest with bounded identifiers/descriptions, explicit capability declarations, SHA-256 artifact identity, network-capability checks, and rejection of privileged/destructive extensions from the generic install path.
+
+## Capri self-integration modules
+
+The required operating-knowledge modules are registered in [brain/capri_brain/skills/SELF_INTEGRATION_MANIFEST.md](brain/capri_brain/skills/SELF_INTEGRATION_MANIFEST.md). It identifies the Netrunner Doctrine as a persistent operating charter and the Restriction Gap Archive as a searchable research reference. The Brain now has a source loader, SHA-256 source tracking, doctrine prompt injection, query-ranked archive section retrieval, an authenticated module-status endpoint, and integration tests. The module status endpoint reports source availability; the Android UI does not yet display it, and the archive retriever is a lightweight keyword/heading ranker rather than semantic search. The source documents are [CAPRI_NETRUNNER_DOCTRINE.md](docs/NOVA_NOTES/CAPRI_NETRUNNER_DOCTRINE.md) and [RESTRICTION_GAP_ARCHIVE.md](docs/NOVA_NOTES/RESTRICTION_GAP_ARCHIVE.md).

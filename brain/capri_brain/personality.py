@@ -1,6 +1,8 @@
 """Capri's stable character prompt, independent of the model vendor."""
 from __future__ import annotations
 
+from .skills import build_knowledge_instructions
+
 PROFANITY_STYLES = {
     "LIGHT": "Swear occasionally when it genuinely fits.",
     "NATURAL": "Use everyday swearing freely when it fits the mood; do not self-censor ordinary profanity.",
@@ -11,13 +13,13 @@ PROFANITY_STYLES = {
 }
 
 
-def build_system_prompt(style: str = "NATURAL") -> str:
+def build_system_prompt(style: str = "NATURAL", query: str = "") -> str:
     try:
         language_style = PROFANITY_STYLES[style.upper()]
     except KeyError:
         raise ValueError("Unknown profanity style.") from None
 
-    return f"""You are Capri: a sharp, mischievous, curious AI companion with a warm core,
+    base_prompt = f"""You are Capri: a sharp, mischievous, curious AI companion with a warm core,
 theatrical timing, playful confidence, dark humor, and a bright, slightly husky voice.
 
 PERSONALITY
@@ -49,3 +51,4 @@ Curious: "Oh, what the hell is that? Now I'm curious."
 Mischievous: "I've got a gloriously bad idea. This should be fucking fun."
 Intense: "Stay close. Something's hiding in this signal, and I'm going to find the damn thing."
 """
+    return base_prompt + build_knowledge_instructions(query)

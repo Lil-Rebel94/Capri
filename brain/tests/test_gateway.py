@@ -241,3 +241,25 @@ def test_chat_rejects_oversized_memory_note(monkeypatch):
             },
         )
     assert response.status_code == 422
+
+
+
+def test_skill_status_requires_authentication(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.get("/v1/skills/status")
+    assert response.status_code == 401
+
+
+def test_skill_status_reports_loaded_modules_without_claiming_authority(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.get(
+            "/v1/skills/status",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+        )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["all_sources_loaded"] is True
+    assert {item["name"] for item in body["modules"]} == {"doctrine", "archive", "privacy_device_trust"}
+    assert "not proof" in body["note"]

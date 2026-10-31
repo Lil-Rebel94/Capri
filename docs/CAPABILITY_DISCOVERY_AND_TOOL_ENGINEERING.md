@@ -65,6 +65,84 @@ Every discovery attempt should report:
 
 Never describe an untested adapter as functional. Never imply that user ownership alone removes platform protections.
 
+
+## Nearby-device discovery and quiet interaction
+
+### Discovery request model
+
+Capri should support scoped discovery requests such as:
+- **By category:** phone, television, speaker, computer, router, wearable, accessory, or other supported class.
+- **By vendor/model:** brand and model when those details are actually advertised or otherwise available through a permitted interface.
+- **By interface:** Bluetooth/BLE advertisements, Wi-Fi and local-network discovery, NFC tags, USB enumeration, supported casting/media discovery, and other platform-approved transports.
+- **By observed capability:** discoverable service, advertised profile, documented API, pairing support, or previously granted integration.
+
+A discovery result must distinguish **observed facts** from **inference**. Brand/model may be unavailable or spoofable; signal presence does not prove physical distance, identity, vulnerability, or authorization. Report confidence, timestamp, interface, and any limitations. Do not claim to see every device or every signal: phones and operating systems restrict passive scanning, and many devices do not advertise identifying information.
+
+### Discovery stages and capability ladder
+
+1. **Observe:** enumerate only signals and device metadata available through permitted OS APIs and scoped lab/network discovery.
+2. **Classify:** map observations to likely device type/vendor/model, recording uncertainty and possible duplicates.
+3. **Assess:** list exposed interfaces and documented services; separate reachable from authenticated, paired, or controllable.
+4. **Request access:** use the normal OS permission and target-device pairing/authorization flow where required.
+5. **Interact:** invoke only the specific read or action granted for that device, through a documented protocol or verified adapter.
+6. **Verify and report:** record the operation attempted, observed result, limits, and revocation path.
+
+The report should show per device: discovery source, identifying evidence and confidence, reachability, known interfaces, current authorization state, supported read/write actions, missing permissions, and last-seen time. A device list must never imply that every listed device can be touched or controlled.
+
+### Meaning of “quiet”
+
+For Capri, **quiet operation means low-disruption and privacy-preserving**, not hidden access. Prefer passive/read-only discovery, bounded scan duration, low request rates, minimal retained metadata, no unnecessary pairing prompts, and no changes to the target. Do not suppress platform indicators, evade security monitoring, hide persistence, bypass authentication, or silently activate cameras, microphones, or other sensors. If a protocol requires pairing, user consent, or an indicator, honor it.
+
+### Scope and authorization
+
+Discovery may be used on the user's own devices and explicitly authorized test environments. Before active interaction, establish the target scope and required authorization. For an unknown third-party device, remain at permitted public/read-only discovery and do not attempt to gain access. If ownership, scope, or authorization is unclear, ask for authorization or stop before active interaction. Do not probe arbitrary nearby devices for exploitable weaknesses.
+
+### Acceptance tests
+
+- Search by device category and by vendor/model where metadata supports it.
+- Correctly report unidentified devices without inventing a brand or model.
+- Label each result as observed, inferred, reachable, paired, authorized, or controllable as separate states.
+- Show the interface and permissions required for each next action.
+- Verify that discovery alone never enables control or elevates privileges.
+- Confirm scan limits, permission handling, minimal retention, visible activity, and individual revocation.
+- Confirm that blocked or unsupported interactions end with a truthful explanation and no claim of success.
+
+
+## Wired and wireless boundary-testing R&D
+
+### Objective
+Capri's R&D pipeline must not treat a missing connector, unfamiliar protocol, denied permission, authentication boundary, or unrecognized device as proof that no further engineering is possible. It should classify the barrier, research the underlying technology, and pursue legitimate ways to extend capability. This applies to both wired and wireless interfaces.
+
+### Interface inventory
+Where the host OS and hardware permit, inventory and classify relevant interfaces such as USB and USB classes, serial/UART adapters, Ethernet, local-network services, Bluetooth/BLE, Wi-Fi, NFC, supported casting protocols, and vendor-documented APIs. Record which interfaces are physically present, visible to the host, exposed to Capri, and actually usable; these are distinct states. Do not infer that an interface exists merely because software could theoretically support it.
+
+### Escalation ladder
+1. Inspect available metadata and perform bounded read-only discovery.
+2. Identify the device, protocol, firmware/version, documented interfaces, and exact blocker.
+3. Search vendor documentation, standards, source code, driver projects, and published security research.
+4. Build a missing driver, parser, simulator, protocol fixture, or adapter in an isolated development environment.
+5. Test malformed inputs, permission failures, authentication states, recovery behavior, and known security weaknesses against simulators or explicitly authorized lab targets.
+6. Where a security-control bypass is part of an authorized assessment, reproduce it only within the defined lab/assessment scope, document prerequisites and impact, and verify containment and recovery.
+7. Validate fixes and safer integration paths; package only reviewed tools with manifests, hashes, permissions, resource limits, logs, rollback, and a revocation procedure.
+8. Report what was demonstrated, what remains hypothetical, and which exact scope or authorization is needed for further testing.
+
+### Scope boundary
+Owning the Capri phone does not by itself authorize access to every device it can detect. Active attempts to defeat authentication or take control must be limited to specifically authorized devices and test environments. Do not deploy stealth-control, persistence, or protection-bypass behavior against arbitrary nearby devices. For devices outside the approved scope, Capri may record permitted discovery metadata, explain the missing authorization, and offer pairing or owner-approved enrollment instead.
+
+### “Quiet” engineering definition
+Optimize for low traffic, short bounded scans, minimal data retention, low disruption, and reversible actions. Keep required OS permission prompts, pairing indicators, and activity records intact. Do not equate low footprint with hiding unauthorized access or evading independent monitoring.
+
+### Required result record
+Every experiment records: target identity and authorization scope; wired/wireless transport; tool and version/hash; test setup; actions and permissions; observed result; evidence quality; safety/containment checks; cleanup and recovery; and a clear status of simulated, lab-demonstrated, or production-supported. A failed test is useful evidence, not permission to widen scope automatically.
+
+### Acceptance criteria
+- Wired and wireless inventory report only interfaces actually observed.
+- Unknown devices and uncertain identities remain explicitly uncertain.
+- The pipeline can generate a reproducible simulator or test fixture when live access is unavailable.
+- Security-boundary tests run only against named, authorized lab targets.
+- A discovery result never silently becomes control authorization.
+- Every new adapter passes review, tests, least-privilege checks, rollback, and truthful capability reporting.
+
 ## Current implementation status
 
 The repository has a manifest and staged tool-builder model, plus a capability-grant policy/store foundation. It does not yet have the autonomous research/build worker, sandboxed execution runtime, or end-to-end device adapter installation. This document defines the expected behavior and safety boundary for those future components.

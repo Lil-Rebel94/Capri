@@ -17,6 +17,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from pydantic import BaseModel, Field, field_validator
 
 from .personality import build_system_prompt
+from .skills import get_module_status
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
 
@@ -117,6 +118,18 @@ async def gateway_status(authorization: str | None = Header(default=None)) -> di
     return {"status": "ready", "provider_configured": True}
 
 
+@app.get("/v1/skills/status")
+async def skills_status(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    """Report whether Capri's doctrine and archive sources are available."""
+    _require_gateway_token(authorization)
+    modules = get_module_status()
+    return {
+        "modules": modules,
+        "all_sources_loaded": all(item["status"] == "loaded" for item in modules),
+        "note": "Source availability is not proof of indexing in a prior turn or authorization for real-world actions.",
+    }
+
+
 @app.post("/v1/chat/completions")
 async def chat_completions(
     request: ChatRequest,
@@ -136,8 +149,9 @@ async def chat_completions(
         raise HTTPException(status_code=400, detail="Streaming is not supported by this initial gateway version.")
 
     style = request.capri_profanity_style.upper()
+    query = next((message.content for message in reversed(request.messages) if message.role == "user"), "")
     try:
-        system_prompt = build_system_prompt(style)
+        system_prompt = build_system_prompt(style, query=query)
     except ValueError:
         raise HTTPException(status_code=422, detail="Unknown Capri profanity style.") from None
 
