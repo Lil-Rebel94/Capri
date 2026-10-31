@@ -121,13 +121,13 @@ class CapriApprovalActivity : FragmentActivity() {
         )
         if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
             store.biometricResult(requestId, false)
+            renderRequests()
             status.text = when (availability) {
                 BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> "Strong biometric hardware is unavailable. Nothing was executed."
                 BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> "Biometric hardware is temporarily unavailable. Nothing was executed."
                 BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "No strong biometric is enrolled. Enroll one in Android settings; Capri will not use a PIN fallback."
                 else -> "Strong biometric authentication is unavailable. Nothing was executed."
             }
-            renderRequests()
             return
         }
 
@@ -136,19 +136,19 @@ class CapriApprovalActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
                     val saved = store.biometricResult(requestId, true, System.currentTimeMillis())
+                    renderRequests()
                     status.text = if (saved) {
                         "Strong biometric verified. This one-time authorization is ready for its registered action handler; no device operation has been dispatched by this screen."
                     } else {
                         "Authentication succeeded, but the authorization could not be saved. No operation was dispatched."
                     }
-                    renderRequests()
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
                     store.biometricResult(requestId, false)
-                    status.text = "Authentication ended without approval: ${errString}. No operation was run."
                     renderRequests()
+                    status.text = "Authentication ended without approval: ${errString}. No operation was run."
                 }
 
                 override fun onAuthenticationFailed() {
