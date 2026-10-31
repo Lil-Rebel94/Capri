@@ -25,7 +25,8 @@ class CapriSqliteTaskRepository(context: Context) :
                 max_attempts INTEGER NOT NULL,
                 checkpoint TEXT,
                 last_error TEXT,
-                approval_id TEXT
+                approval_id TEXT,
+                approval_granted INTEGER NOT NULL DEFAULT 0
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX idx_capri_tasks_state_priority ON $TABLE(state, priority DESC, created_at ASC)")
@@ -57,7 +58,7 @@ class CapriSqliteTaskRepository(context: Context) :
         put("priority", priority); put("risk", risk.name); put("state", state.name)
         put("created_at", createdAtMillis); put("updated_at", updatedAtMillis)
         put("attempts", attempts); put("max_attempts", maxAttempts)
-        put("checkpoint", checkpoint); put("last_error", lastError); put("approval_id", requiredApprovalId)
+        put("checkpoint", checkpoint); put("last_error", lastError); put("approval_id", requiredApprovalId); put("approval_granted", if (approvalGranted) 1 else 0)
     }
 
     private fun android.database.Cursor.toTask(): CapriEngineeringTask {
@@ -78,7 +79,8 @@ class CapriSqliteTaskRepository(context: Context) :
             maxAttempts = getInt(getColumnIndexOrThrow("max_attempts")),
             checkpoint = text("checkpoint"),
             lastError = text("last_error"),
-            requiredApprovalId = text("approval_id")
+            requiredApprovalId = text("approval_id"),
+            approvalGranted = getInt(getColumnIndexOrThrow("approval_granted")) == 1
         )
     }
 
