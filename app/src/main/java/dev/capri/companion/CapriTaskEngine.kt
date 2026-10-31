@@ -79,14 +79,16 @@ class CapriTaskEngine(
             val reason = failure.message?.take(1000)?.ifBlank { null } ?: failure.javaClass.simpleName
             scheduler.fail(task.id, reason)
             val current = repository.get(task.id)
-            if (current?.state == CapriTaskState.FAILED) {
+            if (current?.state == CapriTaskState.FAILED || current?.state == CapriTaskState.BLOCKED) {
                 val reviewId = "failure-review-" + task.id
                 if (repository.get(reviewId) == null) {
                     scheduler.enqueue(CapriEngineeringTask(
                         id = reviewId,
-                        title = "Review failed task: " + task.title.take(80),
-                        objective = "Analyze the recorded failure for task " + task.id +
-                            "; identify evidence-backed causes, missing prerequisites, and safe next diagnostics.",
+                        title = "Investigate access or failure: " + task.title.take(72),
+                        objective = "Continue pursuing the underlying objective from task " + task.id +
+                            ". Analyze the recorded failure, identify evidence-backed causes, discover alternative " +
+                            "supported access paths, missing prerequisites, owner/admin approval routes, and safe " +
+                            "diagnostics. Do not repeat the same operation after an explicit denial or revocation.",
                         handlerId = "capri.failure_review",
                         priority = task.priority,
                         risk = CapriTaskRisk.SAFE_LOCAL,
@@ -94,7 +96,8 @@ class CapriTaskEngine(
                         lastError = reason
                     ))
                 }
-                CapriEngineOutcome.FAILED to reason
+                if (current.state == CapriTaskState.BLOCKED) CapriEngineOutcome.BLOCKED to reason
+                else CapriEngineOutcome.FAILED to reason
             } else CapriEngineOutcome.RETRY_SCHEDULED to reason
         }
     }
