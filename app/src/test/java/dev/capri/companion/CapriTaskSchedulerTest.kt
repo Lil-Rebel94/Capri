@@ -71,6 +71,16 @@ class CapriTaskSchedulerTest {
         assertEquals(1, repo.get("first")?.attempts)
     }
 
+    @Test fun blockedTaskCanBeRequeuedAfterItsHandlerBecomesAvailable() {
+        scheduler.enqueue(task("missing-handler"))
+        val leased = scheduler.next().task!!
+        scheduler.block(leased.id, "No handler registered")
+        assertEquals(CapriTaskState.BLOCKED, repo.get(leased.id)?.state)
+        scheduler.requeueBlocked(leased.id)
+        assertEquals(CapriTaskState.QUEUED, repo.get(leased.id)?.state)
+        assertEquals("missing-handler", scheduler.next().task?.id)
+    }
+
     @Test fun priorityWinsAndCompletedTasksAreNotRescheduled() {
         scheduler.enqueue(task("low", priority = 1))
         scheduler.enqueue(task("high", priority = 9))
