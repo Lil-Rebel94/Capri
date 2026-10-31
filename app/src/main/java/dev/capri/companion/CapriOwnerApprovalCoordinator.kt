@@ -1,9 +1,9 @@
 package dev.capri.companion
 
 /**
- * Pure owner-approval state machine. It does not display biometric UI or execute actions.
- * The Android host must authenticate the owner and invoke these transitions only from
- * the trusted approval flow. Biometric success is single-request and process-local.
+ * Owner-approval state machine. CapriApprovalActivity provides the trusted Android
+ * biometric UI; the execution broker consumes successful one-time authorization.
+ * Authentication is process-local and is discarded when approval data is restored.
  */
 enum class CapriOwnerDecision { APPROVE, DECLINE, DEFER }
 
