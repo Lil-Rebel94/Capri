@@ -27,7 +27,8 @@ class CapriRuntimeService : Service() {
             var repository: CapriSqliteTaskRepository? = null
             try {
                 repository = CapriSqliteTaskRepository(applicationContext)
-                val scheduler = CapriTaskScheduler(repository) { System.currentTimeMillis() }
+                val ledger = CapriAuthorizationLedger(repository) { System.currentTimeMillis() }
+                val scheduler = CapriTaskScheduler(repository, { System.currentTimeMillis() }, ledger)
                 val handlers = CapriTaskHandlerRegistry.builtIns()
                 val engine = CapriTaskEngine(repository, scheduler, handlers)
                 val result = engine.runOne()
@@ -60,7 +61,8 @@ class CapriRuntimeService : Service() {
         worker.post {
             val repository = CapriSqliteTaskRepository(applicationContext)
             try {
-                val scheduler = CapriTaskScheduler(repository) { System.currentTimeMillis() }
+                val ledger = CapriAuthorizationLedger(repository) { System.currentTimeMillis() }
+                val scheduler = CapriTaskScheduler(repository, { System.currentTimeMillis() }, ledger)
                 scheduler.recoverInterrupted()
                 if (repository.get(BOOTSTRAP_TASK_ID) == null) {
                     scheduler.enqueue(CapriEngineeringTask(
