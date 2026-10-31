@@ -50,6 +50,44 @@ class CapriTaskSchedulerTest {
         assertFalse(repo.get("approved-device")?.approvalGranted == true)
     }
 
+    @Test fun legacyBooleanCannotAuthorizeConsequentialWork() {
+        val legacy = task("legacy", CapriTaskRisk.PRIVILEGED_DEVICE).copy(approvalGranted = true)
+        scheduler.enqueue(legacy)
+        assertNull(scheduler.next().task)
+    }
+
+    @Test fun grantForDifferentTargetCannotAuthorizeTask() {
+        val mismatched = task("mismatch", CapriTaskRisk.PRIVILEGED_DEVICE).copy(
+            authorizationGrantId = "wrong-target-grant"
+        )
+        ledger.recordDecision(CapriAccessGrant(
+            id = "wrong-target-grant", targetId = "another-device",
+            capability = "device.read", scope = "status",
+            decision = CapriAccessDecision.GRANTED, grantedAtMillis = clock, expiresAtMillis = null
+        ))
+        scheduler.enqueue(mismatched)
+        assertNull(scheduler.next().task)
+    }
+
+    @Test fun revokedGrantStopsQueuedTaskBeforeItCanRun() {
+        val queued = task("revoked", CapriTaskRisk.PRIVILEGED_DEVICE)
+        scheduler.enqueue(queued)
+        scheduler.requireApproval(queued.id, "revocable-grant")
+        scheduler.resolveApproval(queued.id, "revocable-grant", true)
+        ledger.revoke("revocable-grant")
+        assertNull(scheduler.next().task)
+        assertEquals(CapriTaskState.QUEUED, repo.get(queued.id)?.state)
+    }
+
+    @Test fun expiredGrantStopsQueuedTaskBeforeItCanRun() {
+        val queued = task("expired", CapriTaskRisk.PRIVILEGED_DEVICE)
+        scheduler.enqueue(queued)
+        scheduler.requireApproval(queued.id, "expiring-grant")
+        scheduler.resolveApproval(queued.id, "expiring-grant", true)
+        clock = 100_000L
+        assertNull(scheduler.next().task)
+    }
+
     @Test fun checkpointRemainsInRepositoryAcrossSchedulerRecreation() {
         scheduler.enqueue(task("build"))
         val running = scheduler.next().task!!
