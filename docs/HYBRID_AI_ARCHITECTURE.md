@@ -329,6 +329,8 @@ The intended loop is:
 
 ### Tool and autonomy model
 
+The first pure Kotlin authorization gate is documented in [ACTION_AUTONOMY_AND_AUTHORIZATION.md](ACTION_AUTONOMY_AND_AUTHORIZATION.md) and implemented in CapriActionPolicy.kt. It currently returns a decision only; it is not yet connected to an execution broker or UI setting.
+
 Capri should support owner-configured autonomy levels rather than treating every action as either fully manual or unrestricted:
 - **Observe:** collect and summarize permitted information; no external state changes.
 - **Recommend:** prepare an action and explain its expected effect.
