@@ -74,9 +74,13 @@ class CapriOwnerApprovalStore(context: Context) {
     }
 
     @Synchronized
-    fun biometricResult(requestId: String, authenticated: Boolean): Boolean {
+    fun biometricResult(
+        requestId: String,
+        authenticated: Boolean,
+        authenticatedAtEpochMillis: Long? = null
+    ): Boolean {
         val current = records[requestId] ?: return false
-        val updated = CapriOwnerApprovalCoordinator.biometricResult(current, authenticated) ?: return false
+        val updated = CapriOwnerApprovalCoordinator.biometricResult(current, authenticated, authenticatedAtEpochMillis) ?: return false
         return replaceAndPersist(requestId, updated)
     }
 
@@ -84,8 +88,9 @@ class CapriOwnerApprovalStore(context: Context) {
     @Synchronized
     fun beginExecution(requestId: String, nowEpochMillis: Long): CapriOwnerApprovalRequest? {
         val current = records[requestId] ?: return null
-        if (nowEpochMillis < current.request.createdAtEpochMillis ||
-            nowEpochMillis - current.request.createdAtEpochMillis > AUTHORIZATION_TTL_MILLIS
+        val authenticatedAt = current.authenticatedAtEpochMillis ?: return null
+        if (nowEpochMillis < authenticatedAt ||
+            nowEpochMillis - authenticatedAt > AUTHORIZATION_TTL_MILLIS
         ) return null
         val updated = CapriOwnerApprovalCoordinator.beginExecution(current) ?: return null
         return if (replaceAndPersist(requestId, updated)) current.request else null
