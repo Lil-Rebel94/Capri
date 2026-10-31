@@ -45,4 +45,16 @@ class CapriChatCipherInstrumentedTest : AndroidTestCase() {
             // Expected: authentication or decoding failure.
         }
     }
+    fun testDifferentDataPurposesUseSeparateKeys() {
+        val encryptedAsMemory = CapriChatCipher.encrypt("same payload", "memory")
+        assertEquals("same payload", CapriChatCipher.decrypt(encryptedAsMemory, "memory"))
+
+        try {
+            CapriChatCipher.decrypt(encryptedAsMemory, "approval")
+            fail("Approval key must not decrypt memory ciphertext")
+        } catch (_: Exception) {
+            // Expected: authentication failure under the distinct purpose key.
+        }
+    }
+
 }
