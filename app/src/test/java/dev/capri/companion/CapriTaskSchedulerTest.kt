@@ -34,6 +34,16 @@ class CapriTaskSchedulerTest {
         assertEquals(CapriTaskState.CANCELLED, repo.get("external")?.state)
     }
 
+
+    @Test fun approvedTaskBecomesEligibleWithoutAChatTrigger() {
+        scheduler.enqueue(task("approved-device", CapriTaskRisk.PRIVILEGED_DEVICE))
+        scheduler.requireApproval("approved-device", "grant-12")
+        scheduler.resolveApproval("approved-device", "grant-12", true)
+        val selected = scheduler.next().task
+        assertEquals("approved-device", selected?.id)
+        assertTrue(repo.get("approved-device")?.approvalGranted == true)
+    }
+
     @Test fun checkpointSurvivesSchedulerRecreationWhenRepositoryIsDurable() {
         scheduler.enqueue(task("build"))
         val running = scheduler.next().task!!
