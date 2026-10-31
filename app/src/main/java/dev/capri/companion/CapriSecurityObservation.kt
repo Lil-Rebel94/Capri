@@ -5,7 +5,7 @@ package dev.capri.companion
  * Inventory facts are context, not security indicators and never raise suspicion by themselves.
  */
 enum class CapriObservationSource { BLE, NSD, USB, MANUAL, SYSTEM_PACKAGE_SELF_CHECK }
-enum class CapriObservationKind { DEVICE_SEEN, SERVICE_RESOLVED, USB_ATTACHED, USB_PERMISSION, NOTE }
+enum class CapriObservationKind { DEVICE_SEEN, SERVICE_RESOLVED, SERVICE_LOST, USB_ATTACHED, USB_PERMISSION, USB_DETACHED, NOTE }
 
 data class CapriSecurityObservation(
     val source: CapriObservationSource,
