@@ -98,12 +98,12 @@ class CapriTaskSchedulerTest {
         assertEquals("compiled module A", repo.get("build")?.checkpoint)
     }
 
-    @Test fun permissionDenialStopsImmediatelyWithoutRetry() {
+    @Test fun permissionDenialBlocksThisRouteWithoutRetry() {
         scheduler.enqueue(task("permission-stop").copy(maxAttempts = 5))
         val running = scheduler.next().task!!
         scheduler.fail(running.id, "USB permission denied by Android")
         assertEquals(1, repo.get(running.id)?.attempts)
-        assertEquals(CapriTaskState.FAILED, repo.get(running.id)?.state)
+        assertEquals(CapriTaskState.BLOCKED, repo.get(running.id)?.state)
     }
 
     @Test fun transientNetworkFailureCanStillRetry() {
