@@ -50,4 +50,4 @@ A future implementation is not complete until tests demonstrate:
 - Revocation prevents subsequent reconnection with retired credentials.
 - No code path silently creates or conceals persistence.
 
-This policy applies to every sensor adapter, platform agent, network tool, lab workflow, and self-extending tool Capri may gain.
+This policy applies to every sensor adapter, platform agent, network tool, authorized assessment workflow, and self-extending tool Capri may gain.
