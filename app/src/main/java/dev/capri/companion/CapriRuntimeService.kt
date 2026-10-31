@@ -20,10 +20,51 @@ class CapriRuntimeService : Service() {
     private lateinit var worker: Handler
     @Volatile private var paused = false
     @Volatile private var stopped = false
+    @Volatile private var bootstrapped = false
+    private var bootstrapAttempts = 0
+
+    private val bootstrapLoop = object : Runnable {
+        override fun run() {
+            if (stopped) return
+            try {
+                val repository = CapriSqliteTaskRepository(applicationContext)
+                try {
+                    val ledger = CapriAuthorizationLedger(repository) { System.currentTimeMillis() }
+                    val scheduler = CapriTaskScheduler(repository, { System.currentTimeMillis() }, ledger)
+                    scheduler.recoverInterrupted()
+                    if (repository.get(BOOTSTRAP_TASK_ID) == null) {
+                        scheduler.enqueue(CapriEngineeringTask(
+                            id = BOOTSTRAP_TASK_ID,
+                            title = "Runtime self-check",
+                            objective = "Verify the task repository and registered handler execution path.",
+                            handlerId = "capri.self_check",
+                            priority = 1,
+                            risk = CapriTaskRisk.SAFE_LOCAL,
+                            createdAtMillis = System.currentTimeMillis()
+                        ))
+                    }
+                } finally {
+                    repository.close()
+                }
+                bootstrapped = true
+                bootstrapAttempts = 0
+                updateNotification(if (paused) "Runtime paused · storage ready" else "Runtime ready")
+                if (!paused && !stopped) {
+                    worker.removeCallbacks(engineLoop)
+                    worker.post(engineLoop)
+                }
+            } catch (_: Exception) {
+                bootstrapAttempts = (bootstrapAttempts + 1).coerceAtMost(MAX_BOOTSTRAP_ATTEMPTS)
+                val delay = minOf(MAX_BOOTSTRAP_DELAY_MS, 1_000L shl (bootstrapAttempts - 1))
+                updateNotification("Runtime startup retry " + bootstrapAttempts + " · storage unavailable")
+                if (!stopped) worker.postDelayed(this, delay)
+            }
+        }
+    }
 
     private val engineLoop = object : Runnable {
         override fun run() {
-            if (paused || stopped) return
+            if (paused || stopped || !bootstrapped) return
             var repository: CapriSqliteTaskRepository? = null
             try {
                 repository = CapriSqliteTaskRepository(applicationContext)
@@ -58,28 +99,7 @@ class CapriRuntimeService : Service() {
         startForeground(NOTIFICATION_ID, notification(if (paused) "Runtime paused" else "Starting task engine"))
         workerThread = HandlerThread("CapriTaskEngine").apply { start() }
         worker = Handler(workerThread.looper)
-        worker.post {
-            val repository = CapriSqliteTaskRepository(applicationContext)
-            try {
-                val ledger = CapriAuthorizationLedger(repository) { System.currentTimeMillis() }
-                val scheduler = CapriTaskScheduler(repository, { System.currentTimeMillis() }, ledger)
-                scheduler.recoverInterrupted()
-                if (repository.get(BOOTSTRAP_TASK_ID) == null) {
-                    scheduler.enqueue(CapriEngineeringTask(
-                        id = BOOTSTRAP_TASK_ID,
-                        title = "Runtime self-check",
-                        objective = "Verify the task repository and registered handler execution path.",
-                        handlerId = "capri.self_check",
-                        priority = 1,
-                        risk = CapriTaskRisk.SAFE_LOCAL,
-                        createdAtMillis = System.currentTimeMillis()
-                    ))
-                }
-            } finally {
-                repository.close()
-            }
-            if (!paused && !stopped) worker.post(engineLoop)
-        }
+        worker.post(bootstrapLoop)
         updateNotification(if (paused) "Runtime paused" else "Runtime starting")
     }
 
@@ -96,8 +116,9 @@ class CapriRuntimeService : Service() {
                 stopped = false
                 getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, false).apply()
                 worker.removeCallbacks(engineLoop)
-                worker.post(engineLoop)
-                updateNotification("Runtime active")
+                worker.removeCallbacks(bootstrapLoop)
+                if (bootstrapped) worker.post(engineLoop) else worker.post(bootstrapLoop)
+                updateNotification(if (bootstrapped) "Runtime active" else "Runtime starting")
             }
             ACTION_STOP -> {
                 stopped = true
@@ -164,6 +185,8 @@ class CapriRuntimeService : Service() {
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 6201
         private const val ENGINE_INTERVAL_MS = 5_000L
+        private const val MAX_BOOTSTRAP_ATTEMPTS = 6
+        private const val MAX_BOOTSTRAP_DELAY_MS = 60_000L
         private const val BOOTSTRAP_TASK_ID = "runtime-self-check-v1"
     }
 }
