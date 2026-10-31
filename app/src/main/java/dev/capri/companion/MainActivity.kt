@@ -1,6 +1,7 @@
 package dev.capri.companion
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -69,12 +70,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             CapriObservationSource.USB, CapriObservationKind.USB_ATTACHED,
                             "${device.vendorId}:${device.productId}", "USB device attached."
                         )
-                        usbStatus.text = "USB device detected (${device.vendorId}:${device.productId}). Requesting Android's permission prompt…"
-                        val permissionIntent = PendingIntent.getBroadcast(
-                            this@MainActivity, 4107, Intent(ACTION_USB_PERMISSION).setPackage(packageName),
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        )
-                        CapriUsbInspector.requestAccess(this@MainActivity, device, permissionIntent)
+                        val description = buildString {
+                            append("USB device ${device.vendorId}:${device.productId}")
+                            append("\\n")
+                            append("Device class: ${device.deviceClass}; interfaces: ${device.interfaceCount}")
+                            append("\\n\\n")
+                            append("Capri has detected the connection. Allow Android to show its USB access prompt for this device?")
+                        }
+                        usbStatus.text = "USB device detected (${device.vendorId}:${device.productId}). Waiting for your decision."
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("New USB device detected")
+                            .setMessage(description)
+                            .setNegativeButton("Not now") { dialog, _ ->
+                                dialog.dismiss()
+                                usbStatus.text = "USB access was not requested. The device remains detected."
+                            }
+                            .setPositiveButton("Continue") { _, _ ->
+                                val permissionIntent = PendingIntent.getBroadcast(
+                                    this@MainActivity, 4107, Intent(ACTION_USB_PERMISSION).setPackage(packageName),
+                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                                )
+                                usbStatus.text = "Waiting for Android's USB permission prompt…"
+                                CapriUsbInspector.requestAccess(this@MainActivity, device, permissionIntent)
+                            }
+                            .show()
                     }
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
