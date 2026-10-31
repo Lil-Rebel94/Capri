@@ -161,6 +161,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { speech?.stop() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
+        content.addView(Button(this).apply {
+            text = "Owner approvals"
+            setOnClickListener { startActivity(Intent(this@MainActivity, CapriApprovalActivity::class.java)) }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(TextView(this).apply {
             text = "BRAIN GATEWAY"; textSize = 20f
             setPadding(0, padding, 0, padding / 2)
