@@ -75,16 +75,14 @@ class CapriOwnerApprovalStore(context: Context) {
     fun biometricResult(requestId: String, authenticated: Boolean): Boolean {
         val current = records[requestId] ?: return false
         val updated = CapriOwnerApprovalCoordinator.biometricResult(current, authenticated) ?: return false
-        records[requestId] = updated
-        return persist()
+        return replaceAndPersist(requestId, updated)
     }
 
     @Synchronized
     fun markExecuted(requestId: String): Boolean {
         val current = records[requestId] ?: return false
         val updated = CapriOwnerApprovalCoordinator.markExecuted(current) ?: return false
-        records[requestId] = updated
-        return persist()
+        return replaceAndPersist(requestId, updated)
     }
 
     private fun replaceAndPersist(
