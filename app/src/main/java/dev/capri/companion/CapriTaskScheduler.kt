@@ -20,7 +20,11 @@ data class CapriEngineeringTask(
     val checkpoint: String? = null,
     val lastError: String? = null,
     val requiredApprovalId: String? = null,
-    val approvalGranted: Boolean = false
+    val approvalGranted: Boolean = false,
+    val targetId: String? = null,
+    val requestedCapability: String? = null,
+    val requestedScope: String? = null,
+    val authorizationGrantId: String? = null
 ) {
     init {
         require(title.isNotBlank())
@@ -51,7 +55,8 @@ data class CapriTaskDecision(
  */
 class CapriTaskScheduler(
     private val repository: CapriTaskRepository,
-    private val now: () -> Long
+    private val now: () -> Long,
+    private val authorizationLedger: CapriAuthorizationLedger? = null
 ) {
     @Synchronized
     fun enqueue(task: CapriEngineeringTask) {
@@ -65,7 +70,7 @@ class CapriTaskScheduler(
         val candidate = repository.all()
             .filter { it.state == CapriTaskState.QUEUED }
             .filter { it.attempts < it.maxAttempts }
-            .filter { it.risk == CapriTaskRisk.SAFE_LOCAL || it.approvalGranted }
+            .filter { task -> task.risk == CapriTaskRisk.SAFE_LOCAL || hasCurrentGrant(task) }
             .sortedWith(compareByDescending<CapriEngineeringTask> { it.priority }
                 .thenBy { it.createdAtMillis }
                 .thenBy { it.id })
@@ -134,6 +139,9 @@ class CapriTaskScheduler(
         val task = requireNotNull(repository.get(id)) { "Unknown task" }
         require(task.state == CapriTaskState.RUNNING || task.state == CapriTaskState.QUEUED)
         require(task.risk != CapriTaskRisk.SAFE_LOCAL)
+        require(!task.targetId.isNullOrBlank()) { "Consequential task requires an exact target ID" }
+        require(!task.requestedCapability.isNullOrBlank()) { "Consequential task requires a capability" }
+        require(!task.requestedScope.isNullOrBlank()) { "Consequential task requires an exact scope" }
         repository.update(task.copy(
             state = CapriTaskState.WAITING_FOR_APPROVAL,
             requiredApprovalId = approvalId,
@@ -146,10 +154,24 @@ class CapriTaskScheduler(
         val task = requireNotNull(repository.get(id)) { "Unknown task" }
         require(task.state == CapriTaskState.WAITING_FOR_APPROVAL)
         require(task.requiredApprovalId == approvalId) { "Approval does not match this task" }
+        val ledger = requireNotNull(authorizationLedger) { "Authorization ledger is unavailable; task remains pending" }
+        val target = requireNotNull(task.targetId)
+        val capability = requireNotNull(task.requestedCapability)
+        val scope = requireNotNull(task.requestedScope)
+        ledger.recordDecision(CapriAccessGrant(
+            id = approvalId,
+            targetId = target,
+            capability = capability,
+            scope = scope,
+            decision = if (approved) CapriAccessDecision.GRANTED else CapriAccessDecision.DECLINED,
+            grantedAtMillis = now(),
+            expiresAtMillis = null
+        ))
         repository.update(task.copy(
             state = if (approved) CapriTaskState.QUEUED else CapriTaskState.CANCELLED,
             requiredApprovalId = null,
-            approvalGranted = approved,
+            approvalGranted = false,
+            authorizationGrantId = if (approved) approvalId else null,
             updatedAtMillis = now(),
             lastError = if (approved) task.lastError else "User declined access/action"
         ))
@@ -164,6 +186,17 @@ class CapriTaskScheduler(
                 lastError = task.lastError ?: "Recovered after worker interruption"
             ))
         }
+    }
+
+    private fun hasCurrentGrant(task: CapriEngineeringTask): Boolean {
+        val target = task.targetId ?: return false
+        val capability = task.requestedCapability ?: return false
+        val scope = task.requestedScope ?: return false
+        val grantId = task.authorizationGrantId ?: return false
+        val ledger = authorizationLedger ?: return false
+        val grant = ledger.findGrant(grantId) ?: return false
+        return grant.targetId == target && grant.capability == capability && grant.scope == scope &&
+            ledger.mayUse(target, capability, scope)
     }
 
     private fun transition(id: String, state: CapriTaskState, error: String?) {
