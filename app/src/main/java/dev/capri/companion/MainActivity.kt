@@ -208,6 +208,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 16f
             setPadding(0, padding / 2, 0, padding / 2)
         }
+        restoreChatHistory()
         content.addView(chatHistory)
         chatInput = EditText(this).apply {
             hint = "Talk to Capri…"
@@ -223,8 +224,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Clear this conversation"
             setOnClickListener {
                 chatMessages.clear()
+                persistChatHistory()
                 chatHistory.text = ""
-                chatStatus.text = "This session's conversation was cleared."
+                chatStatus.text = "Saved conversation cleared from this device."
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
@@ -811,15 +813,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     chatMessages.add(userMessage)
                     chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
                     while (chatMessages.size > 40) chatMessages.removeAt(0)
+                    persistChatHistory()
                     chatInput.text.clear()
                     renderChatHistory()
-                    chatStatus.text = "Connected. Conversation stays in this app session; the gateway provider may process requests."
+                    chatStatus.text = "Connected. Recent conversation is saved on this device; the provider may process requests."
                     if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
                 } else {
                     chatStatus.text = failure ?: "Unknown brain error."
                 }
             }
         }.start()
+    }
+
+    private fun restoreChatHistory() {
+        chatMessages.clear()
+        val saved = runCatching {
+            JSONArray(getSharedPreferences(CHAT_PREFS, MODE_PRIVATE).getString(KEY_CHAT_HISTORY, "[]"))
+        }.getOrDefault(JSONArray())
+        for (index in 0 until saved.length()) {
+            val message = saved.optJSONObject(index) ?: continue
+            val role = message.optString("role")
+            val content = message.optString("content")
+            if (role == "user" || role == "assistant") {
+                if (content.isNotBlank()) chatMessages.add(JSONObject().put("role", role).put("content", content))
+            }
+        }
+        while (chatMessages.size > 40) chatMessages.removeAt(0)
+        renderChatHistory()
+    }
+
+    private fun persistChatHistory() {
+        val saved = JSONArray()
+        chatMessages.forEach { saved.put(JSONObject(it.toString())) }
+        getSharedPreferences(CHAT_PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_CHAT_HISTORY, saved.toString())
+            .apply()
     }
 
     private fun renderChatHistory() {
@@ -885,6 +913,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_PROFANITY = "selected_profanity_style"
         const val KEY_GATEWAY_URL = "capri_brain_gateway_url"
         const val MEMORY_PREFS = "capri_local_memory"
+        const val CHAT_PREFS = "capri_local_chat"
+        const val KEY_CHAT_HISTORY = "recent_conversation"
         const val KEY_MEMORIES = "explicit_notes"
         const val MAX_MEMORIES = 50
     }
