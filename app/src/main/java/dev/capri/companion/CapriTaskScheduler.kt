@@ -118,6 +118,17 @@ class CapriTaskScheduler(
     }
 
     @Synchronized
+    fun requeueBlocked(id: String) {
+        val task = requireNotNull(repository.get(id)) { "Unknown task" }
+        require(task.state == CapriTaskState.BLOCKED)
+        repository.update(task.copy(
+            state = CapriTaskState.QUEUED,
+            updatedAtMillis = now(),
+            lastError = null
+        ))
+    }
+
+    @Synchronized
     fun requireApproval(id: String, approvalId: String) {
         require(approvalId.isNotBlank())
         val task = requireNotNull(repository.get(id)) { "Unknown task" }
