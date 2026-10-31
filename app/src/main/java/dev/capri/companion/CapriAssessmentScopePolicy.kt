@@ -9,7 +9,7 @@ enum class CapriAssessmentTestClass {
     ACTIVE_SERVICE_CHECK,
     CONFIGURATION_AUDIT,
     NETWORK_BOUNDARY_PROBE,
-    LAB_EXPLOIT_VALIDATION
+    AUTHORIZED_EXPLOIT_VALIDATION
 }
 
 data class CapriAssessmentScope(
@@ -19,7 +19,7 @@ data class CapriAssessmentScope(
     val allowedTests: Set<CapriAssessmentTestClass>,
     val startsAtEpochMillis: Long,
     val expiresAtEpochMillis: Long,
-    val labOnly: Boolean = false
+    val explicitlyAuthorizedForAdversarialTesting: Boolean = false
 )
 
 data class CapriScopeDecision(val allowed: Boolean, val reason: String)
@@ -35,9 +35,9 @@ object CapriAssessmentScopePolicy {
         if (scope.startsAtEpochMillis < 0 || scope.expiresAtEpochMillis <= scope.startsAtEpochMillis) {
             add("Scope time window is invalid.")
         }
-        if ((CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION in scope.allowedTests ||
-                CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE in scope.allowedTests) && !scope.labOnly) {
-            add("Boundary probes and exploit validation require a lab-only scope.")
+        if ((CapriAssessmentTestClass.AUTHORIZED_EXPLOIT_VALIDATION in scope.allowedTests ||
+                CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE in scope.allowedTests) && !scope.explicitlyAuthorizedForAdversarialTesting) {
+            add("Boundary probes and exploit validation require explicit owner authorization.")
         }
     }
 
@@ -59,10 +59,10 @@ object CapriAssessmentScopePolicy {
         }
         if (port !in scope.ports) return CapriScopeDecision(false, "Target port is outside the assessment scope.")
         if (testClass !in scope.allowedTests) return CapriScopeDecision(false, "Test class is not authorized by this scope.")
-        if ((testClass == CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION ||
+        if ((testClass == CapriAssessmentTestClass.AUTHORIZED_EXPLOIT_VALIDATION ||
                 testClass == CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE) &&
-            (!scope.labOnly || !explicitRunConfirmation)) {
-            return CapriScopeDecision(false, "Boundary probes and lab validation require a lab-only scope and explicit confirmation for this run.")
+            (!scope.explicitlyAuthorizedForAdversarialTesting || !explicitRunConfirmation)) {
+            return CapriScopeDecision(false, "Boundary probes and adversarial validation requires explicit owner authorization and per-run confirmation for this run.")
         }
         return CapriScopeDecision(true, "Authorized by the active owner-defined assessment scope.")
     }
