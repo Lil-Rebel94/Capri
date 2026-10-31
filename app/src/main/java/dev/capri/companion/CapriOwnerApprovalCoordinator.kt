@@ -106,7 +106,7 @@ object CapriOwnerApprovalCoordinator {
 
     /** Call immediately after the one approved operation succeeds. */
     fun markExecuted(record: CapriOwnerApprovalRecord): CapriOwnerApprovalRecord? {
-        if (record.state != CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION) return null
+        if (record.state != CapriOwnerApprovalState.EXECUTION_ATTEMPTED) return null
         return record.copy(state = CapriOwnerApprovalState.EXECUTED)
     }
 
