@@ -47,7 +47,7 @@ See [`docs/TAKEOVER_CONTROL_ARCHITECTURE.md`](docs/TAKEOVER_CONTROL_ARCHITECTURE
 
 ## Netrunner and security research
 
-See [`docs/NETRUNNER_TOOLKIT.md`](docs/NETRUNNER_TOOLKIT.md) for Capri's security-tool architecture: network visibility, service mapping, vulnerability assessment, protocol inspection, evidence-backed reporting, remediation, and controlled lab validation. The initial Kotlin scope-policy model enforces exact host/port/time/test-class scope and requires a lab-only scope plus per-run confirmation for exploit validation. No scanner or exploit runner is implemented yet.
+See [`docs/NETRUNNER_TOOLKIT.md`](docs/NETRUNNER_TOOLKIT.md) for Capri's security-tool architecture: network visibility, service mapping, vulnerability assessment, protocol inspection, evidence-backed reporting, remediation, and authorized security validation. The initial Kotlin scope-policy model enforces exact host/port/time/test-class scope and requires an explicitly authorized target scope plus per-run confirmation for exploit validation. No scanner or exploit runner is implemented yet.
 
 ## Hybrid AI architecture
 
