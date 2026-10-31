@@ -6,18 +6,18 @@ import org.junit.Test
 
 class CapriAssessmentScopePolicyTest {
     private val scope = CapriAssessmentScope(
-        id = "home-lab-01",
-        hosts = setOf("192.168.1.50", "lab.local"),
+        id = "owner-scope-01",
+        hosts = setOf("192.168.1.50", "device.local"),
         ports = setOf(80, 443, 8080),
         allowedTests = setOf(
             CapriAssessmentTestClass.PASSIVE_DISCOVERY,
             CapriAssessmentTestClass.ACTIVE_SERVICE_CHECK,
             CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE,
-            CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION
+            CapriAssessmentTestClass.AUTHORIZED_EXPLOIT_VALIDATION
         ),
         startsAtEpochMillis = 100,
         expiresAtEpochMillis = 1_000,
-        labOnly = true
+        explicitlyAuthorizedForAdversarialTesting = true
     )
 
     @Test fun permitsExactInScopeServiceCheck() {
@@ -42,24 +42,24 @@ class CapriAssessmentScopePolicyTest {
         ).allowed)
     }
 
-    @Test fun exploitValidationNeedsLabScopeAndPerRunConfirmation() {
+    @Test fun exploitValidationNeedsExplicitAuthorizationAndPerRunConfirmation() {
         assertFalse(CapriAssessmentScopePolicy.authorize(
-            scope, "lab.local", 8080,
-            CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION, 500
+            scope, "device.local", 8080,
+            CapriAssessmentTestClass.AUTHORIZED_EXPLOIT_VALIDATION, 500
         ).allowed)
         assertTrue(CapriAssessmentScopePolicy.authorize(
-            scope, "lab.local", 8080,
-            CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION, 500,
+            scope, "device.local", 8080,
+            CapriAssessmentTestClass.AUTHORIZED_EXPLOIT_VALIDATION, 500,
             explicitRunConfirmation = true
         ).allowed)
         assertFalse(CapriAssessmentScopePolicy.authorize(
-            scope.copy(labOnly = false), "lab.local", 8080,
-            CapriAssessmentTestClass.LAB_EXPLOIT_VALIDATION, 500,
+            scope.copy(explicitlyAuthorizedForAdversarialTesting = false), "device.local", 8080,
+            CapriAssessmentTestClass.AUTHORIZED_EXPLOIT_VALIDATION, 500,
             explicitRunConfirmation = true
         ).allowed)
     }
 
-    @Test fun boundaryProbeNeedsLabScopeAndPerRunConfirmation() {
+    @Test fun boundaryProbeNeedsExplicitAuthorizationAndPerRunConfirmation() {
         assertFalse(CapriAssessmentScopePolicy.authorize(
             scope, "192.168.1.50", 443,
             CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE, 500
@@ -70,7 +70,7 @@ class CapriAssessmentScopePolicyTest {
             explicitRunConfirmation = true
         ).allowed)
         assertFalse(CapriAssessmentScopePolicy.authorize(
-            scope.copy(labOnly = false), "192.168.1.50", 443,
+            scope.copy(explicitlyAuthorizedForAdversarialTesting = false), "192.168.1.50", 443,
             CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE, 500,
             explicitRunConfirmation = true
         ).allowed)
