@@ -13,7 +13,8 @@ import org.json.JSONObject
  * separate components and are not implemented by this store.
  */
 class CapriOwnerApprovalStore(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val records = linkedMapOf<String, CapriOwnerApprovalRecord>()
 
     init {
@@ -45,7 +46,12 @@ class CapriOwnerApprovalStore(context: Context) {
         val updated = CapriOwnerApprovalCoordinator.decide(
             current, decision, nowEpochMillis, remindAtEpochMillis
         ) ?: return false
-        return replaceAndPersist(requestId, updated)
+        val saved = replaceAndPersist(requestId, updated)
+        if (saved && decision == CapriOwnerDecision.DEFER && remindAtEpochMillis != null) {
+            // A saved deferred request remains safe even if Android cannot schedule its notification.
+            CapriDeferredReminderScheduler.schedule(appContext, requestId, remindAtEpochMillis)
+        }
+        return saved
     }
 
     @Synchronized
