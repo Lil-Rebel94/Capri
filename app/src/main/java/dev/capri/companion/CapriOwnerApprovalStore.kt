@@ -68,8 +68,7 @@ class CapriOwnerApprovalStore(context: Context) {
     fun reopenDeferred(requestId: String, nowEpochMillis: Long): Boolean {
         val current = records[requestId] ?: return false
         val updated = CapriOwnerApprovalCoordinator.reopenDeferred(current, nowEpochMillis) ?: return false
-        records[requestId] = updated
-        return persist()
+        return replaceAndPersist(requestId, updated)
     }
 
     @Synchronized
