@@ -16,9 +16,19 @@ class CapriOwnerApprovalStore(context: Context) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val records = linkedMapOf<String, CapriOwnerApprovalRecord>()
+    private var storageReadable = true
 
     init {
-        records.putAll(decode(preferences.getString(KEY_RECORDS, "[]").orEmpty()).associateBy { it.request.requestId })
+        val raw = preferences.getString(KEY_RECORDS, "[]").orEmpty()
+        val decoded = runCatching {
+            if (raw.startsWith("CAPRI1:")) CapriChatCipher.decrypt(raw, "approval") else raw
+        }.getOrElse {
+            storageReadable = false
+            ""
+        }
+        if (storageReadable) {
+            records.putAll(decode(decoded).associateBy { it.request.requestId })
+        }
     }
 
     @Synchronized
@@ -90,9 +100,11 @@ class CapriOwnerApprovalStore(context: Context) {
     }
 
     private fun persist(): Boolean {
+        if (!storageReadable) return false
         val encoded = encode(records.values.toList())
         if (encoded.length > MAX_SERIALIZED_CHARS) return false
-        return preferences.edit().putString(KEY_RECORDS, encoded).commit()
+        val encrypted = runCatching { CapriChatCipher.encrypt(encoded, "approval") }.getOrNull() ?: return false
+        return preferences.edit().putString(KEY_RECORDS, encrypted).commit()
     }
 
     companion object {
