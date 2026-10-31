@@ -22,7 +22,7 @@ class CapriOwnerApprovalCoordinatorTest {
         assertEquals(CapriOwnerApprovalState.AWAITING_BIOMETRIC, awaitingBio.state)
         assertNull(CapriOwnerApprovalCoordinator.markExecuted(awaitingBio))
         val authenticated = requireNotNull(
-            CapriOwnerApprovalCoordinator.biometricResult(awaitingBio, true)
+            CapriOwnerApprovalCoordinator.biometricResult(awaitingBio, true, 120L)
         )
         assertEquals(
             CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION,
@@ -73,7 +73,7 @@ class CapriOwnerApprovalCoordinatorTest {
             CapriOwnerApprovalCoordinator.decide(pending, CapriOwnerDecision.APPROVE, 110L)
         )
         val failed = requireNotNull(
-            CapriOwnerApprovalCoordinator.biometricResult(awaitingBio, false)
+            CapriOwnerApprovalCoordinator.biometricResult(awaitingBio, false, 120L)
         )
         assertEquals(CapriOwnerApprovalState.AUTHENTICATION_FAILED, failed.state)
         assertNull(CapriOwnerApprovalCoordinator.markExecuted(failed))
