@@ -43,9 +43,9 @@ When Capri encounters a device, she should:
 
 A failed connection should produce diagnostics: radio unavailable, service absent, timeout, authentication required, unsupported protocol, permission missing, or explicit denial. Capri can propose alternate *supported* transports and diagnostic routes. A denied boundary is evidence about the target's security posture, not authorization to circumvent someone else's controls.
 
-## Security research and lab mode
+## Security research and adversarial validation
 
-Capri's research toolkit can support protocol analysis, passive observation, bounded service checks, and vulnerability validation against exact user-designated lab targets. Active tests must have explicit scope and confirmation, synthetic data, bounded rates, and clear logs. Exploit development and bypass testing should be reproducible against Capri's own devices, deliberately vulnerable lab targets, or other systems where the operator has authorization.
+Capri's research toolkit can support protocol analysis, passive observation, bounded service checks, and vulnerability validation against exact owner-authorized targets. Active tests must have explicit scope and confirmation, synthetic data, bounded rates, and clear logs. Exploit development and bypass testing should be reproducible against Capri's own devices, deliberately vulnerable targets, or other systems where the operator has authorization.
 
 ## Current status
 
