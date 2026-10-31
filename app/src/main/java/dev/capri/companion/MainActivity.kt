@@ -754,6 +754,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         chatMessages.forEach { outgoing.put(JSONObject(it.toString())) }
         outgoing.put(userMessage)
         val savedMemory = readMemories()
+        if (savedMemory == null) {
+            chatStatus.text = "Saved memories could not be decrypted. The original data was preserved; Capri did not send an incomplete memory set."
+            return
+        }
         val memoryForBrain = JSONArray()
         for (index in 0 until savedMemory.length()) {
             val note = savedMemory.optJSONObject(index)?.optString("text").orEmpty().trim()
@@ -878,19 +882,40 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val existing = readMemories()
+        if (existing == null) {
+            memoryHistory.text = "Saved memories could not be decrypted. The original data was preserved."
+            return
+        }
         existing.put(JSONObject().put("text", note).put("createdAt", System.currentTimeMillis()))
         while (existing.length() > MAX_MEMORIES) existing.remove(0)
-        memory.edit().putString(KEY_MEMORIES, existing.toString()).apply()
+        val encrypted = runCatching { CapriChatCipher.encrypt(existing.toString(), "memory") }.getOrElse {
+            memoryHistory.text = "Memories could not be encrypted. The previous saved copy was preserved."
+            return
+        }
+        if (!memory.edit().putString(KEY_MEMORIES, encrypted).commit()) {
+            memoryHistory.text = "Memories could not be saved. The previous saved copy was preserved."
+            return
+        }
         memoryInput.text.clear()
         refreshMemoryHistory()
     }
 
-    private fun readMemories(): JSONArray = runCatching {
-        JSONArray(memory.getString(KEY_MEMORIES, "[]"))
-    }.getOrDefault(JSONArray())
+    private fun readMemories(): JSONArray? = runCatching {
+        val raw = memory.getString(KEY_MEMORIES, "[]").orEmpty()
+        val decoded = if (raw.startsWith("CAPRI1:")) {
+            CapriChatCipher.decrypt(raw, "memory")
+        } else {
+            raw
+        }
+        JSONArray(decoded)
+    }.getOrNull()
 
     private fun refreshMemoryHistory() {
         val memories = readMemories()
+        if (memories == null) {
+            memoryHistory.text = "Saved memories could not be decrypted. The stored copy was left untouched."
+            return
+        }
         if (memories.length() == 0) {
             memoryHistory.text = "No saved memories yet."
             return
