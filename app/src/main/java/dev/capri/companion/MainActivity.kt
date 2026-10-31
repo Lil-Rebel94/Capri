@@ -91,7 +91,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                                 usbStatus.text = "USB access was not requested. The device remains detected."
                             }
                             .setPositiveButton("Continue") { _, _ ->
-                                if (usbSnapshot != null) usbSessions.userDecision(usbSnapshot, true)
+                                if (usbSnapshot == null) {
+                                    usbStatus.text = "The device could not be matched to the current USB inventory. Scan again before requesting access."
+                                    return@setPositiveButton
+                                }
+                                usbSessions.userDecision(usbSnapshot, true)
                                 val permissionIntent = PendingIntent.getBroadcast(
                                     this@MainActivity, 4107, Intent(ACTION_USB_PERMISSION).setPackage(packageName),
                                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -135,7 +139,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         CapriObservationSource.USB, CapriObservationKind.USB_PERMISSION,
                         "${device.vendorId}:${device.productId}",
                         if (granted) "Android granted Capri USB access." else "Android USB access was denied.",
-                        approved = granted
+                        approved = false
                     )
                     usbStatus.text = when {
                         device == null -> "USB permission response had no device details. Scan again."
