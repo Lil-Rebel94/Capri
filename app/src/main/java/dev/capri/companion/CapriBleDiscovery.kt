@@ -15,7 +15,8 @@ import java.util.UUID
 class CapriBleDiscovery(
     context: Context,
     private val onDeviceFound: (CapriBleDevice) -> Unit,
-    private val onStatus: (String) -> Unit = {}
+    private val onStatus: (String) -> Unit = {},
+    private val observationHub: CapriEnvironmentalObservationHub? = null
 ) {
     private val manager = context.applicationContext
         .getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
@@ -75,7 +76,10 @@ class CapriBleDiscovery(
                     }
                     previous != item
                 }
-                if (changed && isCurrent(thisSession)) onDeviceFound(item)
+                if (changed && isCurrent(thisSession)) {
+                    observationHub?.recordBle(item)
+                    onDeviceFound(item)
+                }
             }
 
             override fun onScanFailed(errorCode: Int) {
