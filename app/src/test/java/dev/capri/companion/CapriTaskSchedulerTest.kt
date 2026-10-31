@@ -6,10 +6,15 @@ import org.junit.Test
 class CapriTaskSchedulerTest {
     private var clock = 100L
     private val repo = CapriInMemoryTaskRepository()
-    private val scheduler = CapriTaskScheduler(repo) { clock++ }
+    private val authRepo = CapriInMemoryAuthorizationRepository()
+    private val ledger = CapriAuthorizationLedger(authRepo) { clock }
+    private val scheduler = CapriTaskScheduler(repo, { clock++ }, ledger)
     private fun task(id: String, risk: CapriTaskRisk = CapriTaskRisk.SAFE_LOCAL, priority: Int = 1) =
         CapriEngineeringTask(id = id, title = id, objective = "objective $id", risk = risk,
-            priority = priority, createdAtMillis = clock)
+            priority = priority, createdAtMillis = clock,
+            targetId = if (risk == CapriTaskRisk.SAFE_LOCAL) null else "target-$id",
+            requestedCapability = if (risk == CapriTaskRisk.SAFE_LOCAL) null else "device.read",
+            requestedScope = if (risk == CapriTaskRisk.SAFE_LOCAL) null else "status")
 
     @Test fun safeWorkRunsWithoutAnyChatOrApprovalSignal() {
         scheduler.enqueue(task("research"))
@@ -41,14 +46,15 @@ class CapriTaskSchedulerTest {
         scheduler.resolveApproval("approved-device", "grant-12", true)
         val selected = scheduler.next().task
         assertEquals("approved-device", selected?.id)
-        assertTrue(repo.get("approved-device")?.approvalGranted == true)
+        assertEquals("grant-12", repo.get("approved-device")?.authorizationGrantId)
+        assertFalse(repo.get("approved-device")?.approvalGranted == true)
     }
 
     @Test fun checkpointRemainsInRepositoryAcrossSchedulerRecreation() {
         scheduler.enqueue(task("build"))
         val running = scheduler.next().task!!
         scheduler.checkpoint(running.id, "compiled module A")
-        val resumed = CapriTaskScheduler(repo) { clock++ }
+        val resumed = CapriTaskScheduler(repo, { clock++ }, ledger)
         resumed.recoverInterrupted()
         assertEquals(CapriTaskState.QUEUED, repo.get("build")?.state)
         assertEquals("compiled module A", repo.get("build")?.checkpoint)
@@ -90,3 +96,4 @@ class CapriTaskSchedulerTest {
         assertEquals("low", scheduler.next().task?.id)
     }
 }
+
