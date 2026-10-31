@@ -6,6 +6,10 @@ Capri's overall design is hybrid. The Android app retains local UI, explicit loc
 
 See [the authoritative hybrid architecture](../docs/HYBRID_AI_ARCHITECTURE.md) for the operating modes, verified implementation status, security boundaries, and roadmap.
 
+## Deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the container build, non-root runtime, secret configuration, TLS reverse-proxy setup, and end-to-end verification steps. The repository does not claim a live server deployment.
+
 ## Run locally
 
 Requires Python 3.11+.
