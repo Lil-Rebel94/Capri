@@ -29,7 +29,9 @@ class CapriOwnerApprovalStore(context: Context) {
         val record = CapriOwnerApprovalCoordinator.create(request) ?: return false
         if (records.containsKey(request.requestId) || records.size >= MAX_RECORDS) return false
         records[request.requestId] = record
-        return persist()
+        if (persist()) return true
+        records.remove(request.requestId)
+        return false
     }
 
     @Synchronized
@@ -43,8 +45,7 @@ class CapriOwnerApprovalStore(context: Context) {
         val updated = CapriOwnerApprovalCoordinator.decide(
             current, decision, nowEpochMillis, remindAtEpochMillis
         ) ?: return false
-        records[requestId] = updated
-        return persist()
+        return replaceAndPersist(requestId, updated)
     }
 
     @Synchronized
@@ -69,6 +70,17 @@ class CapriOwnerApprovalStore(context: Context) {
         val updated = CapriOwnerApprovalCoordinator.markExecuted(current) ?: return false
         records[requestId] = updated
         return persist()
+    }
+
+    private fun replaceAndPersist(
+        requestId: String,
+        updated: CapriOwnerApprovalRecord
+    ): Boolean {
+        val previous = records[requestId] ?: return false
+        records[requestId] = updated
+        if (persist()) return true
+        records[requestId] = previous
+        return false
     }
 
     private fun persist(): Boolean {
