@@ -111,6 +111,15 @@ object CapriOwnerApprovalCoordinator {
         )
     }
 
+    /** A failed/cancelled biometric attempt returns to a fresh owner decision. */
+    fun retryAfterAuthenticationFailure(record: CapriOwnerApprovalRecord): CapriOwnerApprovalRecord? {
+        if (record.state != CapriOwnerApprovalState.AUTHENTICATION_FAILED) return null
+        return record.copy(
+            state = CapriOwnerApprovalState.AWAITING_OWNER_DECISION,
+            authenticatedAtEpochMillis = null
+        )
+    }
+
     /** Consume the one-time authorization before handing control to an operation handler. */
     fun beginExecution(record: CapriOwnerApprovalRecord): CapriOwnerApprovalRecord? {
         if (record.state != CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION) return null
