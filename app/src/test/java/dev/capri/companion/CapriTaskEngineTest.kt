@@ -56,7 +56,7 @@ class CapriTaskEngineTest {
         assertEquals(CapriTaskState.BLOCKED, repo.get("task-capri.unregistered")?.state)
     }
 
-    @Test fun terminalFailureAutomaticallyCreatesDiagnosticReviewTask() {
+    @Test fun permissionDenialPreservesObjectiveAndCreatesAlternativePathReview() {
         val repo = CapriInMemoryTaskRepository()
         val scheduler = scheduler(repo)
         scheduler.enqueue(task("capri.exploding", "terminal-task").copy(maxAttempts = 1))
@@ -70,9 +70,10 @@ class CapriTaskEngineTest {
             }
         }
         val engine = CapriTaskEngine(repo, scheduler, registry)
-        assertEquals(CapriEngineOutcome.FAILED, engine.runOne().first)
+        assertEquals(CapriEngineOutcome.BLOCKED, engine.runOne().first)
         val review = repo.get("failure-review-terminal-task")
         assertEquals(CapriTaskState.QUEUED, review?.state)
+        assertTrue(review?.objective?.contains("alternative supported access paths") == true)
         assertEquals("USB permission denied", review?.lastError)
         assertEquals(CapriEngineOutcome.EXECUTED, engine.runOne().first)
         assertEquals(CapriTaskState.COMPLETED, repo.get("failure-review-terminal-task")?.state)
