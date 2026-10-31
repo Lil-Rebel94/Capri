@@ -1,0 +1,146 @@
+package dev.capri.companion
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Persists owner decisions and deferred requests.
+ *
+ * Biometric approval is deliberately never persisted: after process death, an
+ * awaiting-biometric or authenticated request is restored as awaiting a fresh
+ * owner decision. The trusted Android biometric prompt and action broker are
+ * separate components and are not implemented by this store.
+ */
+class CapriOwnerApprovalStore(context: Context) {
+    private val preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val records = linkedMapOf<String, CapriOwnerApprovalRecord>()
+
+    init {
+        records.putAll(decode(preferences.getString(KEY_RECORDS, "[]").orEmpty()).associateBy { it.request.requestId })
+    }
+
+    @Synchronized
+    fun list(): List<CapriOwnerApprovalRecord> =
+        records.values.sortedByDescending { it.request.createdAtEpochMillis }
+
+    @Synchronized
+    fun create(request: CapriOwnerApprovalRequest): Boolean {
+        val record = CapriOwnerApprovalCoordinator.create(request) ?: return false
+        if (records.containsKey(request.requestId) || records.size >= MAX_RECORDS) return false
+        records[request.requestId] = record
+        return persist()
+    }
+
+    @Synchronized
+    fun decide(
+        requestId: String,
+        decision: CapriOwnerDecision,
+        nowEpochMillis: Long,
+        remindAtEpochMillis: Long? = null
+    ): Boolean {
+        val current = records[requestId] ?: return false
+        val updated = CapriOwnerApprovalCoordinator.decide(
+            current, decision, nowEpochMillis, remindAtEpochMillis
+        ) ?: return false
+        records[requestId] = updated
+        return persist()
+    }
+
+    @Synchronized
+    fun reopenDeferred(requestId: String, nowEpochMillis: Long): Boolean {
+        val current = records[requestId] ?: return false
+        val updated = CapriOwnerApprovalCoordinator.reopenDeferred(current, nowEpochMillis) ?: return false
+        records[requestId] = updated
+        return persist()
+    }
+
+    @Synchronized
+    fun biometricResult(requestId: String, authenticated: Boolean): Boolean {
+        val current = records[requestId] ?: return false
+        val updated = CapriOwnerApprovalCoordinator.biometricResult(current, authenticated) ?: return false
+        records[requestId] = updated
+        return persist()
+    }
+
+    @Synchronized
+    fun markExecuted(requestId: String): Boolean {
+        val current = records[requestId] ?: return false
+        val updated = CapriOwnerApprovalCoordinator.markExecuted(current) ?: return false
+        records[requestId] = updated
+        return persist()
+    }
+
+    private fun persist(): Boolean {
+        val encoded = encode(records.values.toList())
+        if (encoded.length > MAX_SERIALIZED_CHARS) return false
+        return preferences.edit().putString(KEY_RECORDS, encoded).commit()
+    }
+
+    companion object {
+        private const val PREFS = "capri_owner_approval"
+        private const val KEY_RECORDS = "approval_records"
+        private const val MAX_RECORDS = 200
+        private const val MAX_SERIALIZED_CHARS = 512_000
+
+        internal fun encode(records: List<CapriOwnerApprovalRecord>): String =
+            JSONArray().apply {
+                records.forEach { record ->
+                    val state = when (record.state) {
+                        CapriOwnerApprovalState.AWAITING_BIOMETRIC,
+                        CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION ->
+                            CapriOwnerApprovalState.AWAITING_OWNER_DECISION
+                        else -> record.state
+                    }
+                    put(JSONObject().apply {
+                        put("request_id", record.request.requestId)
+                        put("resource", record.request.resource)
+                        put("operation", record.request.operation.name)
+                        put("rationale", record.request.rationale)
+                        put("scope", record.request.scope)
+                        put("risk_summary", record.request.riskSummary)
+                        put("created_at", record.request.createdAtEpochMillis)
+                        put("state", state.name)
+                        put("deferred_at", record.deferredAtEpochMillis ?: JSONObject.NULL)
+                        put("remind_at", record.remindAtEpochMillis ?: JSONObject.NULL)
+                    })
+                }
+            }.toString()
+
+        internal fun decode(encoded: String): List<CapriOwnerApprovalRecord> {
+            if (encoded.length > MAX_SERIALIZED_CHARS) return emptyList()
+            return runCatching {
+                val json = JSONArray(encoded)
+                require(json.length() <= MAX_RECORDS)
+                buildList {
+                    for (i in 0 until json.length()) {
+                        val item = json.getJSONObject(i)
+                        val request = CapriOwnerApprovalRequest(
+                            requestId = item.getString("request_id"),
+                            resource = item.getString("resource"),
+                            operation = CapriOwnerOperation.valueOf(item.getString("operation")),
+                            rationale = item.getString("rationale"),
+                            scope = item.getString("scope"),
+                            riskSummary = item.getString("risk_summary"),
+                            createdAtEpochMillis = item.getLong("created_at")
+                        )
+                        val state = CapriOwnerApprovalState.valueOf(item.getString("state"))
+                        val restoredState = when (state) {
+                            CapriOwnerApprovalState.AWAITING_BIOMETRIC,
+                            CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION ->
+                                CapriOwnerApprovalState.AWAITING_OWNER_DECISION
+                            else -> state
+                        }
+                        val record = CapriOwnerApprovalRecord(
+                            request = request,
+                            state = restoredState,
+                            deferredAtEpochMillis = if (item.isNull("deferred_at")) null else item.getLong("deferred_at"),
+                            remindAtEpochMillis = if (item.isNull("remind_at")) null else item.getLong("remind_at")
+                        )
+                        if (CapriOwnerApprovalCoordinator.create(request) != null) add(record)
+                    }
+                }
+            }.getOrDefault(emptyList())
+        }
+    }
+}
