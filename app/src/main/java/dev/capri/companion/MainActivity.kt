@@ -207,6 +207,57 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .setAction(CapriRuntimeService.ACTION_STOP))
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(TextView(this).apply {
+            text = "AUTONOMOUS WORK QUEUE"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Give Capri a local task to retain and process independently of this conversation. Only registered local-safe handlers are accepted here."
+            textSize = 14f
+        })
+        val taskTitleInput = EditText(this).apply {
+            hint = "Task title"
+            setSingleLine(true)
+        }
+        content.addView(taskTitleInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val taskObjectiveInput = EditText(this).apply {
+            hint = "What should Capri work on?"
+            minLines = 3
+            gravity = Gravity.TOP
+        }
+        content.addView(taskObjectiveInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val taskQueueStatus = TextView(this).apply {
+            text = "Tasks are stored on this device."; textSize = 14f
+            setPadding(0, padding / 3, 0, padding / 3)
+        }
+        content.addView(Button(this).apply {
+            text = "Add to Capri's work queue"
+            setOnClickListener {
+                val title = taskTitleInput.text.toString()
+                val objective = taskObjectiveInput.text.toString()
+                if (title.isBlank() || objective.isBlank()) {
+                    taskQueueStatus.text = "Enter both a title and an objective."
+                } else {
+                    runCatching {
+                        CapriSqliteTaskRepository(applicationContext).use { repository ->
+                            val ledger = CapriAuthorizationLedger(repository) { System.currentTimeMillis() }
+                            val scheduler = CapriTaskScheduler(repository, { System.currentTimeMillis() }, ledger)
+                            val intake = CapriTaskIntake(repository, scheduler)
+                            intake.submitLocalObjective(title, objective)
+                            intake.queuedTasks().size
+                        }
+                    }.onSuccess { count ->
+                        taskTitleInput.text.clear()
+                        taskObjectiveInput.text.clear()
+                        taskQueueStatus.text = "Saved. $count local task(s) currently queued. Start Capri's runtime to process them."
+                    }.onFailure { error ->
+                        taskQueueStatus.text = "Could not queue task: ${error.message ?: error.javaClass.simpleName}"
+                    }
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(taskQueueStatus)
+
         modeText = TextView(this).apply { textSize = 18f }
         sampleText = TextView(this).apply {
             textSize = 20f; setPadding(0, padding, 0, padding)
