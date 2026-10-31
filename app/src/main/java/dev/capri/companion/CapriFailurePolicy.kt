@@ -9,6 +9,10 @@ package dev.capri.companion
 object CapriFailurePolicy {
     private val nonRetryableSignals = listOf(
         "permission denied",
+        "permission denial",
+        "securityexception",
+        "operation not permitted",
+        "not permitted",
         "access denied",
         "not authorized",
         "unauthorized",
