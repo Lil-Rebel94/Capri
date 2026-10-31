@@ -111,7 +111,13 @@ object CapriOwnerApprovalCoordinator {
         )
     }
 
-    /** Call immediately after the one approved operation succeeds. */
+    /** Consume the one-time authorization before handing control to an operation handler. */
+    fun beginExecution(record: CapriOwnerApprovalRecord): CapriOwnerApprovalRecord? {
+        if (record.state != CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION) return null
+        return record.copy(state = CapriOwnerApprovalState.EXECUTION_ATTEMPTED)
+    }
+
+    /** Call only after the operation handler reports successful completion. */
     fun markExecuted(record: CapriOwnerApprovalRecord): CapriOwnerApprovalRecord? {
         if (record.state != CapriOwnerApprovalState.EXECUTION_ATTEMPTED) return null
         return record.copy(state = CapriOwnerApprovalState.EXECUTED)
