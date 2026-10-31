@@ -26,8 +26,10 @@ class CapriOwnerApprovalStore(context: Context) {
             storageReadable = false
             ""
         }
-        if (storageReadable) {
+        if (storageReadable && runCatching { JSONArray(decoded) }.isSuccess) {
             records.putAll(decode(decoded).associateBy { it.request.requestId })
+        } else {
+            storageReadable = false
         }
     }
 
