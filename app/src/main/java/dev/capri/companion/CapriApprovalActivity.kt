@@ -50,7 +50,7 @@ class CapriApprovalActivity : FragmentActivity() {
         while (content.childCount > 2) content.removeViewAt(2)
         val records = store.list().filter {
             it.state == CapriOwnerApprovalState.AWAITING_OWNER_DECISION ||
-                it.state == CapriOwnerApprovalState.DEFERRED
+                it.state == CapriOwnerApprovalState.DEFERRED || it.state == CapriOwnerApprovalState.AUTHENTICATION_FAILED
         }
         status.text = if (records.isEmpty()) {
             "No requests are waiting for your decision."
@@ -67,7 +67,15 @@ class CapriApprovalActivity : FragmentActivity() {
                 text = "${request.operation} — ${request.resource}\n\nWhy: ${request.rationale}\n\nExact scope: ${request.scope}\n\nRisk: ${request.riskSummary}\n\nStatus: ${record.state}"
                 textSize = 16f
             })
-            if (record.state == CapriOwnerApprovalState.DEFERRED) {
+            if (record.state == CapriOwnerApprovalState.AUTHENTICATION_FAILED) {
+                panel.addView(Button(this).apply {
+                    text = "Return to owner decision"
+                    setOnClickListener {
+                        if (store.retryAfterAuthenticationFailure(request.requestId)) renderRequests()
+                        else status.text = "Could not reopen the request."
+                    }
+                }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            } else if (record.state == CapriOwnerApprovalState.DEFERRED) {
                 panel.addView(Button(this).apply {
                     text = "Review this request"
                     setOnClickListener {
