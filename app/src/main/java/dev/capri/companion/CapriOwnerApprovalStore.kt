@@ -10,7 +10,8 @@ import org.json.JSONObject
  * Biometric approval is deliberately never persisted: after process death, an
  * awaiting-biometric or authenticated request is restored as awaiting a fresh
  * owner decision. The trusted Android biometric prompt and action broker are
- * separate components and are not implemented by this store.
+ * are provided by CapriApprovalActivity; action dispatch is delegated to the
+ * separate one-time execution broker and registered handlers.
  */
 class CapriOwnerApprovalStore(context: Context) {
     private val appContext = context.applicationContext
