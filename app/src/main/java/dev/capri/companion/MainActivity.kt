@@ -827,27 +827,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun restoreChatHistory() {
         chatMessages.clear()
-        val saved = runCatching {
-            JSONArray(getSharedPreferences(CHAT_PREFS, MODE_PRIVATE).getString(KEY_CHAT_HISTORY, "[]"))
-        }.getOrDefault(JSONArray())
+        val raw = getSharedPreferences(CHAT_PREFS, MODE_PRIVATE).getString(KEY_CHAT_HISTORY, "[]").orEmpty()
+        val decoded = runCatching {
+            if (raw.startsWith("CAPRI1:")) CapriChatCipher.decrypt(raw) else raw
+        }.getOrElse {
+            chatStatus.text = "Saved chat history could not be decrypted on this installation. It was left untouched."
+            return
+        }
+        val saved = runCatching { JSONArray(decoded) }.getOrDefault(JSONArray())
         for (index in 0 until saved.length()) {
             val message = saved.optJSONObject(index) ?: continue
             val role = message.optString("role")
             val content = message.optString("content")
-            if (role == "user" || role == "assistant") {
-                if (content.isNotBlank()) chatMessages.add(JSONObject().put("role", role).put("content", content))
+            if ((role == "user" || role == "assistant") && content.isNotBlank()) {
+                chatMessages.add(JSONObject().put("role", role).put("content", content))
             }
         }
         while (chatMessages.size > 40) chatMessages.removeAt(0)
         renderChatHistory()
+        if (raw.isNotBlank() && !raw.startsWith("CAPRI1:")) {
+            chatStatus.text = "Older chat history loaded. It will be encrypted the next time the conversation is saved."
+        }
     }
 
     private fun persistChatHistory() {
         val saved = JSONArray()
         chatMessages.forEach { saved.put(JSONObject(it.toString())) }
-        getSharedPreferences(CHAT_PREFS, MODE_PRIVATE).edit()
-            .putString(KEY_CHAT_HISTORY, saved.toString())
-            .apply()
+        runCatching { CapriChatCipher.encrypt(saved.toString()) }
+            .onSuccess { encrypted ->
+                getSharedPreferences(CHAT_PREFS, MODE_PRIVATE).edit()
+                    .putString(KEY_CHAT_HISTORY, encrypted)
+                    .apply()
+            }
+            .onFailure {
+                chatStatus.text = "Chat history could not be encrypted; the previous saved copy was preserved."
+            }
     }
 
     private fun renderChatHistory() {
