@@ -8,19 +8,43 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
-import android.os.Looper
 
 /**
- * User-started foreground host for Capri's independent runtime lifecycle.
- * Task handlers are intentionally separate; this host never executes arbitrary task text.
+ * User-started foreground runtime. Durable tasks execute only through registered handlers.
+ * Android/Samsung may still stop or throttle background execution.
  */
 class CapriRuntimeService : Service() {
-    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var workerThread: HandlerThread
+    private lateinit var worker: Handler
     @Volatile private var paused = false
-    private val heartbeat = object : Runnable {
+    @Volatile private var stopped = false
+
+    private val engineLoop = object : Runnable {
         override fun run() {
-            if (!paused) handler.postDelayed(this, HEARTBEAT_INTERVAL_MS)
+            if (paused || stopped) return
+            var repository: CapriSqliteTaskRepository? = null
+            try {
+                repository = CapriSqliteTaskRepository(applicationContext)
+                val scheduler = CapriTaskScheduler(repository) { System.currentTimeMillis() }
+                val handlers = CapriTaskHandlerRegistry.builtIns()
+                val engine = CapriTaskEngine(repository, scheduler, handlers)
+                val result = engine.runOne()
+                val status = when (result.first) {
+                    CapriEngineOutcome.EXECUTED -> "Task completed"
+                    CapriEngineOutcome.IDLE -> "Runtime active · no eligible tasks"
+                    CapriEngineOutcome.BLOCKED -> "Task blocked · handler unavailable"
+                    CapriEngineOutcome.RETRY_SCHEDULED -> "Task failed · retry queued"
+                    CapriEngineOutcome.FAILED -> "Task reached retry limit"
+                }
+                updateNotification(status)
+            } catch (_: Exception) {
+                updateNotification("Runtime active · task engine needs attention")
+            } finally {
+                repository?.close()
+            }
+            if (!paused && !stopped) worker.postDelayed(this, ENGINE_INTERVAL_MS)
         }
     }
 
@@ -29,15 +53,32 @@ class CapriRuntimeService : Service() {
         createChannel()
         val settings = getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE)
         paused = settings.getBoolean(KEY_PAUSED, false)
-        startForeground(NOTIFICATION_ID, notification(if (paused) "Runtime paused" else "Restoring durable task state"))
-        val repository = CapriSqliteTaskRepository(applicationContext)
-        try {
-            CapriTaskScheduler(repository) { System.currentTimeMillis() }.recoverInterrupted()
-        } finally {
-            repository.close()
+        stopped = false
+        startForeground(NOTIFICATION_ID, notification(if (paused) "Runtime paused" else "Starting task engine"))
+        workerThread = HandlerThread("CapriTaskEngine").apply { start() }
+        worker = Handler(workerThread.looper)
+        worker.post {
+            val repository = CapriSqliteTaskRepository(applicationContext)
+            try {
+                val scheduler = CapriTaskScheduler(repository) { System.currentTimeMillis() }
+                scheduler.recoverInterrupted()
+                if (repository.get(BOOTSTRAP_TASK_ID) == null) {
+                    scheduler.enqueue(CapriEngineeringTask(
+                        id = BOOTSTRAP_TASK_ID,
+                        title = "Runtime self-check",
+                        objective = "Verify the task repository and registered handler execution path.",
+                        handlerId = "capri.self_check",
+                        priority = 1,
+                        risk = CapriTaskRisk.SAFE_LOCAL,
+                        createdAtMillis = System.currentTimeMillis()
+                    ))
+                }
+            } finally {
+                repository.close()
+            }
+            if (!paused && !stopped) worker.post(engineLoop)
         }
-        updateNotification(if (paused) "Runtime paused" else "Runtime active · task state recovered")
-        if (!paused) handler.post(heartbeat)
+        updateNotification(if (paused) "Runtime paused" else "Runtime starting")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -45,19 +86,22 @@ class CapriRuntimeService : Service() {
             ACTION_PAUSE -> {
                 paused = true
                 getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, true).apply()
-                handler.removeCallbacks(heartbeat)
+                worker.removeCallbacks(engineLoop)
                 updateNotification("Runtime paused")
             }
             ACTION_RESUME -> {
                 paused = false
+                stopped = false
                 getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, false).apply()
-                handler.removeCallbacks(heartbeat)
-                handler.post(heartbeat)
+                worker.removeCallbacks(engineLoop)
+                worker.post(engineLoop)
                 updateNotification("Runtime active")
             }
             ACTION_STOP -> {
+                stopped = true
+                paused = true
                 getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, true).apply()
-                handler.removeCallbacksAndMessages(null)
+                worker.removeCallbacksAndMessages(null)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -67,7 +111,9 @@ class CapriRuntimeService : Service() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
+        stopped = true
+        if (::worker.isInitialized) worker.removeCallbacksAndMessages(null)
+        if (::workerThread.isInitialized) workerThread.quitSafely()
         super.onDestroy()
     }
 
@@ -115,6 +161,7 @@ class CapriRuntimeService : Service() {
         private const val KEY_PAUSED = "runtime_paused"
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 6201
-        private const val HEARTBEAT_INTERVAL_MS = 15_000L
+        private const val ENGINE_INTERVAL_MS = 5_000L
+        private const val BOOTSTRAP_TASK_ID = "runtime-self-check-v1"
     }
 }
