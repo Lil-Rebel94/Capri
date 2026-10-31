@@ -62,7 +62,7 @@ object CapriAssessmentScopePolicy {
         if ((testClass == CapriAssessmentTestClass.AUTHORIZED_EXPLOIT_VALIDATION ||
                 testClass == CapriAssessmentTestClass.NETWORK_BOUNDARY_PROBE) &&
             (!scope.explicitlyAuthorizedForAdversarialTesting || !explicitRunConfirmation)) {
-            return CapriScopeDecision(false, "Boundary probes and adversarial validation requires explicit owner authorization and per-run confirmation for this run.")
+            return CapriScopeDecision(false, "Boundary probes and adversarial validation require explicit owner authorization and per-run confirmation.")
         }
         return CapriScopeDecision(true, "Authorized by the active owner-defined assessment scope.")
     }
