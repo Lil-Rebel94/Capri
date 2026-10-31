@@ -13,7 +13,7 @@ class CapriTaskIntake(
         title: String,
         objective: String,
         priority: Int = 1,
-        handlerId: String = "capri.self_check"
+        handlerId: String = "capri.objective_plan"
     ): CapriEngineeringTask {
         require(title.isNotBlank()) { "A task title is required" }
         require(objective.isNotBlank()) { "A task objective is required" }
@@ -39,6 +39,6 @@ class CapriTaskIntake(
                 .thenBy { it.createdAtMillis })
 
     companion object {
-        private val LOCAL_HANDLER_ALLOWLIST = setOf("capri.self_check", "capri.failure_review")
+        private val LOCAL_HANDLER_ALLOWLIST = setOf("capri.self_check", "capri.objective_plan", "capri.failure_review")
     }
 }
