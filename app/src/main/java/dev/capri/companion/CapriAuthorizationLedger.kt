@@ -57,7 +57,7 @@ class CapriInMemoryAuthorizationRepository : CapriAuthorizationRepository {
     @Synchronized override fun find(id: String) = grants[id]
     @Synchronized override fun findLatest(targetId: String, capability: String, scope: String) =
         grants.values.filter { it.targetId == targetId && it.capability == capability && it.scope == scope }
-            .maxByOrNull { it.grantedAtMillis }
+            .maxWithOrNull(compareBy<CapriAccessGrant> { it.grantedAtMillis }.thenBy { grants.keys.indexOf(it.id) })
     @Synchronized override fun revoke(id: String, atMillis: Long) {
         val grant = requireNotNull(grants[id]) { "Unknown grant" }
         grants[id] = grant.copy(decision = CapriAccessDecision.REVOKED, revokedAtMillis = atMillis)
