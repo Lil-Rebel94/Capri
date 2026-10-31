@@ -14,7 +14,8 @@ class CapriNsdDiscovery(
     context: Context,
     private val onServiceFound: (CapriDiscoveredService) -> Unit,
     private val onServiceLost: (CapriDiscoveredService) -> Unit = {},
-    private val onStatus: (String) -> Unit = {}
+    private val onStatus: (String) -> Unit = {},
+    private val observationHub: CapriEnvironmentalObservationHub? = null
 ) {
     private val manager = context.applicationContext
         .getSystemService(Context.NSD_SERVICE) as NsdManager
@@ -62,7 +63,10 @@ class CapriNsdDiscovery(
                         val endpointKeys = discoveredKeysByInstance.remove(key).orEmpty()
                         endpointKeys.mapNotNull { discovered.remove(it) }
                     }
-                    removed.forEach(onServiceLost)
+                    removed.forEach { service ->
+                        observationHub?.recordNsdLost(service)
+                        onServiceLost(service)
+                    }
                 }
 
                 override fun onDiscoveryStopped(serviceType: String) {
@@ -134,7 +138,10 @@ class CapriNsdDiscovery(
                             }
                         }
                     }
-                    if (inserted) onServiceFound(item)
+                    if (inserted) {
+                        observationHub?.recordNsd(item)
+                        onServiceFound(item)
+                    }
                     resolveNext()
                 }
             })
