@@ -40,6 +40,9 @@ A result of ALLOW_EXECUTION means only that this policy gate passed. The eventua
 
 ## Implementation
 
-CapriActionPolicy.kt implements the pure Kotlin decision gate and CapriActionPolicyTest.kt covers the autonomy levels, fresh confirmation, missing/expired grants, and malformed requests.
+- `brain/capri_brain/authorization.py` implements a provider-independent, fail-closed decision gate. It denies unauthenticated, ungranted, out-of-scope, or malformed requests; permits only scoped read-only requests; and holds consequential actions for owner approval and a guarded executor.
+- The daily S10 policy never dispatches a state-changing action from this policy gate, even when an approval flag is present. A separately implemented target-side guarded executor is required.
+- Capri's own S10 requires verified compatibility, backup, rollback, and thermal/power preflight before a modification can even be considered for owner approval.
+- `brain/tests/test_personality.py` covers identity, approval-first behavior, and the authorization gate's protected-device rules.
 
-The policy is not yet wired into a real execution broker or UI setting. No actual Termux command or nearby-device action is dispatched by this class. Integration must preserve the separate OS and target-side permission checks.
+**Not yet implemented:** the gateway endpoint/approval UI that supplies a cryptographically trustworthy owner-approval proof; a real action executor; target-side agent authentication and enforcement; Android OS permission integration; persistent audit/revocation UI; and device integration tests. The Python policy is not yet wired to dispatch tools. No actual Termux command or nearby-device action is dispatched by this module. A model-supplied boolean must never be accepted as proof of Raven's approval. Integration must preserve separate OS and target-side permission checks.
