@@ -213,7 +213,7 @@ class CapriTaskStore:
                        task_id,attempt_number,worker_id,started_at,strategy_fingerprint
                    ) VALUES(?,?,?,?,?)""",
                 (row["task_id"], claimed["attempts"], worker_id, now,
-                 self._strategy_fingerprint(claimed["payload"])),
+                 self._strategy_fingerprint(json.loads(claimed["payload_json"]))),
             )
             db.commit()
         return self._decode(claimed)
