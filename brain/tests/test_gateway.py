@@ -368,7 +368,9 @@ def test_goal_progress_and_cancel_endpoints(monkeypatch, tmp_path):
         assert finished_steps.json()["status"] == "evaluation_required"
         stopped = client.post(f"/v1/goals/{goal_id}/cancel", headers=headers)
         assert stopped.status_code == 200
-        assert stopped.json()["status"] == "cancelled"
-        assert stopped.json()["cancelled"] == 2
+        # Cancellation cannot rewrite already completed reasoning evidence.
+        assert stopped.json()["status"] == "evaluation_required"
+        assert stopped.json()["completed"] == 2
+        assert stopped.json()["cancelled"] == 0
         missing = client.get("/v1/goals/missing", headers=headers)
         assert missing.status_code == 404
