@@ -205,3 +205,18 @@ def test_cancelled_running_task_closes_attempt_history(tmp_path):
     attempt = store.list_attempts(task.task_id)[0]
     assert attempt["outcome"] == "cancelled"
     assert attempt["finished_at"] is not None
+
+
+def test_goal_index_survives_store_restart(tmp_path):
+    path = tmp_path / "goal-index.db"
+    first = CapriTaskStore(path)
+    first.enqueue_goal("goal-index", "Inspect the authorized device inventory", [
+        {"title": "Inventory", "prompt": "List known, permitted devices."}
+    ])
+    second = CapriTaskStore(path)
+    goals = second.list_goals()
+    assert len(goals) == 1
+    assert goals[0]["goal_id"] == "goal-index"
+    assert goals[0]["goal"] == "Inspect the authorized device inventory"
+    assert goals[0]["evaluation"] is None
+    assert len(second.list_goal_tasks("goal-index")) == 1
