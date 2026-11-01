@@ -103,3 +103,28 @@ Existing phone authorization is a valuable starting point, not blanket consent f
 - Each control request is target-specific, action-specific, logged locally, and reports a verifiable outcome.
 - Revocation and stop controls are available; failed or unsupported operations are never represented as successful.
 - The UI and natural-language assistant distinguish phone-level access, Capri's own granted access, and access delegated through another app.
+
+## User-directed avatar placement across available displays
+
+Capri's avatar is intended to be portable across compatible displays in the user's device ecosystem. When Raven asks her to appear on a particular screen, Capri should resolve that display, determine whether a supported presentation route exists, and use it when the relevant integration and permissions are available.
+
+Expected behavior:
+- Discover and maintain an inventory of supported displays and their capabilities.
+- Place the avatar on a specifically requested screen, or select a suitable available screen when Raven asks her to choose.
+- Support moving the avatar between displays and simultaneous presence on multiple displays where the runtime and display integrations permit it.
+- Adapt layout, resolution, aspect ratio, scale, and interaction controls to each display.
+- Preserve one continuous Capri session, personality, conversation context, and interaction state while changing display routes.
+- Route speech and listening independently from avatar display; hiding or moving the avatar must not silently change microphone, camera, or screen-observation state.
+- Prefer supported native casting, display APIs, browser-based presentation, or official device integrations. A screen is not controllable merely because it is visible on the network or paired to another app.
+- If a target cannot host the avatar, explain the specific limitation and offer a supported route where one exists. Never report a connection or placement as successful until verified.
+
+A requested screen may be used only through an available supported interface and the permissions/authorization required by that interface. Capri must not bypass pairing, account controls, app security, or device authorization. This requirement does not reduce her goal of broad multi-device presence; it defines how each real integration is established and verified.
+
+Acceptance criteria:
+- A natural-language request can target a named display.
+- Capri can report discovered displays, supported presentation modes, active route, and route failures.
+- Successful placement is verified by the target integration, not inferred from sending a command.
+- Display switching preserves session continuity.
+- Multi-display presentation works where supported, with one shared Capri identity and state.
+- Unsupported displays are reported honestly, without fake capability entries.
+
