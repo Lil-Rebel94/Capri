@@ -1,6 +1,10 @@
 name: Capri pull request validation
 
 on:
+  push:
+    branches:
+      - raven/capri-identity-capability-charter
+      - nova/initial-android-scaffold
   pull_request:
     branches:
       - nova/initial-android-scaffold
