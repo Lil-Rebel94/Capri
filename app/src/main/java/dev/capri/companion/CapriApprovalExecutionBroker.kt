@@ -30,6 +30,13 @@ class CapriApprovalExecutionBroker(
             request.scope != expectedScope
         ) return CapriExecutionResult.REJECTED
 
+        // Timestamp state alone is not proof of biometric authorization.
+        // Consume the cryptographic proof first; if the trusted UI has not
+        // issued one, fail closed and never invoke the handler.
+        if (!CapriBiometricProofVault.consume(request, nowEpochMillis)) {
+            return CapriExecutionResult.REJECTED
+        }
+
         val consumed = store.beginExecution(requestId, nowEpochMillis)
             ?: return CapriExecutionResult.REJECTED
         if (consumed != request) return CapriExecutionResult.REJECTED
