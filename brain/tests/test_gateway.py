@@ -357,6 +357,15 @@ def test_goal_progress_and_cancel_endpoints(monkeypatch, tmp_path):
         assert progress.status_code == 200
         assert progress.json()["status"] == "queued"
         assert progress.json()["pending"] == 2
+        # A completed task list is not evidence that the overall objective
+        # was achieved; goal evaluation must be a separate recorded step.
+        tasks = main.get_task_store().list_goal_tasks(goal_id)
+        for task in tasks:
+            claimed = main.get_task_store().claim_next("test-worker")
+            assert claimed is not None
+            main.get_task_store().complete(claimed.task_id, "test-worker", {"answer": "reasoning only"})
+        finished_steps = client.get(f"/v1/goals/{goal_id}", headers=headers)
+        assert finished_steps.json()["status"] == "evaluation_required"
         stopped = client.post(f"/v1/goals/{goal_id}/cancel", headers=headers)
         assert stopped.status_code == 200
         assert stopped.json()["status"] == "cancelled"
