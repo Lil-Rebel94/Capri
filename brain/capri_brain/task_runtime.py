@@ -104,7 +104,7 @@ class CapriTaskStore:
         # canonical payload is the conservative identity of the approach.
         strategy = payload.get("strategy_key")
         basis = {"strategy_key": strategy} if isinstance(strategy, str) and strategy.strip() else payload
-        canonical = json.dumps(basis, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        canonical = json.dumps(basis, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     @staticmethod
@@ -125,7 +125,7 @@ class CapriTaskStore:
             raise ValueError("Task description cannot be empty.")
         body = payload or {}
         # Validate serializability before changing persistent state.
-        encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+        encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         now = self.clock()
         task_id = str(uuid.uuid4())
         with closing(self._connect()) as db:
@@ -147,7 +147,7 @@ class CapriTaskStore:
             clean_description = description.strip()
             if not clean_description:
                 raise ValueError("Task description cannot be empty.")
-            encoded = json.dumps(payload or {}, ensure_ascii=False, separators=(",", ":"))
+            encoded = json.dumps(payload or {}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
             prepared.append((str(uuid.uuid4()), clean_description, encoded, now, now))
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -252,7 +252,7 @@ class CapriTaskStore:
 
     def _finish(self, task_id: str, worker_id: str, status: str, *,
                 result: dict[str, Any] | None = None, error: str | None = None) -> CapriTask:
-        encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":")) if result is not None else None
+        encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"), allow_nan=False) if result is not None else None
         now = self.clock()
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -295,7 +295,7 @@ class CapriTaskStore:
         clean_diagnosis = diagnosis.strip()
         if not clean_diagnosis:
             raise ValueError("A diagnosis is required before retrying.")
-        encoded = json.dumps(revised_payload, ensure_ascii=False, separators=(",", ":"))
+        encoded = json.dumps(revised_payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         now = self.clock()
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -381,7 +381,7 @@ class CapriTaskStore:
         """Persist a goal, its plan, and every reasoning task in one transaction."""
         if not goal_id.strip() or not goal_text.strip() or not 1 <= len(steps) <= 8:
             raise ValueError("A goal ID, goal text, and 1 to 8 steps are required.")
-        plan_json = json.dumps(steps, ensure_ascii=False, separators=(",", ":"))
+        plan_json = json.dumps(steps, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         now = self.clock()
         prepared = []
         for index, step in enumerate(steps, start=1):
@@ -393,7 +393,7 @@ class CapriTaskStore:
                 "prompt": f"Overall goal: {goal_text.strip()}\nStep {index}/{len(steps)}: {title.strip()}\n{prompt.strip()}"
             }, "goal_id": goal_id, "step": index, "step_count": len(steps)}
             prepared.append((str(uuid.uuid4()), description,
-                             json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                             json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
                              now, now))
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -435,7 +435,7 @@ class CapriTaskStore:
 
     def save_goal_evaluation(self, goal_id: str, evaluation: dict[str, Any]) -> dict[str, Any]:
         """Save one validated evaluation only after every reasoning step completed."""
-        encoded = json.dumps(evaluation, ensure_ascii=False, separators=(",", ":"))
+        encoded = json.dumps(evaluation, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         now = self.clock()
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
