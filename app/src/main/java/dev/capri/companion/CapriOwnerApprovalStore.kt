@@ -93,9 +93,8 @@ class CapriOwnerApprovalStore(context: Context) {
 
     /** Atomically consumes an authenticated request before an external handler runs. */
     @Synchronized
-    fun beginExecution(requestId: String, nowEpochMillis: Long): CapriOwnerApprovalRequest? {
+    fun beginExecution(requestId: String): CapriOwnerApprovalRequest? {
         val current = records[requestId] ?: return null
-        if (nowEpochMillis < 0) return null
         val updated = CapriOwnerApprovalCoordinator.beginExecution(current) ?: return null
         return if (replaceAndPersist(requestId, updated)) current.request else null
     }
