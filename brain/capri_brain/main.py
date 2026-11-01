@@ -17,8 +17,20 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from pydantic import BaseModel, Field, field_validator
 
 from .personality import build_system_prompt
+from .task_runtime import CapriTaskStore
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
+_task_store: CapriTaskStore | None = None
+_task_store_path: str | None = None
+
+
+def get_task_store() -> CapriTaskStore:
+    global _task_store, _task_store_path
+    path = os.getenv('CAPRI_TASK_DATABASE', './data/capri_tasks.sqlite3')
+    if _task_store is None or _task_store_path != path:
+        _task_store = CapriTaskStore(path)
+        _task_store_path = path
+    return _task_store
 
 
 class RequestBodyLimitMiddleware:
@@ -187,3 +199,48 @@ async def chat_completions(
     except ValueError:
         raise HTTPException(status_code=502, detail="Brain provider returned an invalid response.") from None
     return JSONResponse(content=response_data)
+
+
+class TaskSubmission(BaseModel):
+    description: str = Field(min_length=1, max_length=500)
+    kind: str = Field(min_length=1, max_length=80, pattern=r'^[a-z][a-z0-9_.-]*$')
+    input: dict[str, Any] = Field(default_factory=dict)
+
+
+def _task_public(task) -> dict[str, Any]:
+    return {
+        'task_id': task.task_id,
+        'description': task.description,
+        'kind': task.payload.get('kind'),
+        'status': task.status,
+        'created_at': task.created_at,
+        'updated_at': task.updated_at,
+        'attempts': task.attempts,
+        'result': task.result,
+        'error': task.error,
+    }
+
+
+@app.post('/v1/tasks', status_code=202)
+async def submit_task(
+    request: TaskSubmission,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    task = get_task_store().enqueue(
+        request.description,
+        {'kind': request.kind, 'input': request.input},
+    )
+    return _task_public(task)
+
+
+@app.get('/v1/tasks/{task_id}')
+async def read_task(
+    task_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    task = get_task_store().get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail='Task not found.')
+    return _task_public(task)
