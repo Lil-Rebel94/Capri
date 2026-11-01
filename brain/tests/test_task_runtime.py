@@ -80,3 +80,29 @@ def test_goal_tasks_are_persistently_grouped_and_cancelled(tmp_path):
     cancelled = restored.cancel_goal("goal-a")
     assert [task.status for task in cancelled] == ["cancelled", "cancelled"]
     assert restored.get(other.task_id).status == "pending"
+
+
+
+def test_goal_steps_wait_for_previous_step_to_complete(tmp_path):
+    store = CapriTaskStore(tmp_path / "dependencies.db")
+    steps = store.enqueue_many([
+        ("Goal step one", {"goal_id": "ordered", "step": 1}),
+        ("Goal step two", {"goal_id": "ordered", "step": 2}),
+    ])
+    first = store.claim_next("worker-a")
+    assert first.task_id == steps[0].task_id
+    # A second worker cannot claim step two while step one is running.
+    assert store.claim_next("worker-b") is None
+    store.complete(first.task_id, "worker-a", {"evidence": "step one complete"})
+    second = store.claim_next("worker-b")
+    assert second.task_id == steps[1].task_id
+
+
+def test_enqueue_many_validates_before_persisting_any_task(tmp_path):
+    store = CapriTaskStore(tmp_path / "atomic.db")
+    with pytest.raises(ValueError):
+        store.enqueue_many([
+            ("Valid first task", {"ok": True}),
+            ("   ", {"ok": False}),
+        ])
+    assert store.list_tasks() == []
