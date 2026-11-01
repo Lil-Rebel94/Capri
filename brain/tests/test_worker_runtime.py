@@ -112,6 +112,37 @@ def test_worker_stops_handler_after_lease_is_cancelled(tmp_path):
 
     asyncio.run(scenario())
 
+
+def test_worker_stop_cancels_and_drains_active_async_handler(tmp_path):
+    store = CapriTaskStore(tmp_path / 'stop-running.db')
+    task = store.enqueue('Stop active work', {'kind': 'test.wait', 'input': {}})
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def waiting_handler(_data):
+        started.set()
+        try:
+            await asyncio.sleep(5)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    async def scenario():
+        worker = CapriWorker(
+            store, worker_id='worker-stop',
+            handlers={'test.wait': waiting_handler}, lease_seconds=10,
+        )
+        running = asyncio.create_task(worker.run_forever())
+        await asyncio.wait_for(started.wait(), timeout=1)
+        worker.stop()
+        await asyncio.wait_for(running, timeout=1)
+        assert cancelled.is_set()
+
+    asyncio.run(scenario())
+    current = store.get(task.task_id)
+    assert current.status == 'running'
+    assert current.lease_owner == 'worker-stop'
+
 def test_worker_shutdown_cancels_and_drains_async_handler(tmp_path):
     store = CapriTaskStore(tmp_path / 'shutdown.db')
     task = store.enqueue('Wait for shutdown', {'kind': 'test.wait', 'input': {}})
