@@ -14,6 +14,29 @@ def test_task_survives_store_restart(tmp_path):
     assert restored.payload == {"target": "paired-device"}
 
 
+
+def test_task_payload_rejects_non_finite_json_numbers_before_persisting(tmp_path):
+    store = CapriTaskStore(tmp_path / "strict-json.db")
+    with pytest.raises(ValueError):
+        store.enqueue("Reject NaN", {"measurement": float("nan")})
+    with pytest.raises(ValueError):
+        store.enqueue_many([
+            ("Valid task", {"value": 1}),
+            ("Reject infinity", {"measurement": float("inf")}),
+        ])
+    assert store.list_tasks() == []
+
+
+def test_task_result_rejects_non_finite_json_numbers_without_finishing_task(tmp_path):
+    store = CapriTaskStore(tmp_path / "strict-result.json.db")
+    task = store.enqueue("Complete with strict JSON")
+    store.claim_next("worker-a")
+    with pytest.raises(ValueError):
+        store.complete(task.task_id, "worker-a", {"measurement": float("nan")})
+    assert store.get(task.task_id).status == "running"
+    completed = store.complete(task.task_id, "worker-a", {"measurement": 1.0})
+    assert completed.status == "completed"
+
 def test_claim_complete_and_reject_wrong_worker(tmp_path):
     store = CapriTaskStore(tmp_path / "tasks.db")
     task = store.enqueue("Summarize verified observations")
