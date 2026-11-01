@@ -6,6 +6,7 @@ SQLite transactions make task claiming safe across competing workers.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from contextlib import closing
 import sqlite3
@@ -14,6 +15,8 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from .recovery_policy import evaluate_retry
 
 
 @dataclass(frozen=True)
@@ -76,9 +79,22 @@ class CapriTaskStore:
                     error TEXT,
                     result_json TEXT,
                     diagnosis TEXT,
+                    strategy_fingerprint TEXT,
                     PRIMARY KEY(task_id, attempt_number)
                 )
             """)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(task_attempts)")}
+            if "strategy_fingerprint" not in columns:
+                db.execute("ALTER TABLE task_attempts ADD COLUMN strategy_fingerprint TEXT")
+
+    @staticmethod
+    def _strategy_fingerprint(payload: dict[str, Any]) -> str:
+        # Callers may supply a stable strategy label. Otherwise the complete
+        # canonical payload is the conservative identity of the approach.
+        strategy = payload.get("strategy_key")
+        basis = {"strategy_key": strategy} if isinstance(strategy, str) and strategy.strip() else payload
+        canonical = json.dumps(basis, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     @staticmethod
     def _decode(row: sqlite3.Row) -> CapriTask:
@@ -193,9 +209,11 @@ class CapriTaskStore:
                 return None
             claimed = db.execute("SELECT * FROM tasks WHERE task_id=?", (row["task_id"],)).fetchone()
             db.execute(
-                """INSERT INTO task_attempts(task_id,attempt_number,worker_id,started_at)
-                   VALUES(?,?,?,?)""",
-                (row["task_id"], claimed["attempts"], worker_id, now),
+                """INSERT INTO task_attempts(
+                       task_id,attempt_number,worker_id,started_at,strategy_fingerprint
+                   ) VALUES(?,?,?,?,?)""",
+                (row["task_id"], claimed["attempts"], worker_id, now,
+                 self._strategy_fingerprint(claimed["payload"])),
             )
             db.commit()
         return self._decode(claimed)
@@ -274,9 +292,25 @@ class CapriTaskStore:
             if row is None or row["status"] != "failed":
                 db.rollback()
                 raise ValueError("Only a failed task can be requeued.")
+            previous_payload = json.loads(row["payload_json"])
             if encoded == row["payload_json"]:
                 db.rollback()
                 raise ValueError("Retry strategy must change; identical retries are forbidden.")
+            fingerprint = self._strategy_fingerprint(revised_payload)
+            prior_same_strategy_failures = db.execute(
+                """SELECT COUNT(*) FROM task_attempts
+                   WHERE task_id=? AND outcome='failed' AND strategy_fingerprint=?""",
+                (task_id, fingerprint),
+            ).fetchone()[0]
+            decision = evaluate_retry(
+                previous_payload=previous_payload,
+                revised_payload=revised_payload,
+                diagnosis=clean_diagnosis,
+                prior_same_strategy_failures=prior_same_strategy_failures,
+            )
+            if not decision.allowed:
+                db.rollback()
+                raise ValueError(decision.reason)
             changed = db.execute(
                 """UPDATE task_attempts SET diagnosis=?
                    WHERE task_id=? AND attempt_number=? AND outcome='failed'""",
