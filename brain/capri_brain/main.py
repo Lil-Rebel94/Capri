@@ -482,7 +482,8 @@ async def _evaluate_goal(goal_record: dict[str, Any], tasks) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail="Brain provider returned an invalid goal evaluation.")
     outcome, confidence = parsed.get("outcome"), parsed.get("confidence")
     summary, cited = parsed.get("summary"), parsed.get("evidence")
-    if (outcome not in {"supported", "partially_supported", "unsupported", "inconclusive"}
+    if (not isinstance(outcome, str)
+            or outcome not in {"supported", "partially_supported", "unsupported", "inconclusive"}
             or isinstance(confidence, bool) or not isinstance(confidence, (int, float))
             or not 0 <= confidence <= 1 or not isinstance(summary, str)
             or not summary.strip() or len(summary) > 1000
