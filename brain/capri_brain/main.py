@@ -375,16 +375,20 @@ async def submit_goal(
     steps = await _make_goal_plan(request.goal.strip())
     store = get_task_store()
     goal_id = __import__("uuid").uuid4().hex
-    created = []
-    # Sequential queue order preserves the planner's intended dependency order.
+    batch = []
     for index, step in enumerate(steps, start=1):
-        task = store.enqueue(
+        batch.append((
             f"Goal {goal_id} · {index}/{len(steps)} · {step['title']}",
             {"kind": "brain.respond", "input": {
                 "prompt": f"Overall goal: {request.goal.strip()}\\nStep {index}/{len(steps)}: {step['title']}\\n{step['prompt']}"
             }, "goal_id": goal_id, "step": index, "step_count": len(steps)},
-        )
-        created.append({"task_id": task.task_id, "title": step["title"], "sequence": index})
+        ))
+    # One transaction prevents a database error from leaving a partial goal.
+    tasks = store.enqueue_many(batch)
+    created = [
+        {"task_id": task.task_id, "title": step["title"], "sequence": index}
+        for index, (task, step) in enumerate(zip(tasks, steps), start=1)
+    ]
     return {"goal_id": goal_id, "status": "queued", "task_count": len(created), "tasks": created}
 
 
