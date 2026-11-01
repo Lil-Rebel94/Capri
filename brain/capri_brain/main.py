@@ -396,8 +396,11 @@ def _goal_public(goal_id: str, tasks) -> dict[str, Any]:
     if not tasks:
         raise HTTPException(status_code=404, detail="Goal not found.")
     states = [task.status for task in tasks]
+    # Completing reasoning tasks is not proof that the user's objective was
+    # achieved. Until an evidence-based evaluator records an outcome, expose
+    # this as steps_completed rather than claiming goal completion.
     if all(state == "completed" for state in states):
-        status = "completed"
+        status = "evaluation_required"
     elif any(state == "failed" for state in states):
         status = "failed"
     elif all(state in {"completed", "cancelled"} for state in states):
