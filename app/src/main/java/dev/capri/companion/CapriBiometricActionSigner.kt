@@ -61,8 +61,11 @@ class CapriBiometricActionSigner {
      * Called only from BiometricPrompt's successful CryptoObject callback.
      * Signing consumes the authentication-authorized private-key operation.
      */
-    fun finish(pending: PendingSignature): Boolean = runCatching {
-        val signatureBytes = pending.signature.sign()
+    fun finish(pending: PendingSignature, authenticatedSignature: Signature?): Boolean = runCatching {
+        require(authenticatedSignature === pending.signature) {
+            "The signature returned by the biometric callback must match the pending request."
+        }
+        val signatureBytes = authenticatedSignature.sign()
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val certificate = keyStore.getCertificate(pending.alias)
             ?: error("Keystore certificate missing")
