@@ -341,7 +341,7 @@ async def _make_goal_plan(goal: str) -> list[dict[str, str]]:
         "with string keys title and prompt. Each title must be <=120 characters and each "
         "prompt <=4000 characters. Do not propose code execution, external actions, device "
         "access, credentials, or tools. These steps will only run as text reasoning tasks. "
-        "Goal:\\n" + goal
+        "Goal:\n" + goal
     )
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=10.0)) as client:
@@ -393,7 +393,7 @@ async def submit_goal(
         batch.append((
             f"Goal {goal_id} · {index}/{len(steps)} · {step['title']}",
             {"kind": "brain.respond", "input": {
-                "prompt": f"Overall goal: {request.goal.strip()}\\nStep {index}/{len(steps)}: {step['title']}\\n{step['prompt']}"
+                "prompt": f"Overall goal: {request.goal.strip()}\nStep {index}/{len(steps)}: {step['title']}\n{step['prompt']}"
             }, "goal_id": goal_id, "step": index, "step_count": len(steps)},
         ))
     # One transaction prevents a database error from leaving a partial goal.
