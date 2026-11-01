@@ -48,7 +48,7 @@ class CapriBiometricProofVaultTest {
         issueProof()
         val changed = request.copy(scope = "Read and modify test value")
         assertFalse(CapriBiometricProofVault.consume(changed, 1_001L))
-        assertFalse(CapriBiometricProofVault.consume(request, SystemClock.elapsedRealtime()))
+        assertFalse(CapriBiometricProofVault.consume(request, 1_001L))
     }
 
     @Test fun invalidSignatureIsRejectedAndConsumed() {
