@@ -18,10 +18,9 @@ class CapriApprovalExecutionBroker(
         expectedResource: String,
         expectedOperation: CapriOwnerOperation,
         expectedScope: String,
-        nowEpochMillis: Long,
         handler: (request: CapriOwnerApprovalRequest, idempotencyKey: String) -> Boolean
     ): CapriExecutionResult {
-        if (expectedResource.isBlank() || expectedScope.isBlank() || nowEpochMillis < 0) {
+        if (expectedResource.isBlank() || expectedScope.isBlank()) {
             return CapriExecutionResult.REJECTED
         }
 
@@ -39,7 +38,7 @@ class CapriApprovalExecutionBroker(
             return CapriExecutionResult.REJECTED
         }
 
-        val consumed = store.beginExecution(requestId, nowEpochMillis)
+        val consumed = store.beginExecution(requestId)
             ?: return CapriExecutionResult.REJECTED
         if (consumed != request) return CapriExecutionResult.REJECTED
 
