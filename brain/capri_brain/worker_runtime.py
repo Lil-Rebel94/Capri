@@ -129,19 +129,28 @@ class CapriWorker:
         while not self._stop.is_set():
             running = asyncio.create_task(self.run_once())
             stopping = asyncio.create_task(self._stop.wait())
-            done, _ = await asyncio.wait(
-                {running, stopping}, return_when=asyncio.FIRST_COMPLETED
-            )
-            if stopping in done and self._stop.is_set():
-                # stop() must interrupt an active async handler, not merely
-                # prevent the next poll. run_once drains cancellation safely.
-                running.cancel()
-                await asyncio.gather(running, return_exceptions=True)
-                break
+            try:
+                done, _ = await asyncio.wait(
+                    {running, stopping}, return_when=asyncio.FIRST_COMPLETED
+                )
+                if stopping in done and self._stop.is_set():
+                    # stop() must interrupt an active async handler, not merely
+                    # prevent the next poll. run_once drains cancellation safely.
+                    running.cancel()
+                    await asyncio.gather(running, return_exceptions=True)
+                    break
 
-            stopping.cancel()
-            await asyncio.gather(stopping, return_exceptions=True)
-            task = await running
+                stopping.cancel()
+                await asyncio.gather(stopping, return_exceptions=True)
+                task = await running
+            finally:
+                # If the supervisor itself is cancelled or run_once raises,
+                # asyncio.wait does not clean up its child tasks automatically.
+                for child in (running, stopping):
+                    if not child.done():
+                        child.cancel()
+                await asyncio.gather(running, stopping, return_exceptions=True)
+
             if task is None and not self._stop.is_set():
                 try:
                     await asyncio.wait_for(self._stop.wait(), timeout=self.poll_seconds)
