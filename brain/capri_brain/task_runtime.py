@@ -297,12 +297,14 @@ class CapriTaskStore:
     def cancel(self, task_id: str) -> CapriTask:
         now = self.clock()
         with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
             changed = db.execute(
                 """UPDATE tasks SET status='cancelled', lease_owner=NULL, lease_until=NULL,
                    updated_at=? WHERE task_id=? AND status IN ('pending','running')""",
                 (now, task_id),
             ).rowcount
             if changed != 1:
+                db.rollback()
                 raise ValueError("Task does not exist or is already terminal.")
             row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
             db.execute(
@@ -311,6 +313,7 @@ class CapriTaskStore:
                    WHERE task_id=? AND attempt_number=? AND finished_at IS NULL""",
                 (now, task_id, row["attempts"]),
             )
+            db.commit()
         return self._decode(row)
 
     def get(self, task_id: str) -> CapriTask | None:
@@ -344,6 +347,12 @@ class CapriTaskStore:
         now = self.clock()
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
+            active = db.execute(
+                """SELECT task_id, attempts FROM tasks
+                   WHERE json_extract(payload_json, '$.goal_id')=?
+                   AND status IN ('pending','running')""",
+                (goal_id,),
+            ).fetchall()
             db.execute(
                 """UPDATE tasks SET status='cancelled', lease_owner=NULL, lease_until=NULL,
                    updated_at=?
@@ -351,6 +360,13 @@ class CapriTaskStore:
                    AND status IN ('pending','running')""",
                 (now, goal_id),
             )
+            for item in active:
+                db.execute(
+                    """UPDATE task_attempts SET finished_at=?, outcome='cancelled',
+                       error='Goal cancelled by owner.'
+                       WHERE task_id=? AND attempt_number=? AND finished_at IS NULL""",
+                    (now, item["task_id"], item["attempts"]),
+                )
             rows = db.execute(
                 """SELECT * FROM tasks WHERE json_extract(payload_json, '$.goal_id')=?
                    ORDER BY CAST(json_extract(payload_json, '$.step') AS INTEGER), created_at""",
