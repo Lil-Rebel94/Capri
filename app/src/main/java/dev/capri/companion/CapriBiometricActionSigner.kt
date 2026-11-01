@@ -119,7 +119,8 @@ object CapriBiometricProofVault {
     fun issue(
         request: CapriOwnerApprovalRequest,
         signature: ByteArray,
-        publicKey: ByteArray
+        publicKey: ByteArray,
+        issuedAtElapsedRealtimeMillis: Long = SystemClock.elapsedRealtime()
     ) {
         require(signature.isNotEmpty() && publicKey.isNotEmpty())
         require(!proofs.containsKey(request.requestId)) {
@@ -129,7 +130,7 @@ object CapriBiometricProofVault {
             CapriActionDigest.sha256(request),
             signature.copyOf(),
             publicKey.copyOf(),
-            SystemClock.elapsedRealtime() + TTL_MILLIS
+            issuedAtElapsedRealtimeMillis + TTL_MILLIS
         )
     }
 
