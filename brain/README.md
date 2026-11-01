@@ -59,6 +59,7 @@ The model name and upstream credentials are server-controlled; client-supplied s
 The authenticated task API stores work in SQLite and exposes a task ID immediately:
 
 - `POST /v1/goals` accepts a goal and asks the configured model for a bounded 1–8 step JSON plan. Each validated step is queued in order as a `brain.respond` task; the response includes a goal ID and task IDs. This is sequential text reasoning only—not device control, external research, tool execution, or autonomous code changes. Invalid model plans are rejected rather than silently repaired.
+- `GET /v1/goals/{goal_id}` returns persisted step states, counts, results, and failure evidence after restarts. `POST /v1/goals/{goal_id}/cancel` cancels pending/running steps while preserving completed results.
 - `POST /v1/tasks` with `{"description":"Research a topic","kind":"brain.respond","input":{"prompt":"Explain ..."}}` returns HTTP 202 and a durable task ID.
 - `GET /v1/tasks/{task_id}` returns its current state and any recorded result or failure.
 - Both endpoints require the gateway bearer token.
