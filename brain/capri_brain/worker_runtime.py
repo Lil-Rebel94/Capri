@@ -87,8 +87,11 @@ class CapriWorker:
                 self.store.complete, task.task_id, self.worker_id, outcome
             )
         except asyncio.CancelledError:
-            # Leave the lease intact; it expires and is recoverable by another worker.
+            # Stop and drain the async handler before propagating shutdown. The lease
+            # remains intact so another worker can recover it after expiry; a late
+            # handler result is never published by this worker.
             handler_task.cancel()
+            await asyncio.gather(handler_task, return_exceptions=True)
             raise
         except Exception as exc:
             logger.exception("Capri task handler failed (task_id=%s)", task.task_id)
