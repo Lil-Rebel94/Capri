@@ -390,7 +390,7 @@ class CapriTaskStore:
                 raise ValueError("Every goal step requires a title and prompt.")
             description = f"Goal {goal_id} · {index}/{len(steps)} · {title.strip()}"
             payload = {"kind": "brain.respond", "input": {
-                "prompt": f"Overall goal: {goal_text.strip()}\\nStep {index}/{len(steps)}: {title.strip()}\\n{prompt.strip()}"
+                "prompt": f"Overall goal: {goal_text.strip()}\nStep {index}/{len(steps)}: {title.strip()}\n{prompt.strip()}"
             }, "goal_id": goal_id, "step": index, "step_count": len(steps)}
             prepared.append((str(uuid.uuid4()), description,
                              json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
