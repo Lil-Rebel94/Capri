@@ -58,10 +58,10 @@ The model name and upstream credentials are server-controlled; client-supplied s
 
 The authenticated task API stores work in SQLite and exposes a task ID immediately:
 
-- `POST /v1/tasks` with `{"description":"Research a topic","kind":"brain.respond","input":{"prompt":"Explain ..."}}` returns HTTP 202 and a durable task ID.
+- `POST /v1/goals` accepts a goal and asks the configured model for a bounded 1–8 step JSON plan. Each validated step is queued in order as a `brain.respond` task; the response includes a goal ID and task IDs. This is sequential text reasoning only—not device control, external research, tool execution, or autonomous code changes. Invalid model plans are rejected rather than silently repaired.\n- `POST /v1/tasks` with `{"description":"Research a topic","kind":"brain.respond","input":{"prompt":"Explain ..."}}` returns HTTP 202 and a durable task ID.
 - `GET /v1/tasks/{task_id}` returns its current state and any recorded result or failure.
 - Both endpoints require the gateway bearer token.
 
 The worker is opt-in. Set `CAPRI_WORKER_ENABLED=true` on the gateway process to start its background worker. Optional settings are `CAPRI_WORKER_ID` and `CAPRI_TASK_DATABASE` (default `./data/capri_tasks.sqlite3`). The first registered handler is `brain.respond`; it submits one prompt to the configured upstream model. Other task kinds fail explicitly until application code registers a handler. Task payloads are data, never shell commands or executable code.
 
-The task ledger supports leases and recovery after worker interruption. This is an initial single-process worker implementation, not yet a multi-node scheduler, autonomous research planner, tool executor, or production deployment. Use persistent storage for the database path; ephemeral container filesystems will lose queued tasks when the container is replaced. The worker has not been deployed or runtime-verified as part of this repository change.
+The task ledger supports leases and recovery after worker interruption. This is an initial single-process worker implementation, not yet a multi-node scheduler, external research/tool executor, autonomous code builder, or production deployment. Goal planning is model-backed but bounded to sequential inference tasks. Use persistent storage for the database path; ephemeral container filesystems will lose queued tasks when the container is replaced. The worker has not been deployed or runtime-verified as part of this repository change.
