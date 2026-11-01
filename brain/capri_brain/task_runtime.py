@@ -96,6 +96,34 @@ class CapriTaskStore:
             row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
         return self._decode(row)
 
+    def enqueue_many(self, tasks: list[tuple[str, dict[str, Any]]]) -> list[CapriTask]:
+        """Atomically persist a batch; either every task is created or none are."""
+        if not tasks:
+            raise ValueError("At least one task is required.")
+        prepared = []
+        now = self.clock()
+        for description, payload in tasks:
+            clean_description = description.strip()
+            if not clean_description:
+                raise ValueError("Task description cannot be empty.")
+            encoded = json.dumps(payload or {}, ensure_ascii=False, separators=(",", ":"))
+            prepared.append((str(uuid.uuid4()), clean_description, encoded, now, now))
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.executemany(
+                """INSERT INTO tasks(task_id,description,payload_json,status,created_at,updated_at)
+                   VALUES(?,?,?,'pending',?,?)""",
+                prepared,
+            )
+            ids = [item[0] for item in prepared]
+            placeholders = ",".join("?" for _ in ids)
+            rows = db.execute(
+                f"SELECT * FROM tasks WHERE task_id IN ({placeholders})", ids
+            ).fetchall()
+            db.commit()
+        by_id = {row["task_id"]: self._decode(row) for row in rows}
+        return [by_id[task_id] for task_id in ids]
+
     def claim_next(self, worker_id: str, *, lease_seconds: float = 120) -> CapriTask | None:
         worker_id = worker_id.strip()
         if not worker_id or lease_seconds <= 0:
@@ -110,7 +138,20 @@ class CapriTaskStore:
                 (now, now),
             )
             row = db.execute(
-                "SELECT * FROM tasks WHERE status='pending' ORDER BY created_at, task_id LIMIT 1"
+                """SELECT candidate.* FROM tasks AS candidate
+                   WHERE candidate.status='pending'
+                   AND (
+                     json_extract(candidate.payload_json, '$.goal_id') IS NULL
+                     OR NOT EXISTS (
+                       SELECT 1 FROM tasks AS prior
+                       WHERE json_extract(prior.payload_json, '$.goal_id') =
+                             json_extract(candidate.payload_json, '$.goal_id')
+                         AND CAST(json_extract(prior.payload_json, '$.step') AS INTEGER) <
+                             CAST(json_extract(candidate.payload_json, '$.step') AS INTEGER)
+                         AND prior.status != 'completed'
+                     )
+                   )
+                   ORDER BY candidate.created_at, candidate.task_id LIMIT 1"""
             ).fetchone()
             if row is None:
                 db.commit()
