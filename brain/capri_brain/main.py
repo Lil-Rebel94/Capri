@@ -5,6 +5,7 @@ on the server; never embed upstream API keys in the Android APK.
 """
 from __future__ import annotations
 
+import asyncio
 import hmac
 import json
 import os
@@ -18,10 +19,13 @@ from pydantic import BaseModel, Field, field_validator
 
 from .personality import build_system_prompt
 from .task_runtime import CapriTaskStore
+from .worker_runtime import CapriWorker
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
 _task_store: CapriTaskStore | None = None
 _task_store_path: str | None = None
+_worker: CapriWorker | None = None
+_worker_task: asyncio.Task | None = None
 
 
 def get_task_store() -> CapriTaskStore:
@@ -244,3 +248,64 @@ async def read_task(
     if task is None:
         raise HTTPException(status_code=404, detail='Task not found.')
     return _task_public(task)
+
+
+async def _brain_respond(task_input: dict[str, Any]) -> dict[str, Any]:
+    prompt = task_input.get('prompt')
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 32000:
+        raise ValueError('brain.respond requires a non-empty prompt of at most 32000 characters.')
+    base_url = os.getenv('CAPRI_UPSTREAM_BASE_URL', '').strip().rstrip('/')
+    api_key = os.getenv('CAPRI_UPSTREAM_API_KEY', '').strip()
+    model = os.getenv('CAPRI_UPSTREAM_MODEL', '').strip()
+    if not base_url or not api_key or not model:
+        raise RuntimeError('Brain provider is not configured.')
+    system_prompt = build_system_prompt('NATURAL')
+    async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=10.0)) as client:
+        response = await client.post(
+            f'{base_url}/chat/completions',
+            headers={'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json'},
+            json={'model': model, 'messages': [
+                {'role': 'system', 'content': system_prompt},
+                {'role': 'user', 'content': prompt.strip()},
+            ]},
+        )
+    if response.status_code >= 400:
+        raise RuntimeError(f'Brain provider returned HTTP {response.status_code}.')
+    data = response.json()
+    try:
+        answer = data['choices'][0]['message']['content']
+    except (KeyError, IndexError, TypeError):
+        raise RuntimeError('Brain provider returned an invalid chat response.') from None
+    if not isinstance(answer, str):
+        raise RuntimeError('Brain provider returned non-text content.')
+    return {'answer': answer, 'model': model}
+
+
+@app.on_event('startup')
+async def start_optional_worker() -> None:
+    global _worker, _worker_task
+    if os.getenv('CAPRI_WORKER_ENABLED', 'false').strip().lower() != 'true':
+        return
+    _worker = CapriWorker(
+        get_task_store(), worker_id=os.getenv('CAPRI_WORKER_ID', 'capri-brain-worker'),
+        handlers={'brain.respond': _brain_respond},
+    )
+    _worker_task = asyncio.create_task(_worker.run_forever())
+
+
+@app.on_event('shutdown')
+async def stop_optional_worker() -> None:
+    global _worker, _worker_task
+    if _worker is not None:
+        _worker.stop()
+    if _worker_task is not None:
+        try:
+            await asyncio.wait_for(_worker_task, timeout=5)
+        except asyncio.TimeoutError:
+            _worker_task.cancel()
+            try:
+                await _worker_task
+            except asyncio.CancelledError:
+                pass
+    _worker = None
+    _worker_task = None
