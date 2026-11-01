@@ -64,3 +64,19 @@ def test_cancel_and_input_validation(tmp_path):
         store.cancel(task.task_id)
     with pytest.raises(ValueError):
         store.claim_next("worker-a", lease_seconds=0)
+
+
+
+def test_goal_tasks_are_persistently_grouped_and_cancelled(tmp_path):
+    path = tmp_path / "goals.db"
+    store = CapriTaskStore(path)
+    first = store.enqueue("Step one", {"goal_id": "goal-a", "step": 1})
+    second = store.enqueue("Step two", {"goal_id": "goal-a", "step": 2})
+    other = store.enqueue("Unrelated", {"goal_id": "goal-b", "step": 1})
+    restored = CapriTaskStore(path)
+    assert [task.task_id for task in restored.list_goal_tasks("goal-a")] == [
+        first.task_id, second.task_id
+    ]
+    cancelled = restored.cancel_goal("goal-a")
+    assert [task.status for task in cancelled] == ["cancelled", "cancelled"]
+    assert restored.get(other.task_id).status == "pending"
