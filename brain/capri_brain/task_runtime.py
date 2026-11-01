@@ -170,6 +170,19 @@ class CapriTaskStore:
             db.commit()
         return self._decode(claimed)
 
+    def renew_lease(self, task_id: str, worker_id: str, *, lease_seconds: float = 120) -> bool:
+        """Extend an unexpired lease owned by this worker; never revive a stale lease."""
+        if not worker_id.strip() or lease_seconds <= 0:
+            raise ValueError("A worker ID and positive lease duration are required.")
+        now = self.clock()
+        with closing(self._connect()) as db:
+            changed = db.execute(
+                """UPDATE tasks SET lease_until=?, updated_at=?
+                   WHERE task_id=? AND status='running' AND lease_owner=? AND lease_until>?""",
+                (now + lease_seconds, now, task_id, worker_id, now),
+            ).rowcount
+        return changed == 1
+
     def complete(self, task_id: str, worker_id: str, result: dict[str, Any]) -> CapriTask:
         return self._finish(task_id, worker_id, "completed", result=result)
 
