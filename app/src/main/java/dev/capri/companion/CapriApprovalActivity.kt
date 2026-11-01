@@ -21,6 +21,7 @@ class CapriApprovalActivity : FragmentActivity() {
     private lateinit var store: CapriOwnerApprovalStore
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
+    private val biometricSigner = CapriBiometricActionSigner()
     private val mainExecutor = Executor { command -> runOnUiThread(command) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,21 +132,44 @@ class CapriApprovalActivity : FragmentActivity() {
             return
         }
 
+        val request = store.list().firstOrNull { it.request.requestId == requestId }?.request
+        if (request == null) {
+            store.biometricResult(requestId, false)
+            renderRequests()
+            status.text = "The approval request is no longer available. No operation was authorized."
+            return
+        }
+        val pendingSignature = runCatching { biometricSigner.prepare(request) }.getOrElse {
+            store.biometricResult(requestId, false)
+            renderRequests()
+            status.text = "A per-request Keystore signing key could not be prepared. No operation was authorized."
+            return
+        }
+
         val prompt = BiometricPrompt(this, mainExecutor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
-                    val saved = store.biometricResult(requestId, true, System.currentTimeMillis())
+                    val proofCreated = biometricSigner.finish(
+                        pendingSignature, result.cryptoObject?.signature
+                    )
+                    val saved = proofCreated &&
+                        store.biometricResult(requestId, true, System.currentTimeMillis())
+                    if (!proofCreated) {
+                        biometricSigner.discard(requestId)
+                        store.biometricResult(requestId, false)
+                    }
                     renderRequests()
                     status.text = if (saved) {
-                        "Strong biometric verified. This one-time authorization is ready for its registered action handler; no device operation has been dispatched by this screen."
+                        "Strong biometric verified and a request-bound Keystore proof was created. The execution broker must consume that proof before any handler can run."
                     } else {
-                        "Authentication succeeded, but the authorization could not be saved. No operation was dispatched."
+                        "Authentication did not produce a valid request-bound proof. No operation was authorized."
                     }
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
+                    biometricSigner.discard(requestId)
                     store.biometricResult(requestId, false)
                     renderRequests()
                     status.text = "Authentication ended without approval: ${errString}. No operation was run."
@@ -163,6 +187,6 @@ class CapriApprovalActivity : FragmentActivity() {
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .setNegativeButtonText("Cancel")
             .build()
-        prompt.authenticate(promptInfo)
+        prompt.authenticate(promptInfo, biometricSigner.cryptoObject(pendingSignature))
     }
 }
