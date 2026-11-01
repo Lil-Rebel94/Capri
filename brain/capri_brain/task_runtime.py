@@ -410,6 +410,17 @@ class CapriTaskStore:
         by_id = {row["task_id"]: self._decode(row) for row in rows}
         return [by_id[item[0]] for item in prepared]
 
+    def list_goals(self) -> list[dict[str, Any]]:
+        """Return persisted goals in creation order for the autonomous supervisor."""
+        with closing(self._connect()) as db:
+            rows = db.execute("SELECT * FROM goals ORDER BY created_at, goal_id").fetchall()
+        return [{
+            "goal_id": row["goal_id"], "goal": row["goal_text"],
+            "plan": json.loads(row["plan_json"]), "created_at": row["created_at"],
+            "evaluation": json.loads(row["evaluation_json"]) if row["evaluation_json"] else None,
+            "evaluated_at": row["evaluated_at"],
+        } for row in rows]
+
     def get_goal(self, goal_id: str) -> dict[str, Any] | None:
         with closing(self._connect()) as db:
             row = db.execute("SELECT * FROM goals WHERE goal_id=?", (goal_id,)).fetchone()
