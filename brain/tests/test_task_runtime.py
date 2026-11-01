@@ -159,3 +159,49 @@ def test_expired_lease_is_preserved_in_attempt_history(tmp_path):
     history = store.list_attempts(task.task_id)
     assert history[0]["outcome"] == "lease_expired"
     assert history[0]["error"]
+
+
+
+def test_retry_policy_limits_repeated_strategy_even_when_payload_changes(tmp_path):
+    store = CapriTaskStore(tmp_path / "strategy-limit.db")
+    task = store.enqueue("Recover with an alternate method", {
+        "strategy_key": "method-a", "prompt": "initial"
+    })
+
+    first = store.claim_next("worker-a")
+    store.fail(first.task_id, "worker-a", "method A failed")
+    store.requeue_failed(
+        task.task_id,
+        diagnosis="Method A failed; switch to method B.",
+        revised_payload={"strategy_key": "method-b", "prompt": "alternate route"},
+    )
+
+    second = store.claim_next("worker-b")
+    store.fail(second.task_id, "worker-b", "method B failed once")
+    store.requeue_failed(
+        task.task_id,
+        diagnosis="Method B failed once; adjust its parameters and gather evidence.",
+        revised_payload={"strategy_key": "method-b", "prompt": "alternate route with adjusted parameters"},
+    )
+
+    third = store.claim_next("worker-c")
+    store.fail(third.task_id, "worker-c", "method B failed twice")
+    with pytest.raises(ValueError, match="repeat limit"):
+        store.requeue_failed(
+            task.task_id,
+            diagnosis="The same method still failed; do not loop.",
+            revised_payload={"strategy_key": "method-b", "prompt": "one more minor variation"},
+        )
+    assert store.get(task.task_id).status == "failed"
+    assert len(store.list_attempts(task.task_id)) == 3
+
+
+def test_cancelled_running_task_closes_attempt_history(tmp_path):
+    store = CapriTaskStore(tmp_path / "cancel-history.db")
+    task = store.enqueue("Cancel this operation")
+    store.claim_next("worker-a")
+    cancelled = store.cancel(task.task_id)
+    assert cancelled.status == "cancelled"
+    attempt = store.list_attempts(task.task_id)[0]
+    assert attempt["outcome"] == "cancelled"
+    assert attempt["finished_at"] is not None
