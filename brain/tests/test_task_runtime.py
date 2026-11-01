@@ -106,3 +106,17 @@ def test_enqueue_many_validates_before_persisting_any_task(tmp_path):
             ("   ", {"ok": False}),
         ])
     assert store.list_tasks() == []
+
+
+
+def test_lease_renewal_extends_only_current_unexpired_owner(tmp_path):
+    now = [100.0]
+    store = CapriTaskStore(tmp_path / "renew.db", clock=lambda: now[0])
+    task = store.enqueue("Long-running work")
+    claimed = store.claim_next("worker-a", lease_seconds=5)
+    assert claimed.task_id == task.task_id
+    assert store.renew_lease(task.task_id, "worker-a", lease_seconds=20)
+    assert store.get(task.task_id).lease_until == 120.0
+    assert not store.renew_lease(task.task_id, "worker-b", lease_seconds=20)
+    now[0] = 121.0
+    assert not store.renew_lease(task.task_id, "worker-a", lease_seconds=20)
