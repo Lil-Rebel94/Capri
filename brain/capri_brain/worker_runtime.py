@@ -70,7 +70,7 @@ class CapriWorker:
             done, _ = await asyncio.wait(
                 {handler_task, heartbeat_task}, return_when=asyncio.FIRST_COMPLETED
             )
-            if heartbeat_task in done:
+            if heartbeat_task in done and handler_task not in done:
                 # Ownership was lost (for example, task cancellation or lease expiry).
                 # Stop this handler and never publish its result as authoritative.
                 handler_task.cancel()
