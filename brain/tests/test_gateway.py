@@ -332,3 +332,34 @@ def test_goal_submission_rejects_empty_goal(monkeypatch):
             json={"goal": ""},
         )
     assert response.status_code == 422
+
+
+
+def test_goal_progress_and_cancel_endpoints(monkeypatch, tmp_path):
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "goal-progress.db"))
+    main._task_store = None
+    main._task_store_path = None
+
+    async def fake_plan(goal):
+        return [
+            {"title": "First", "prompt": "Do first."},
+            {"title": "Second", "prompt": "Do second."},
+        ]
+
+    monkeypatch.setattr(main, "_make_goal_plan", fake_plan)
+    headers = {"Authorization": "Bearer test-gateway-secret"}
+    with TestClient(main.app) as client:
+        created = client.post("/v1/goals", headers=headers, json={"goal": "Test progress"})
+        assert created.status_code == 202
+        goal_id = created.json()["goal_id"]
+        progress = client.get(f"/v1/goals/{goal_id}", headers=headers)
+        assert progress.status_code == 200
+        assert progress.json()["status"] == "queued"
+        assert progress.json()["pending"] == 2
+        stopped = client.post(f"/v1/goals/{goal_id}/cancel", headers=headers)
+        assert stopped.status_code == 200
+        assert stopped.json()["status"] == "cancelled"
+        assert stopped.json()["cancelled"] == 2
+        missing = client.get("/v1/goals/missing", headers=headers)
+        assert missing.status_code == 404
