@@ -26,6 +26,7 @@ _task_store: CapriTaskStore | None = None
 _task_store_path: str | None = None
 _worker: CapriWorker | None = None
 _worker_task: asyncio.Task | None = None
+_supervisor_task: asyncio.Task | None = None
 
 
 def get_task_store() -> CapriTaskStore:
@@ -294,9 +295,32 @@ async def _brain_respond(task_input: dict[str, Any]) -> dict[str, Any]:
     return {'answer': answer, 'model': model}
 
 
+async def _supervise_goals_forever() -> None:
+    """Evaluate completed goal plans automatically and persist the result."""
+    store = get_task_store()
+    cooldowns: dict[str, float] = {}
+    interval = max(1.0, float(os.getenv("CAPRI_SUPERVISOR_INTERVAL", "5")))
+    while True:
+        now = asyncio.get_running_loop().time()
+        for record in store.list_goals():
+            goal_id = record["goal_id"]
+            if record["evaluation"] is not None or cooldowns.get(goal_id, 0) > now:
+                continue
+            tasks = store.list_goal_tasks(goal_id)
+            if not tasks or any(task.status != "completed" for task in tasks):
+                continue
+            try:
+                result = await _evaluate_goal(record, tasks)
+                store.save_goal_evaluation(goal_id, result)
+                cooldowns.pop(goal_id, None)
+            except (HTTPException, ValueError):
+                cooldowns[goal_id] = now + 60.0
+        await asyncio.sleep(interval)
+
+
 @app.on_event('startup')
 async def start_optional_worker() -> None:
-    global _worker, _worker_task
+    global _worker, _worker_task, _supervisor_task
     if os.getenv('CAPRI_WORKER_ENABLED', 'false').strip().lower() != 'true':
         return
     _worker = CapriWorker(
@@ -304,11 +328,19 @@ async def start_optional_worker() -> None:
         handlers={'brain.respond': _brain_respond},
     )
     _worker_task = asyncio.create_task(_worker.run_forever())
+    _supervisor_task = asyncio.create_task(_supervise_goals_forever())
 
 
 @app.on_event('shutdown')
 async def stop_optional_worker() -> None:
-    global _worker, _worker_task
+    global _worker, _worker_task, _supervisor_task
+    if _supervisor_task is not None:
+        _supervisor_task.cancel()
+        try:
+            await _supervisor_task
+        except asyncio.CancelledError:
+            pass
+    _supervisor_task = None
     if _worker is not None:
         _worker.stop()
     if _worker_task is not None:
