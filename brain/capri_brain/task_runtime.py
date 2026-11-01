@@ -87,6 +87,17 @@ class CapriTaskStore:
             if "strategy_fingerprint" not in columns:
                 db.execute("ALTER TABLE task_attempts ADD COLUMN strategy_fingerprint TEXT")
 
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS goals (
+                    goal_id TEXT PRIMARY KEY,
+                    goal_text TEXT NOT NULL,
+                    plan_json TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    evaluation_json TEXT,
+                    evaluated_at REAL
+                )
+            """)
+
     @staticmethod
     def _strategy_fingerprint(payload: dict[str, Any]) -> str:
         # Callers may supply a stable strategy label. Otherwise the complete
@@ -364,6 +375,84 @@ class CapriTaskStore:
             ).fetchall()
         return [self._decode(row) for row in rows]
 
+
+    def enqueue_goal(self, goal_id: str, goal_text: str,
+                     steps: list[dict[str, str]]) -> list[CapriTask]:
+        """Persist a goal, its plan, and every reasoning task in one transaction."""
+        if not goal_id.strip() or not goal_text.strip() or not 1 <= len(steps) <= 8:
+            raise ValueError("A goal ID, goal text, and 1 to 8 steps are required.")
+        plan_json = json.dumps(steps, ensure_ascii=False, separators=(",", ":"))
+        now = self.clock()
+        prepared = []
+        for index, step in enumerate(steps, start=1):
+            title, prompt = step.get("title"), step.get("prompt")
+            if not isinstance(title, str) or not title.strip() or not isinstance(prompt, str) or not prompt.strip():
+                raise ValueError("Every goal step requires a title and prompt.")
+            description = f"Goal {goal_id} · {index}/{len(steps)} · {title.strip()}"
+            payload = {"kind": "brain.respond", "input": {
+                "prompt": f"Overall goal: {goal_text.strip()}\\nStep {index}/{len(steps)}: {title.strip()}\\n{prompt.strip()}"
+            }, "goal_id": goal_id, "step": index, "step_count": len(steps)}
+            prepared.append((str(uuid.uuid4()), description,
+                             json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                             now, now))
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("INSERT INTO goals(goal_id,goal_text,plan_json,created_at) VALUES(?,?,?,?)",
+                       (goal_id, goal_text.strip(), plan_json, now))
+            db.executemany(
+                """INSERT INTO tasks(task_id,description,payload_json,status,created_at,updated_at)
+                   VALUES(?,?,?,'pending',?,?)""", prepared)
+            ids = [item[0] for item in prepared]
+            rows = db.execute(
+                f"SELECT * FROM tasks WHERE task_id IN ({','.join('?' for _ in ids)})", ids
+            ).fetchall()
+            db.commit()
+        by_id = {row["task_id"]: self._decode(row) for row in rows}
+        return [by_id[item[0]] for item in prepared]
+
+    def get_goal(self, goal_id: str) -> dict[str, Any] | None:
+        with closing(self._connect()) as db:
+            row = db.execute("SELECT * FROM goals WHERE goal_id=?", (goal_id,)).fetchone()
+        if row is None:
+            return None
+        return {
+            "goal_id": row["goal_id"], "goal": row["goal_text"],
+            "plan": json.loads(row["plan_json"]), "created_at": row["created_at"],
+            "evaluation": json.loads(row["evaluation_json"]) if row["evaluation_json"] else None,
+            "evaluated_at": row["evaluated_at"],
+        }
+
+    def save_goal_evaluation(self, goal_id: str, evaluation: dict[str, Any]) -> dict[str, Any]:
+        """Save one validated evaluation only after every reasoning step completed."""
+        encoded = json.dumps(evaluation, ensure_ascii=False, separators=(",", ":"))
+        now = self.clock()
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            goal = db.execute("SELECT evaluation_json FROM goals WHERE goal_id=?", (goal_id,)).fetchone()
+            if goal is None:
+                db.rollback()
+                raise ValueError("Goal not found.")
+            if goal["evaluation_json"] is not None:
+                db.rollback()
+                raise ValueError("Goal already has a recorded evaluation.")
+            states = db.execute(
+                """SELECT status, COUNT(*) AS count FROM tasks
+                   WHERE json_extract(payload_json, '$.goal_id')=? GROUP BY status""",
+                (goal_id,),
+            ).fetchall()
+            if not states or any(row["status"] != "completed" for row in states):
+                db.rollback()
+                raise ValueError("Every goal step must be completed before evaluation.")
+            changed = db.execute(
+                """UPDATE goals SET evaluation_json=?, evaluated_at=?
+                   WHERE goal_id=? AND evaluation_json IS NULL""",
+                (encoded, now, goal_id),
+            ).rowcount
+            if changed != 1:
+                db.rollback()
+                raise ValueError("Goal evaluation could not be recorded.")
+            db.commit()
+        return self.get_goal(goal_id)
 
     def list_goal_tasks(self, goal_id: str) -> list[CapriTask]:
         """Return every task belonging to a goal, in declared step order."""
