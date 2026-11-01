@@ -281,3 +281,54 @@ def test_task_submission_rejects_invalid_kind(monkeypatch):
             json={'description': 'Run check', 'kind': '../shell'},
         )
     assert response.status_code == 422
+
+
+
+def test_goal_submission_queues_ordered_reasoning_steps(monkeypatch, tmp_path):
+    import asyncio
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "goal-tasks.db"))
+    main._task_store = None
+    main._task_store_path = None
+
+    async def fake_plan(goal):
+        assert goal == "Build a reliable rover"
+        return [
+            {"title": "Define requirements", "prompt": "List constraints."},
+            {"title": "Compare designs", "prompt": "Evaluate options."},
+        ]
+
+    monkeypatch.setattr(main, "_make_goal_plan", fake_plan)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/goals",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"goal": "Build a reliable rover"},
+        )
+    assert response.status_code == 202
+    body = response.json()
+    assert body["status"] == "queued"
+    assert body["task_count"] == 2
+    tasks = main.get_task_store().list_tasks(limit=10)
+    assert [task.payload["input"]["prompt"].splitlines()[1] for task in reversed(tasks)] == [
+        "Step 1/2: Define requirements", "Step 2/2: Compare designs"
+    ]
+    assert all(task.payload["kind"] == "brain.respond" for task in tasks)
+
+
+def test_goal_submission_requires_authentication(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post("/v1/goals", json={"goal": "Do useful work"})
+    assert response.status_code == 401
+
+
+def test_goal_submission_rejects_empty_goal(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/goals",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"goal": ""},
+        )
+    assert response.status_code == 422
