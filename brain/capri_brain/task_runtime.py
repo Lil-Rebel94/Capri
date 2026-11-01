@@ -360,7 +360,7 @@ class CapriTaskStore:
             raise ValueError("Limit must be between 1 and 1000.")
         with closing(self._connect()) as db:
             rows = db.execute(
-                "SELECT * FROM tasks ORDER BY created_at DESC, task_id LIMIT ?", (limit,)
+                "SELECT * FROM tasks ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,)
             ).fetchall()
         return [self._decode(row) for row in rows]
 
