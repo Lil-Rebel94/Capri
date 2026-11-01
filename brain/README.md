@@ -67,3 +67,10 @@ The authenticated task API stores work in SQLite and exposes a task ID immediate
 The worker is opt-in. Set `CAPRI_WORKER_ENABLED=true` on the gateway process to start its background worker. Optional settings are `CAPRI_WORKER_ID` and `CAPRI_TASK_DATABASE` (default `./data/capri_tasks.sqlite3`). The first registered handler is `brain.respond`; it submits one prompt to the configured upstream model. Other task kinds fail explicitly until application code registers a handler. Task payloads are data, never shell commands or executable code.
 
 The task ledger supports leases and recovery after worker interruption. This is an initial single-process worker implementation, not yet a multi-node scheduler, external research/tool executor, autonomous code builder, or production deployment. Goal planning is model-backed but bounded to sequential inference tasks. Use persistent storage for the database path; ephemeral container filesystems will lose queued tasks when the container is replaced. The worker has not been deployed or runtime-verified as part of this repository change.
+
+
+### Attempt history and diagnosed retries (new foundation)
+
+Every worker claim is recorded as an attempt. Successes, failures, and expired leases remain in an ordered history; a later retry does not erase earlier evidence. A failed task stays failed until an explicit recovery decision requeues it. `requeue_failed` requires a non-empty diagnosis and a materially changed payload/strategy. Identical blind retries are rejected. The attempt history API is available inside `CapriTaskStore.list_attempts(task_id)`.
+
+This is the persistence and policy foundation, not yet an autonomous diagnosis engine: Capri does not yet interpret the evidence, generate a workaround, schedule regression tests, or automatically run the recovery cycle. Those capabilities must be connected and validated before the project can claim autonomous failure recovery.
