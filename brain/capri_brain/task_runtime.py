@@ -1,0 +1,180 @@
+"""Durable task ledger for Capri's autonomous worker.
+
+This module stores work and execution state; it does not invent a planner,
+invoke tools, or claim that a task succeeded without a worker result.
+SQLite transactions make task claiming safe across competing workers.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+
+@dataclass(frozen=True)
+class CapriTask:
+    task_id: str
+    description: str
+    payload: dict[str, Any]
+    status: str
+    created_at: float
+    updated_at: float
+    attempts: int
+    lease_owner: str | None
+    lease_until: float | None
+    result: dict[str, Any] | None
+    error: str | None
+
+
+class CapriTaskStore:
+    """SQLite-backed queue with leases and crash recovery."""
+
+    def __init__(self, database: str | Path, *, clock=time.time) -> None:
+        self.database = str(database)
+        self.clock = clock
+        if self.database != ":memory:":
+            Path(self.database).parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database, timeout=10, isolation_level=None)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    def _initialize(self) -> None:
+        with self._connect() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS tasks (
+                    task_id TEXT PRIMARY KEY,
+                    description TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN
+                        ('pending','running','completed','failed','cancelled')),
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    lease_owner TEXT,
+                    lease_until REAL,
+                    result_json TEXT,
+                    error TEXT
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status_created ON tasks(status, created_at)")
+
+    @staticmethod
+    def _decode(row: sqlite3.Row) -> CapriTask:
+        return CapriTask(
+            task_id=row["task_id"], description=row["description"],
+            payload=json.loads(row["payload_json"]), status=row["status"],
+            created_at=row["created_at"], updated_at=row["updated_at"],
+            attempts=row["attempts"], lease_owner=row["lease_owner"],
+            lease_until=row["lease_until"],
+            result=json.loads(row["result_json"]) if row["result_json"] else None,
+            error=row["error"],
+        )
+
+    def enqueue(self, description: str, payload: dict[str, Any] | None = None) -> CapriTask:
+        description = description.strip()
+        if not description:
+            raise ValueError("Task description cannot be empty.")
+        body = payload or {}
+        # Validate serializability before changing persistent state.
+        encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+        now = self.clock()
+        task_id = str(uuid.uuid4())
+        with self._connect() as db:
+            db.execute(
+                """INSERT INTO tasks(task_id,description,payload_json,status,created_at,updated_at)
+                   VALUES(?,?,?,'pending',?,?)""",
+                (task_id, description, encoded, now, now),
+            )
+            row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+        return self._decode(row)
+
+    def claim_next(self, worker_id: str, *, lease_seconds: float = 120) -> CapriTask | None:
+        worker_id = worker_id.strip()
+        if not worker_id or lease_seconds <= 0:
+            raise ValueError("A worker ID and positive lease duration are required.")
+        now = self.clock()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            # Expired work returns to the queue; the previous worker no longer owns it.
+            db.execute(
+                """UPDATE tasks SET status='pending', lease_owner=NULL, lease_until=NULL,
+                   updated_at=? WHERE status='running' AND lease_until<=?""",
+                (now, now),
+            )
+            row = db.execute(
+                "SELECT * FROM tasks WHERE status='pending' ORDER BY created_at, task_id LIMIT 1"
+            ).fetchone()
+            if row is None:
+                db.commit()
+                return None
+            until = now + lease_seconds
+            changed = db.execute(
+                """UPDATE tasks SET status='running', attempts=attempts+1,
+                   lease_owner=?, lease_until=?, updated_at=?
+                   WHERE task_id=? AND status='pending'""",
+                (worker_id, until, now, row["task_id"]),
+            ).rowcount
+            if changed != 1:
+                db.rollback()
+                return None
+            claimed = db.execute("SELECT * FROM tasks WHERE task_id=?", (row["task_id"],)).fetchone()
+            db.commit()
+        return self._decode(claimed)
+
+    def complete(self, task_id: str, worker_id: str, result: dict[str, Any]) -> CapriTask:
+        return self._finish(task_id, worker_id, "completed", result=result)
+
+    def fail(self, task_id: str, worker_id: str, error: str) -> CapriTask:
+        if not error.strip():
+            raise ValueError("Failure evidence cannot be empty.")
+        return self._finish(task_id, worker_id, "failed", error=error[:4000])
+
+    def _finish(self, task_id: str, worker_id: str, status: str, *,
+                result: dict[str, Any] | None = None, error: str | None = None) -> CapriTask:
+        encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":")) if result is not None else None
+        now = self.clock()
+        with self._connect() as db:
+            changed = db.execute(
+                """UPDATE tasks SET status=?, result_json=?, error=?, lease_owner=NULL,
+                   lease_until=NULL, updated_at=?
+                   WHERE task_id=? AND status='running' AND lease_owner=? AND lease_until>?""",
+                (status, encoded, error, now, task_id, worker_id, now),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("Task is not actively leased to this worker.")
+            row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+        return self._decode(row)
+
+    def cancel(self, task_id: str) -> CapriTask:
+        now = self.clock()
+        with self._connect() as db:
+            changed = db.execute(
+                """UPDATE tasks SET status='cancelled', lease_owner=NULL, lease_until=NULL,
+                   updated_at=? WHERE task_id=? AND status IN ('pending','running')""",
+                (now, task_id),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("Task does not exist or is already terminal.")
+            row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+        return self._decode(row)
+
+    def get(self, task_id: str) -> CapriTask | None:
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+        return self._decode(row) if row else None
+
+    def list_tasks(self, *, limit: int = 100) -> list[CapriTask]:
+        if not 1 <= limit <= 1000:
+            raise ValueError("Limit must be between 1 and 1000.")
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM tasks ORDER BY created_at DESC, task_id LIMIT ?", (limit,)
+            ).fetchall()
+        return [self._decode(row) for row in rows]
