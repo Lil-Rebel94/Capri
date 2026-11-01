@@ -122,8 +122,22 @@ class CapriWorker:
     async def run_forever(self) -> None:
         self._stop.clear()
         while not self._stop.is_set():
-            task = await self.run_once()
-            if task is None:
+            running = asyncio.create_task(self.run_once())
+            stopping = asyncio.create_task(self._stop.wait())
+            done, _ = await asyncio.wait(
+                {running, stopping}, return_when=asyncio.FIRST_COMPLETED
+            )
+            if stopping in done and self._stop.is_set():
+                # stop() must interrupt an active async handler, not merely
+                # prevent the next poll. run_once drains cancellation safely.
+                running.cancel()
+                await asyncio.gather(running, return_exceptions=True)
+                break
+
+            stopping.cancel()
+            await asyncio.gather(stopping, return_exceptions=True)
+            task = await running
+            if task is None and not self._stop.is_set():
                 try:
                     await asyncio.wait_for(self._stop.wait(), timeout=self.poll_seconds)
                 except asyncio.TimeoutError:
