@@ -316,6 +316,79 @@ def test_goal_submission_queues_ordered_reasoning_steps(monkeypatch, tmp_path):
     assert all(task.payload["kind"] == "brain.respond" for task in tasks)
 
 
+
+def test_goal_evaluation_is_persisted_and_scoped_to_recorded_results(monkeypatch, tmp_path):
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "goal-evaluation.db"))
+    main._task_store = None
+    main._task_store_path = None
+
+    async def fake_plan(goal):
+        return [{"title": "Reason", "prompt": "Analyze evidence."}]
+
+    class EvaluationResponse:
+        status_code = 200
+        def json(self):
+            return {"choices": [{"message": {"content": __import__("json").dumps({
+                "outcome": "partially_supported",
+                "confidence": 0.75,
+                "summary": "The recorded reasoning supports part of the goal.",
+                "evidence": [{"task_id": EvaluationClient.task_id, "finding": "The task identified a viable design."}],
+            })}}]}
+
+    class EvaluationClient:
+        task_id = None
+        def __init__(self, *args, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def post(self, url, headers, json):
+            assert url.endswith("/chat/completions")
+            assert "recorded model-generated reasoning results" in json["messages"][1]["content"]
+            return EvaluationResponse()
+
+    monkeypatch.setattr(main, "_make_goal_plan", fake_plan)
+    monkeypatch.setattr(main.httpx, "AsyncClient", EvaluationClient)
+    headers = {"Authorization": "Bearer test-gateway-secret"}
+    with TestClient(main.app) as client:
+        created = client.post("/v1/goals", headers=headers, json={"goal": "Build a rover"})
+        assert created.status_code == 202
+        goal_id = created.json()["goal_id"]
+        store = main.get_task_store()
+        task = store.claim_next("test-worker")
+        assert task is not None
+        store.complete(task.task_id, "test-worker", {"answer": "A viable rover design was identified."})
+        EvaluationClient.task_id = task.task_id
+
+        evaluated = client.post(f"/v1/goals/{goal_id}/evaluate", headers=headers)
+        assert evaluated.status_code == 200
+        body = evaluated.json()
+        assert body["status"] == "partially_supported"
+        assert body["evaluation"]["assessment_scope"] == "recorded_reasoning_outputs_only"
+        assert body["evaluation"]["evidence"][0]["task_id"] == task.task_id
+
+        persisted = client.get(f"/v1/goals/{goal_id}", headers=headers)
+        assert persisted.json()["evaluation"] == body["evaluation"]
+        repeated = client.post(f"/v1/goals/{goal_id}/evaluate", headers=headers)
+        assert repeated.status_code == 409
+
+
+def test_goal_evaluation_requires_all_steps_completed(monkeypatch, tmp_path):
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "goal-evaluation-pending.db"))
+    main._task_store = None
+    main._task_store_path = None
+
+    async def fake_plan(goal):
+        return [{"title": "Reason", "prompt": "Analyze."}]
+
+    monkeypatch.setattr(main, "_make_goal_plan", fake_plan)
+    headers = {"Authorization": "Bearer test-gateway-secret"}
+    with TestClient(main.app) as client:
+        created = client.post("/v1/goals", headers=headers, json={"goal": "Check a goal"})
+        goal_id = created.json()["goal_id"]
+        response = client.post(f"/v1/goals/{goal_id}/evaluate", headers=headers)
+    assert response.status_code == 409
+
 def test_goal_submission_requires_authentication(monkeypatch):
     configured_env(monkeypatch)
     with TestClient(main.app) as client:
