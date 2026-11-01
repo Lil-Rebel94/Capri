@@ -40,7 +40,7 @@ class CapriWorker:
 
     async def _renew_until_stopped(self, task_id: str) -> bool:
         """Return False if this worker loses its lease while a handler is running."""
-        interval = max(0.05, self.lease_seconds / 3)
+        interval = max(0.005, self.lease_seconds / 3)
         while True:
             await asyncio.sleep(interval)
             renewed = await asyncio.to_thread(
