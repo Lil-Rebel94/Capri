@@ -65,6 +65,20 @@ class CapriTaskStore:
                 )
             """)
             db.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status_created ON tasks(status, created_at)")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS task_attempts (
+                    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+                    attempt_number INTEGER NOT NULL,
+                    worker_id TEXT NOT NULL,
+                    started_at REAL NOT NULL,
+                    finished_at REAL,
+                    outcome TEXT,
+                    error TEXT,
+                    result_json TEXT,
+                    diagnosis TEXT,
+                    PRIMARY KEY(task_id, attempt_number)
+                )
+            """)
 
     @staticmethod
     def _decode(row: sqlite3.Row) -> CapriTask:
@@ -131,7 +145,18 @@ class CapriTaskStore:
         now = self.clock()
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
-            # Expired work returns to the queue; the previous worker no longer owns it.
+            # Record interrupted leases before making their tasks claimable again.
+            expired = db.execute(
+                "SELECT task_id, attempts FROM tasks WHERE status='running' AND lease_until<=?",
+                (now,),
+            ).fetchall()
+            for item in expired:
+                db.execute(
+                    """UPDATE task_attempts SET finished_at=?, outcome='lease_expired',
+                       error='Worker lease expired before a result was recorded.'
+                       WHERE task_id=? AND attempt_number=? AND finished_at IS NULL""",
+                    (now, item["task_id"], item["attempts"]),
+                )
             db.execute(
                 """UPDATE tasks SET status='pending', lease_owner=NULL, lease_until=NULL,
                    updated_at=? WHERE status='running' AND lease_until<=?""",
@@ -167,6 +192,11 @@ class CapriTaskStore:
                 db.rollback()
                 return None
             claimed = db.execute("SELECT * FROM tasks WHERE task_id=?", (row["task_id"],)).fetchone()
+            db.execute(
+                """INSERT INTO task_attempts(task_id,attempt_number,worker_id,started_at)
+                   VALUES(?,?,?,?)""",
+                (row["task_id"], claimed["attempts"], worker_id, now),
+            )
             db.commit()
         return self._decode(claimed)
 
@@ -196,6 +226,7 @@ class CapriTaskStore:
         encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":")) if result is not None else None
         now = self.clock()
         with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
             changed = db.execute(
                 """UPDATE tasks SET status=?, result_json=?, error=?, lease_owner=NULL,
                    lease_until=NULL, updated_at=?
@@ -203,9 +234,65 @@ class CapriTaskStore:
                 (status, encoded, error, now, task_id, worker_id, now),
             ).rowcount
             if changed != 1:
+                db.rollback()
                 raise ValueError("Task is not actively leased to this worker.")
             row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+            db.execute(
+                """UPDATE task_attempts SET finished_at=?, outcome=?, error=?, result_json=?
+                   WHERE task_id=? AND attempt_number=? AND worker_id=? AND finished_at IS NULL""",
+                (now, status, error, encoded, task_id, row["attempts"], worker_id),
+            )
+            db.commit()
         return self._decode(row)
+
+    def list_attempts(self, task_id: str) -> list[dict[str, Any]]:
+        """Return each execution attempt and its preserved diagnosis."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT * FROM task_attempts WHERE task_id=? ORDER BY attempt_number",
+                (task_id,),
+            ).fetchall()
+        return [{
+            "attempt_number": row["attempt_number"], "worker_id": row["worker_id"],
+            "started_at": row["started_at"], "finished_at": row["finished_at"],
+            "outcome": row["outcome"], "error": row["error"],
+            "result": json.loads(row["result_json"]) if row["result_json"] else None,
+            "diagnosis": row["diagnosis"],
+        } for row in rows]
+
+    def requeue_failed(self, task_id: str, *, diagnosis: str,
+                       revised_payload: dict[str, Any]) -> CapriTask:
+        """Retry a failed task only after diagnosis and a changed strategy."""
+        clean_diagnosis = diagnosis.strip()
+        if not clean_diagnosis:
+            raise ValueError("A diagnosis is required before retrying.")
+        encoded = json.dumps(revised_payload, ensure_ascii=False, separators=(",", ":"))
+        now = self.clock()
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+            if row is None or row["status"] != "failed":
+                db.rollback()
+                raise ValueError("Only a failed task can be requeued.")
+            if encoded == row["payload_json"]:
+                db.rollback()
+                raise ValueError("Retry strategy must change; identical retries are forbidden.")
+            changed = db.execute(
+                """UPDATE task_attempts SET diagnosis=?
+                   WHERE task_id=? AND attempt_number=? AND outcome='failed'""",
+                (clean_diagnosis[:4000], task_id, row["attempts"]),
+            ).rowcount
+            if changed != 1:
+                db.rollback()
+                raise ValueError("Failed attempt evidence is missing; retry refused.")
+            db.execute(
+                """UPDATE tasks SET payload_json=?, status='pending', error=NULL,
+                   result_json=NULL, updated_at=? WHERE task_id=? AND status='failed'""",
+                (encoded, now, task_id),
+            )
+            updated = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+            db.commit()
+        return self._decode(updated)
 
     def cancel(self, task_id: str) -> CapriTask:
         now = self.clock()
