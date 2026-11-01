@@ -1,6 +1,7 @@
 name: Capri pull request validation
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - raven/capri-identity-capability-charter
