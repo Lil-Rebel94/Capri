@@ -33,7 +33,7 @@ class CapriOwnerApprovalStoreCodecTest {
             CapriOwnerApprovalCoordinator.decide(record, CapriOwnerDecision.APPROVE, 1_100L)
         )
         val authenticated = requireNotNull(
-            CapriOwnerApprovalCoordinator.biometricResult(awaitingBio, true, 1_200L)
+            CapriOwnerApprovalCoordinator.biometricResult(awaitingBio, true)
         )
         val restored = CapriOwnerApprovalStore.decode(
             CapriOwnerApprovalStore.encode(listOf(authenticated))
