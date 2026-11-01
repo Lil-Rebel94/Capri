@@ -1,6 +1,7 @@
 package dev.capri.companion
 
 import android.os.Build
+import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.biometric.BiometricPrompt
@@ -128,7 +129,7 @@ object CapriBiometricProofVault {
             CapriActionDigest.sha256(request),
             signature.copyOf(),
             publicKey.copyOf(),
-            System.currentTimeMillis() + TTL_MILLIS
+            SystemClock.elapsedRealtime() + TTL_MILLIS
         )
     }
 
@@ -136,10 +137,10 @@ object CapriBiometricProofVault {
     @Synchronized
     fun consume(
         request: CapriOwnerApprovalRequest,
-        nowEpochMillis: Long
+        nowElapsedRealtimeMillis: Long
     ): Boolean {
         val proof = proofs.remove(request.requestId) ?: return false
-        if (nowEpochMillis < 0 || nowEpochMillis > proof.expiresAt ||
+        if (nowElapsedRealtimeMillis < 0 || nowElapsedRealtimeMillis > proof.expiresAt ||
             !MessageDigest.isEqual(proof.digest, CapriActionDigest.sha256(request))
         ) return false
 
