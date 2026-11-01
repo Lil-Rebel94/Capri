@@ -123,6 +123,7 @@ object CapriBiometricProofVault {
         issuedAtElapsedRealtimeMillis: Long = SystemClock.elapsedRealtime()
     ) {
         require(signature.isNotEmpty() && publicKey.isNotEmpty())
+        require(issuedAtElapsedRealtimeMillis >= 0)
         require(!proofs.containsKey(request.requestId)) {
             "A proof already exists for this request"
         }
@@ -141,7 +142,7 @@ object CapriBiometricProofVault {
         nowElapsedRealtimeMillis: Long
     ): Boolean {
         val proof = proofs.remove(request.requestId) ?: return false
-        if (nowElapsedRealtimeMillis < 0 || nowElapsedRealtimeMillis > proof.expiresAt ||
+        if (nowElapsedRealtimeMillis < 0 || nowElapsedRealtimeMillis >= proof.expiresAt ||
             !MessageDigest.isEqual(proof.digest, CapriActionDigest.sha256(request))
         ) return false
 
