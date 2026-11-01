@@ -63,3 +63,51 @@ def test_worker_rejects_non_object_result(tmp_path):
     result = asyncio.run(worker.run_once())
     assert result.status == 'failed'
     assert 'must return a JSON-object' in result.error
+
+
+
+def test_worker_renews_lease_during_long_async_handler(tmp_path):
+    store = CapriTaskStore(tmp_path / 'heartbeat.db')
+    task = store.enqueue('Long async operation', {'kind': 'test.slow', 'input': {}})
+
+    async def slow_handler(_data):
+        await asyncio.sleep(0.25)
+        return {'finished': True}
+
+    worker = CapriWorker(
+        store, worker_id='worker-heartbeat',
+        handlers={'test.slow': slow_handler}, lease_seconds=0.09,
+    )
+    result = asyncio.run(worker.run_once())
+    assert result.task_id == task.task_id
+    assert result.status == 'completed'
+    assert result.result == {'finished': True}
+
+
+def test_worker_stops_handler_after_lease_is_cancelled(tmp_path):
+    store = CapriTaskStore(tmp_path / 'lost-lease.db')
+    task = store.enqueue('Cancellable operation', {'kind': 'test.wait', 'input': {}})
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def waiting_handler(_data):
+        started.set()
+        try:
+            await asyncio.sleep(5)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    async def scenario():
+        worker = CapriWorker(
+            store, worker_id='worker-lost',
+            handlers={'test.wait': waiting_handler}, lease_seconds=0.15,
+        )
+        running = asyncio.create_task(worker.run_once())
+        await started.wait()
+        await asyncio.to_thread(store.cancel, task.task_id)
+        result = await asyncio.wait_for(running, timeout=1)
+        assert result.status == 'cancelled'
+        assert cancelled.is_set()
+
+    asyncio.run(scenario())
