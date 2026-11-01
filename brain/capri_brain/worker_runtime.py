@@ -38,6 +38,18 @@ class CapriWorker:
         self.lease_seconds = lease_seconds
         self._stop = asyncio.Event()
 
+    async def _renew_until_stopped(self, task_id: str) -> bool:
+        """Return False if this worker loses its lease while a handler is running."""
+        interval = max(0.05, self.lease_seconds / 3)
+        while True:
+            await asyncio.sleep(interval)
+            renewed = await asyncio.to_thread(
+                self.store.renew_lease, task_id, self.worker_id,
+                lease_seconds=self.lease_seconds,
+            )
+            if not renewed:
+                return False
+
     async def run_once(self) -> CapriTask | None:
         task = await asyncio.to_thread(
             self.store.claim_next, self.worker_id, lease_seconds=self.lease_seconds
@@ -52,10 +64,23 @@ class CapriWorker:
             await asyncio.to_thread(self.store.fail, task.task_id, self.worker_id, error)
             return self.store.get(task.task_id)
 
+        handler_task = asyncio.create_task(self._invoke_handler(handler, task.payload.get("input", {})))
+        heartbeat_task = asyncio.create_task(self._renew_until_stopped(task.task_id))
         try:
-            outcome = handler(task.payload.get("input", {}))
-            if inspect.isawaitable(outcome):
-                outcome = await outcome
+            done, _ = await asyncio.wait(
+                {handler_task, heartbeat_task}, return_when=asyncio.FIRST_COMPLETED
+            )
+            if heartbeat_task in done:
+                # Ownership was lost (for example, task cancellation or lease expiry).
+                # Stop this handler and never publish its result as authoritative.
+                handler_task.cancel()
+                try:
+                    await handler_task
+                except asyncio.CancelledError:
+                    pass
+                logger.warning("Worker lost task lease; discarded handler outcome: %s", task.task_id)
+                return self.store.get(task.task_id)
+            outcome = await handler_task
             if not isinstance(outcome, dict):
                 raise TypeError("Task handler must return a JSON-object result.")
             return await asyncio.to_thread(
@@ -63,6 +88,7 @@ class CapriWorker:
             )
         except asyncio.CancelledError:
             # Leave the lease intact; it expires and is recoverable by another worker.
+            handler_task.cancel()
             raise
         except Exception as exc:
             logger.exception("Capri task handler failed (task_id=%s)", task.task_id)
@@ -72,9 +98,21 @@ class CapriWorker:
                     self.store.fail, task.task_id, self.worker_id, evidence
                 )
             except ValueError:
-                # Lease may have expired while the handler was running.
                 logger.warning("Task lease expired before failure could be recorded: %s", task.task_id)
                 return self.store.get(task.task_id)
+        finally:
+            heartbeat_task.cancel()
+            try:
+                await heartbeat_task
+            except asyncio.CancelledError:
+                pass
+
+    @staticmethod
+    async def _invoke_handler(handler: TaskHandler, task_input: dict[str, Any]) -> Any:
+        outcome = handler(task_input)
+        if inspect.isawaitable(outcome):
+            return await outcome
+        return outcome
 
     async def run_forever(self) -> None:
         self._stop.clear()
