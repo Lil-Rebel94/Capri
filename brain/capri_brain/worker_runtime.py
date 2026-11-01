@@ -109,7 +109,9 @@ class CapriWorker:
 
     @staticmethod
     async def _invoke_handler(handler: TaskHandler, task_input: dict[str, Any]) -> Any:
-        outcome = handler(task_input)
+        if inspect.iscoroutinefunction(handler):
+            return await handler(task_input)
+        outcome = await asyncio.to_thread(handler, task_input)
         if inspect.isawaitable(outcome):
             return await outcome
         return outcome
