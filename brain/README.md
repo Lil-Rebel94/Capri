@@ -52,3 +52,16 @@ The model name and upstream credentials are server-controlled; client-supplied s
 - The gateway caps raw request bodies at 1 MiB and individual text messages at 32,000 characters. Add rate limiting at a trusted proxy or shared limiter, provider/model health checks, monitoring, and production deployment configuration before public exposure.
 - A successful `/health` response means only that the gateway process is reachable. A successful `/v1/status` response means required provider configuration exists; neither proves that the upstream model can currently complete an inference request. Verify with an actual authenticated chat request.
 - If the gateway or provider is unavailable, the current Android chat reports an error. Local notes, UI, preferences, local TTS preview, and supported local device functions remain available, but automatic offline chat fallback and local model inference are not yet implemented.
+
+
+## Durable task runtime (initial implementation)
+
+The authenticated task API stores work in SQLite and exposes a task ID immediately:
+
+- `POST /v1/tasks` with `{"description":"Research a topic","kind":"brain.respond","input":{"prompt":"Explain ..."}}` returns HTTP 202 and a durable task ID.
+- `GET /v1/tasks/{task_id}` returns its current state and any recorded result or failure.
+- Both endpoints require the gateway bearer token.
+
+The worker is opt-in. Set `CAPRI_WORKER_ENABLED=true` on the gateway process to start its background worker. Optional settings are `CAPRI_WORKER_ID` and `CAPRI_TASK_DATABASE` (default `./data/capri_tasks.sqlite3`). The first registered handler is `brain.respond`; it submits one prompt to the configured upstream model. Other task kinds fail explicitly until application code registers a handler. Task payloads are data, never shell commands or executable code.
+
+The task ledger supports leases and recovery after worker interruption. This is an initial single-process worker implementation, not yet a multi-node scheduler, autonomous research planner, tool executor, or production deployment. Use persistent storage for the database path; ephemeral container filesystems will lose queued tasks when the container is replaced. The worker has not been deployed or runtime-verified as part of this repository change.
