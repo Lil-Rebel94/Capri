@@ -154,7 +154,7 @@ class CapriApprovalActivity : FragmentActivity() {
                         pendingSignature, result.cryptoObject?.signature
                     )
                     val saved = proofCreated &&
-                        store.biometricResult(requestId, true, System.currentTimeMillis())
+                        store.biometricResult(requestId, true)
                     if (!proofCreated) {
                         biometricSigner.discard(requestId)
                         store.biometricResult(requestId, false)
