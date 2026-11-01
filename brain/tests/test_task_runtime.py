@@ -120,3 +120,42 @@ def test_lease_renewal_extends_only_current_unexpired_owner(tmp_path):
     assert not store.renew_lease(task.task_id, "worker-b", lease_seconds=20)
     now[0] = 121.0
     assert not store.renew_lease(task.task_id, "worker-a", lease_seconds=20)
+
+
+def test_failure_history_and_diagnosed_retry(tmp_path):
+    store = CapriTaskStore(tmp_path / "retry.db")
+    task = store.enqueue("Perform bounded operation", {"method": "A"})
+    store.claim_next("worker-a")
+    store.fail(task.task_id, "worker-a", "TimeoutError: method A timed out")
+    with pytest.raises(ValueError):
+        store.requeue_failed(task.task_id, diagnosis=" ", revised_payload={"method": "B"})
+    with pytest.raises(ValueError):
+        store.requeue_failed(task.task_id, diagnosis="Same method failed.", revised_payload={"method": "A"})
+    pending = store.requeue_failed(
+        task.task_id,
+        diagnosis="Method A timed out; use method B and verify the response.",
+        revised_payload={"method": "B"},
+    )
+    assert pending.status == "pending"
+    assert pending.attempts == 1
+    history = store.list_attempts(task.task_id)
+    assert len(history) == 1
+    assert history[0]["outcome"] == "failed"
+    assert "method B" in history[0]["diagnosis"]
+    second = store.claim_next("worker-b")
+    assert second.attempts == 2
+    store.complete(task.task_id, "worker-b", {"verified": True})
+    assert [item["outcome"] for item in store.list_attempts(task.task_id)] == ["failed", "completed"]
+
+
+def test_expired_lease_is_preserved_in_attempt_history(tmp_path):
+    now = [100.0]
+    store = CapriTaskStore(tmp_path / "lease-history.db", clock=lambda: now[0])
+    task = store.enqueue("Recover interrupted work")
+    store.claim_next("worker-a", lease_seconds=5)
+    now[0] = 106.0
+    recovered = store.claim_next("worker-b", lease_seconds=10)
+    assert recovered.task_id == task.task_id
+    history = store.list_attempts(task.task_id)
+    assert history[0]["outcome"] == "lease_expired"
+    assert history[0]["error"]
