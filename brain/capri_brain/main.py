@@ -388,16 +388,7 @@ async def submit_goal(
     steps = await _make_goal_plan(request.goal.strip())
     store = get_task_store()
     goal_id = __import__("uuid").uuid4().hex
-    batch = []
-    for index, step in enumerate(steps, start=1):
-        batch.append((
-            f"Goal {goal_id} · {index}/{len(steps)} · {step['title']}",
-            {"kind": "brain.respond", "input": {
-                "prompt": f"Overall goal: {request.goal.strip()}\nStep {index}/{len(steps)}: {step['title']}\n{step['prompt']}"
-            }, "goal_id": goal_id, "step": index, "step_count": len(steps)},
-        ))
-    # One transaction prevents a database error from leaving a partial goal.
-    tasks = store.enqueue_many(batch)
+    tasks = store.enqueue_goal(goal_id, request.goal.strip(), steps)
     created = [
         {"task_id": task.task_id, "title": step["title"], "sequence": index}
         for index, (task, step) in enumerate(zip(tasks, steps), start=1)
@@ -405,14 +396,17 @@ async def submit_goal(
     return {"goal_id": goal_id, "status": "queued", "task_count": len(created), "tasks": created}
 
 
-def _goal_public(goal_id: str, tasks) -> dict[str, Any]:
-    if not tasks:
+def _goal_public(goal_id: str, tasks, goal_record: dict[str, Any] | None = None) -> dict[str, Any]:
+    if not tasks or goal_record is None:
         raise HTTPException(status_code=404, detail="Goal not found.")
     states = [task.status for task in tasks]
+    evaluation = goal_record["evaluation"]
     # Completing reasoning tasks is not proof that the user's objective was
     # achieved. Until an evidence-based evaluator records an outcome, expose
     # this as steps_completed rather than claiming goal completion.
-    if all(state == "completed" for state in states):
+    if evaluation is not None:
+        status = evaluation["outcome"]
+    elif all(state == "completed" for state in states):
         status = "evaluation_required"
     elif any(state == "failed" for state in states):
         status = "failed"
@@ -424,7 +418,10 @@ def _goal_public(goal_id: str, tasks) -> dict[str, Any]:
         status = "queued"
     return {
         "goal_id": goal_id,
+        "goal": goal_record["goal"],
         "status": status,
+        "evaluation": evaluation,
+        "evaluated_at": goal_record["evaluated_at"],
         "task_count": len(tasks),
         "completed": states.count("completed"),
         "running": states.count("running"),
@@ -447,7 +444,7 @@ async def read_goal(
 ) -> dict[str, Any]:
     _require_gateway_token(authorization)
     tasks = get_task_store().list_goal_tasks(goal_id)
-    return _goal_public(goal_id, tasks)
+    return _goal_public(goal_id, tasks, get_task_store().get_goal(goal_id))
 
 
 @app.post("/v1/goals/{goal_id}/cancel")
@@ -457,4 +454,4 @@ async def cancel_goal(
 ) -> dict[str, Any]:
     _require_gateway_token(authorization)
     tasks = get_task_store().cancel_goal(goal_id)
-    return _goal_public(goal_id, tasks)
+    return _goal_public(goal_id, tasks, get_task_store().get_goal(goal_id))
