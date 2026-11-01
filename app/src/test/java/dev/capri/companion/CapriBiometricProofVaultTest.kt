@@ -1,5 +1,6 @@
 package dev.capri.companion
 
+import android.os.SystemClock
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -38,7 +39,7 @@ class CapriBiometricProofVaultTest {
 
     @Test fun validSignatureIsAcceptedExactlyOnce() {
         issueProof()
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         assertTrue(CapriBiometricProofVault.consume(request, now))
         assertFalse(CapriBiometricProofVault.consume(request, now))
     }
@@ -46,8 +47,8 @@ class CapriBiometricProofVaultTest {
     @Test fun changedRequestCannotReuseProof() {
         issueProof()
         val changed = request.copy(scope = "Read and modify test value")
-        assertFalse(CapriBiometricProofVault.consume(changed, System.currentTimeMillis()))
-        assertFalse(CapriBiometricProofVault.consume(request, System.currentTimeMillis()))
+        assertFalse(CapriBiometricProofVault.consume(changed, SystemClock.elapsedRealtime()))
+        assertFalse(CapriBiometricProofVault.consume(request, SystemClock.elapsedRealtime()))
     }
 
     @Test fun invalidSignatureIsRejectedAndConsumed() {
@@ -79,7 +80,7 @@ class CapriBiometricProofVaultTest {
 
     @Test fun expiredProofIsRejectedAndConsumed() {
         issueProof()
-        assertFalse(CapriBiometricProofVault.consume(request, System.currentTimeMillis() + 120_000L))
+        assertFalse(CapriBiometricProofVault.consume(request, SystemClock.elapsedRealtime() + 120_000L))
         assertFalse(CapriBiometricProofVault.consume(request, System.currentTimeMillis()))
     }
 }
