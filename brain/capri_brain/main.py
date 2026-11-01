@@ -225,6 +225,19 @@ def _task_public(task) -> dict[str, Any]:
     }
 
 
+@app.get('/v1/tasks/{task_id}/attempts')
+async def read_task_attempts(
+    task_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Expose the durable execution history, including diagnoses, to the owner."""
+    _require_gateway_token(authorization)
+    store = get_task_store()
+    if store.get(task_id) is None:
+        raise HTTPException(status_code=404, detail='Task not found.')
+    return {"task_id": task_id, "attempts": store.list_attempts(task_id)}
+
+
 @app.post('/v1/tasks', status_code=202)
 async def submit_task(
     request: TaskSubmission,
