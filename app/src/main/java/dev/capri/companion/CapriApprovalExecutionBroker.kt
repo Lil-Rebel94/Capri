@@ -1,5 +1,7 @@
 package dev.capri.companion
 
+import android.os.SystemClock
+
 /**
  * One-time handoff from owner approval to a registered operation handler.
  *
@@ -33,7 +35,7 @@ class CapriApprovalExecutionBroker(
         // Timestamp state alone is not proof of biometric authorization.
         // Consume the cryptographic proof first; if the trusted UI has not
         // issued one, fail closed and never invoke the handler.
-        if (!CapriBiometricProofVault.consume(request, nowEpochMillis)) {
+        if (!CapriBiometricProofVault.consume(request, SystemClock.elapsedRealtime())) {
             return CapriExecutionResult.REJECTED
         }
 
