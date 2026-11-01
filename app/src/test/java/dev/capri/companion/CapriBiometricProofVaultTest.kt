@@ -1,6 +1,5 @@
 package dev.capri.companion
 
-import android.os.SystemClock
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -23,7 +22,7 @@ class CapriBiometricProofVaultTest {
         CapriBiometricProofVault.discard(request.requestId)
     }
 
-    private fun issueProof(forRequest: CapriOwnerApprovalRequest = request) {
+    private fun issueProof(forRequest: CapriOwnerApprovalRequest = request, issuedAt: Long = 1_000L) {
         val generator = KeyPairGenerator.getInstance("EC")
         generator.initialize(ECGenParameterSpec("secp256r1"))
         val pair = generator.generateKeyPair()
@@ -33,13 +32,14 @@ class CapriBiometricProofVaultTest {
         CapriBiometricProofVault.issue(
             forRequest,
             signer.sign(),
-            pair.public.encoded
+            pair.public.encoded,
+            issuedAt
         )
     }
 
     @Test fun validSignatureIsAcceptedExactlyOnce() {
         issueProof()
-        val now = SystemClock.elapsedRealtime()
+        val now = 1_001L
         assertTrue(CapriBiometricProofVault.consume(request, now))
         assertFalse(CapriBiometricProofVault.consume(request, now))
     }
@@ -47,7 +47,7 @@ class CapriBiometricProofVaultTest {
     @Test fun changedRequestCannotReuseProof() {
         issueProof()
         val changed = request.copy(scope = "Read and modify test value")
-        assertFalse(CapriBiometricProofVault.consume(changed, SystemClock.elapsedRealtime()))
+        assertFalse(CapriBiometricProofVault.consume(changed, 1_001L))
         assertFalse(CapriBiometricProofVault.consume(request, SystemClock.elapsedRealtime()))
     }
 
@@ -62,8 +62,8 @@ class CapriBiometricProofVaultTest {
         val signer = Signature.getInstance("SHA256withECDSA")
         signer.initSign(other.private)
         signer.update(CapriActionDigest.sha256(request))
-        CapriBiometricProofVault.issue(request, signer.sign(), pair.public.encoded)
-        val now = System.currentTimeMillis()
+        CapriBiometricProofVault.issue(request, signer.sign(), pair.public.encoded, 1_000L)
+        val now = 1_001L
         assertFalse(CapriBiometricProofVault.consume(request, now))
         assertFalse(CapriBiometricProofVault.consume(request, now))
     }
@@ -80,7 +80,7 @@ class CapriBiometricProofVaultTest {
 
     @Test fun expiredProofIsRejectedAndConsumed() {
         issueProof()
-        assertFalse(CapriBiometricProofVault.consume(request, SystemClock.elapsedRealtime() + 120_000L))
-        assertFalse(CapriBiometricProofVault.consume(request, System.currentTimeMillis()))
+        assertFalse(CapriBiometricProofVault.consume(request, 61_001L))
+        assertFalse(CapriBiometricProofVault.consume(request, 1_001L))
     }
 }
