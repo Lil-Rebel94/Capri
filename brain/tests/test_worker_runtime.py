@@ -143,6 +143,38 @@ def test_worker_stop_cancels_and_drains_active_async_handler(tmp_path):
     assert current.status == 'running'
     assert current.lease_owner == 'worker-stop'
 
+
+def test_supervisor_cancellation_drains_active_worker_child(tmp_path):
+    store = CapriTaskStore(tmp_path / "supervisor-cancel.db")
+    task = store.enqueue("Cancel the worker supervisor", {"kind": "test.wait", "input": {}})
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def waiting_handler(_data):
+        started.set()
+        try:
+            await asyncio.sleep(5)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    async def scenario():
+        worker = CapriWorker(
+            store, worker_id="worker-supervisor-cancel",
+            handlers={"test.wait": waiting_handler},
+        )
+        supervisor = asyncio.create_task(worker.run_forever())
+        await asyncio.wait_for(started.wait(), timeout=1)
+        supervisor.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(supervisor, timeout=1)
+        assert cancelled.is_set()
+
+    asyncio.run(scenario())
+    current = store.get(task.task_id)
+    assert current.status == "running"
+    assert current.lease_owner == "worker-supervisor-cancel"
+
 def test_worker_shutdown_cancels_and_drains_async_handler(tmp_path):
     store = CapriTaskStore(tmp_path / 'shutdown.db')
     task = store.enqueue('Wait for shutdown', {'kind': 'test.wait', 'input': {}})
