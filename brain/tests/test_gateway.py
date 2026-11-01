@@ -241,3 +241,43 @@ def test_chat_rejects_oversized_memory_note(monkeypatch):
             },
         )
     assert response.status_code == 422
+
+
+def test_task_submission_and_status_require_auth(monkeypatch, tmp_path):
+    configured_env(monkeypatch)
+    monkeypatch.setenv('CAPRI_TASK_DATABASE', str(tmp_path / 'api-tasks.db'))
+    main._task_store = None
+    main._task_store_path = None
+    with TestClient(main.app) as client:
+        denied = client.post('/v1/tasks', json={'description': 'Run check', 'kind': 'check.run'})
+        assert denied.status_code == 401
+        created = client.post(
+            '/v1/tasks',
+            headers={'Authorization': 'Bearer test-gateway-secret'},
+            json={'description': 'Run check', 'kind': 'check.run', 'input': {'target': 'local'}},
+        )
+        assert created.status_code == 202
+        task_id = created.json()['task_id']
+        assert created.json()['status'] == 'pending'
+        fetched = client.get(
+            f'/v1/tasks/{task_id}',
+            headers={'Authorization': 'Bearer test-gateway-secret'},
+        )
+        assert fetched.status_code == 200
+        assert fetched.json()['kind'] == 'check.run'
+        missing = client.get(
+            '/v1/tasks/not-a-real-id',
+            headers={'Authorization': 'Bearer test-gateway-secret'},
+        )
+        assert missing.status_code == 404
+
+
+def test_task_submission_rejects_invalid_kind(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            '/v1/tasks',
+            headers={'Authorization': 'Bearer test-gateway-secret'},
+            json={'description': 'Run check', 'kind': '../shell'},
+        )
+    assert response.status_code == 422
