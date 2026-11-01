@@ -305,6 +305,12 @@ class CapriTaskStore:
             if changed != 1:
                 raise ValueError("Task does not exist or is already terminal.")
             row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+            db.execute(
+                """UPDATE task_attempts SET finished_at=?, outcome='cancelled',
+                   error='Task cancelled by owner.'
+                   WHERE task_id=? AND attempt_number=? AND finished_at IS NULL""",
+                (now, task_id, row["attempts"]),
+            )
         return self._decode(row)
 
     def get(self, task_id: str) -> CapriTask | None:
