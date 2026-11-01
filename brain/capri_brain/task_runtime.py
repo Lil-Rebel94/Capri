@@ -7,6 +7,7 @@ SQLite transactions make task claiming safe across competing workers.
 from __future__ import annotations
 
 import json
+from contextlib import closing
 import sqlite3
 import time
 import uuid
@@ -46,7 +47,7 @@ class CapriTaskStore:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS tasks (
                     task_id TEXT PRIMARY KEY,
@@ -86,7 +87,7 @@ class CapriTaskStore:
         encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
         now = self.clock()
         task_id = str(uuid.uuid4())
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute(
                 """INSERT INTO tasks(task_id,description,payload_json,status,created_at,updated_at)
                    VALUES(?,?,?,'pending',?,?)""",
@@ -100,7 +101,7 @@ class CapriTaskStore:
         if not worker_id or lease_seconds <= 0:
             raise ValueError("A worker ID and positive lease duration are required.")
         now = self.clock()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             # Expired work returns to the queue; the previous worker no longer owns it.
             db.execute(
@@ -140,7 +141,7 @@ class CapriTaskStore:
                 result: dict[str, Any] | None = None, error: str | None = None) -> CapriTask:
         encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":")) if result is not None else None
         now = self.clock()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             changed = db.execute(
                 """UPDATE tasks SET status=?, result_json=?, error=?, lease_owner=NULL,
                    lease_until=NULL, updated_at=?
@@ -154,7 +155,7 @@ class CapriTaskStore:
 
     def cancel(self, task_id: str) -> CapriTask:
         now = self.clock()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             changed = db.execute(
                 """UPDATE tasks SET status='cancelled', lease_owner=NULL, lease_until=NULL,
                    updated_at=? WHERE task_id=? AND status IN ('pending','running')""",
@@ -166,14 +167,14 @@ class CapriTaskStore:
         return self._decode(row)
 
     def get(self, task_id: str) -> CapriTask | None:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
         return self._decode(row) if row else None
 
     def list_tasks(self, *, limit: int = 100) -> list[CapriTask]:
         if not 1 <= limit <= 1000:
             raise ValueError("Limit must be between 1 and 1000.")
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT * FROM tasks ORDER BY created_at DESC, task_id LIMIT ?", (limit,)
             ).fetchall()
