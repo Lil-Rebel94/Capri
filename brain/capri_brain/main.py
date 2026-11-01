@@ -309,3 +309,80 @@ async def stop_optional_worker() -> None:
                 pass
     _worker = None
     _worker_task = None
+
+
+class GoalSubmission(BaseModel):
+    goal: str = Field(min_length=1, max_length=4000)
+
+
+async def _make_goal_plan(goal: str) -> list[dict[str, str]]:
+    """Ask the configured brain for a bounded, data-only plan."""
+    base_url = os.getenv("CAPRI_UPSTREAM_BASE_URL", "").strip().rstrip("/")
+    api_key = os.getenv("CAPRI_UPSTREAM_API_KEY", "").strip()
+    model = os.getenv("CAPRI_UPSTREAM_MODEL", "").strip()
+    if not base_url or not api_key or not model:
+        raise HTTPException(status_code=503, detail="Brain provider is not configured.")
+    instruction = (
+        "Turn the user's goal into a practical sequence of 1 to 8 small reasoning tasks. "
+        "Return ONLY a JSON object with one key, steps, whose value is an array of objects "
+        "with string keys title and prompt. Each title must be <=120 characters and each "
+        "prompt <=4000 characters. Do not propose code execution, external actions, device "
+        "access, credentials, or tools. These steps will only run as text reasoning tasks. "
+        "Goal:\\n" + goal
+    )
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=10.0)) as client:
+            response = await client.post(
+                f"{base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={"model": model, "messages": [
+                    {"role": "system", "content": build_system_prompt("NATURAL")},
+                    {"role": "user", "content": instruction},
+                ]},
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="Brain provider timed out while planning.") from None
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="Brain provider could not be reached while planning.") from None
+    if response.status_code >= 400:
+        raise HTTPException(status_code=502, detail=f"Brain provider returned HTTP {response.status_code} while planning.")
+    try:
+        content = response.json()["choices"][0]["message"]["content"]
+        plan = json.loads(content)
+        steps = plan["steps"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise HTTPException(status_code=502, detail="Brain provider returned an invalid goal plan.") from None
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 8:
+        raise HTTPException(status_code=502, detail="Brain provider returned a plan outside the allowed step count.")
+    validated: list[dict[str, str]] = []
+    for step in steps:
+        if not isinstance(step, dict):
+            raise HTTPException(status_code=502, detail="Brain provider returned an invalid plan step.")
+        title, prompt = step.get("title"), step.get("prompt")
+        if (not isinstance(title, str) or not title.strip() or len(title) > 120
+                or not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 4000):
+            raise HTTPException(status_code=502, detail="Brain provider returned an invalid plan step.")
+        validated.append({"title": title.strip(), "prompt": prompt.strip()})
+    return validated
+
+
+@app.post("/v1/goals", status_code=202)
+async def submit_goal(
+    request: GoalSubmission,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    steps = await _make_goal_plan(request.goal.strip())
+    store = get_task_store()
+    goal_id = __import__("uuid").uuid4().hex
+    created = []
+    # Sequential queue order preserves the planner's intended dependency order.
+    for index, step in enumerate(steps, start=1):
+        task = store.enqueue(
+            f"Goal {goal_id} · {index}/{len(steps)} · {step['title']}",
+            {"kind": "brain.respond", "input": {
+                "prompt": f"Overall goal: {request.goal.strip()}\\nStep {index}/{len(steps)}: {step['title']}\\n{step['prompt']}"
+            }, "goal_id": goal_id, "step": index, "step_count": len(steps)},
+        )
+        created.append({"task_id": task.task_id, "title": step["title"], "sequence": index})
+    return {"goal_id": goal_id, "status": "queued", "task_count": len(created), "tasks": created}
