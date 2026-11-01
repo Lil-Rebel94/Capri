@@ -386,3 +386,55 @@ async def submit_goal(
         )
         created.append({"task_id": task.task_id, "title": step["title"], "sequence": index})
     return {"goal_id": goal_id, "status": "queued", "task_count": len(created), "tasks": created}
+
+
+def _goal_public(goal_id: str, tasks) -> dict[str, Any]:
+    if not tasks:
+        raise HTTPException(status_code=404, detail="Goal not found.")
+    states = [task.status for task in tasks]
+    if all(state == "completed" for state in states):
+        status = "completed"
+    elif any(state == "failed" for state in states):
+        status = "failed"
+    elif all(state in {"completed", "cancelled"} for state in states):
+        status = "cancelled"
+    elif any(state == "running" for state in states):
+        status = "running"
+    else:
+        status = "queued"
+    return {
+        "goal_id": goal_id,
+        "status": status,
+        "task_count": len(tasks),
+        "completed": states.count("completed"),
+        "running": states.count("running"),
+        "pending": states.count("pending"),
+        "failed": states.count("failed"),
+        "cancelled": states.count("cancelled"),
+        "tasks": [
+            {"task_id": task.task_id, "description": task.description,
+             "status": task.status, "attempts": task.attempts,
+             "result": task.result, "error": task.error}
+            for task in tasks
+        ],
+    }
+
+
+@app.get("/v1/goals/{goal_id}")
+async def read_goal(
+    goal_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    tasks = get_task_store().list_goal_tasks(goal_id)
+    return _goal_public(goal_id, tasks)
+
+
+@app.post("/v1/goals/{goal_id}/cancel")
+async def cancel_goal(
+    goal_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    tasks = get_task_store().cancel_goal(goal_id)
+    return _goal_public(goal_id, tasks)
