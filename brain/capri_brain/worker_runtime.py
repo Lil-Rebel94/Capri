@@ -14,6 +14,9 @@ from typing import Any
 from .task_runtime import CapriTask, CapriTaskStore
 
 logger = logging.getLogger(__name__)
+# Synchronous handlers run in a thread and cannot be forcibly stopped by asyncio.
+# Keep them bounded and side-effect-free; use async handlers for work that must
+# respond promptly to cancellation or lease loss.
 TaskHandler = Callable[[dict[str, Any]], dict[str, Any] | Awaitable[dict[str, Any]]]
 
 
@@ -112,6 +115,8 @@ class CapriWorker:
 
     @staticmethod
     async def _invoke_handler(handler: TaskHandler, task_input: dict[str, Any]) -> Any:
+        # Async handlers can cooperate with cancellation. A sync handler is
+        # isolated in a thread for event-loop responsiveness, not termination.
         if inspect.iscoroutinefunction(handler):
             return await handler(task_input)
         outcome = await asyncio.to_thread(handler, task_input)
