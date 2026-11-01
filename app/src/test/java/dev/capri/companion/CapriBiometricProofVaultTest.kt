@@ -78,6 +78,12 @@ class CapriBiometricProofVaultTest {
         }
     }
 
+    @Test fun timestampBeforeIssuanceIsRejectedAndConsumed() {
+        issueProof()
+        assertFalse(CapriBiometricProofVault.consume(request, 999L))
+        assertFalse(CapriBiometricProofVault.consume(request, 1_001L))
+    }
+
     @Test fun expiredProofIsRejectedAndConsumed() {
         issueProof()
         assertFalse(CapriBiometricProofVault.consume(request, 61_001L))
