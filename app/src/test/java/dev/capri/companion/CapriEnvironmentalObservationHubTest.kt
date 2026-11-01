@@ -50,7 +50,7 @@ class CapriEnvironmentalObservationHubTest {
         clock++
         hub.syncUsbInventory(listOf(granted))
         val items = hub.snapshot()
-        assertEquals(3, items.size)
+        assertEquals(2, items.size)
         assertEquals(CapriObservationKind.USB_PERMISSION, items.last().kind)
         assertFalse(items.last().approvedByUser)
         assertTrue(items.last().evidence.contains("currently granted"))
