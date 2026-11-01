@@ -179,3 +179,35 @@ class CapriTaskStore:
                 "SELECT * FROM tasks ORDER BY created_at DESC, task_id LIMIT ?", (limit,)
             ).fetchall()
         return [self._decode(row) for row in rows]
+
+
+    def list_goal_tasks(self, goal_id: str) -> list[CapriTask]:
+        """Return every task belonging to a goal, in declared step order."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                """SELECT * FROM tasks
+                   WHERE json_extract(payload_json, '$.goal_id')=?
+                   ORDER BY CAST(json_extract(payload_json, '$.step') AS INTEGER), created_at""",
+                (goal_id,),
+            ).fetchall()
+        return [self._decode(row) for row in rows]
+
+    def cancel_goal(self, goal_id: str) -> list[CapriTask]:
+        """Cancel all pending/running steps; completed evidence remains untouched."""
+        now = self.clock()
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                """UPDATE tasks SET status='cancelled', lease_owner=NULL, lease_until=NULL,
+                   updated_at=?
+                   WHERE json_extract(payload_json, '$.goal_id')=?
+                   AND status IN ('pending','running')""",
+                (now, goal_id),
+            )
+            rows = db.execute(
+                """SELECT * FROM tasks WHERE json_extract(payload_json, '$.goal_id')=?
+                   ORDER BY CAST(json_extract(payload_json, '$.step') AS INTEGER), created_at""",
+                (goal_id,),
+            ).fetchall()
+            db.commit()
+        return [self._decode(row) for row in rows]
