@@ -20,7 +20,8 @@ data class CapriAccessGrant(
 }
 
 interface CapriAuthorizationRepository {
-    fun put(grant: CapriAccessGrant)
+    /** Insert once; grant IDs are immutable and may never be reassigned. */
+    fun putIfAbsent(grant: CapriAccessGrant): Boolean
     fun find(id: String): CapriAccessGrant?
     fun findLatest(targetId: String, capability: String, scope: String): CapriAccessGrant?
     fun revoke(id: String, atMillis: Long)
@@ -36,7 +37,7 @@ class CapriAuthorizationLedger(
         require(grant.decision != CapriAccessDecision.GRANTED || grant.expiresAtMillis != null) {
             "Granted authorization must have an explicit expiry"
         }
-        repository.put(grant)
+        require(repository.putIfAbsent(grant)) { "Authorization grant ID has already been used" }
     }
 
     fun findGrant(grantId: String): CapriAccessGrant? = repository.find(grantId)
@@ -74,7 +75,11 @@ class CapriAuthorizationLedger(
 
 class CapriInMemoryAuthorizationRepository : CapriAuthorizationRepository {
     private val grants = linkedMapOf<String, CapriAccessGrant>()
-    @Synchronized override fun put(grant: CapriAccessGrant) { grants[grant.id] = grant }
+    @Synchronized override fun putIfAbsent(grant: CapriAccessGrant): Boolean {
+        if (grants.containsKey(grant.id)) return false
+        grants[grant.id] = grant
+        return true
+    }
     @Synchronized override fun find(id: String) = grants[id]
     @Synchronized override fun findLatest(targetId: String, capability: String, scope: String) =
         grants.values.filter { it.targetId == targetId && it.capability == capability && it.scope == scope }
