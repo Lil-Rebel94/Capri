@@ -65,7 +65,7 @@ class CapriSqliteTaskRepository(context: Context) :
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN authorization_grant_id TEXT")
             db.execSQL("UPDATE $TABLE SET approval_granted = 0")
         }
-        if (oldVersion < 6) {
+        if (oldVersion in 4 until 6) {
             db.execSQL("ALTER TABLE $AUTH_TABLE ADD COLUMN task_id TEXT")
         }
         if (oldVersion < 4) {
@@ -137,6 +137,10 @@ class CapriSqliteTaskRepository(context: Context) :
             val index = getColumnIndexOrThrow(column)
             return if (isNull(index)) null else getLong(index)
         }
+        fun nullableText(column: String): String? {
+            val index = getColumnIndexOrThrow(column)
+            return if (isNull(index)) null else getString(index)
+        }
         return CapriAccessGrant(
             id = getString(getColumnIndexOrThrow("id")),
             targetId = getString(getColumnIndexOrThrow("target_id")),
@@ -146,7 +150,7 @@ class CapriSqliteTaskRepository(context: Context) :
             grantedAtMillis = getLong(getColumnIndexOrThrow("granted_at")),
             expiresAtMillis = nullableLong("expires_at"),
             revokedAtMillis = nullableLong("revoked_at"),
-            taskId = text("task_id")
+            taskId = nullableText("task_id")
         )
     }
 
