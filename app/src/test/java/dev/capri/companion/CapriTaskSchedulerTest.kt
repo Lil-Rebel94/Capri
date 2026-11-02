@@ -101,7 +101,7 @@ class CapriTaskSchedulerTest {
 
     @Test fun grantCannotBeReusedByAnotherTaskWithMatchingScope() {
         val original = task("original-task", CapriTaskRisk.PRIVILEGED_DEVICE)
-        val copied = task("copied-task", CapriTaskRisk.PRIVILEGED_DEVICE).copy(
+        val copied = task("z-copied-task", CapriTaskRisk.PRIVILEGED_DEVICE).copy(
             targetId = original.targetId,
             requestedCapability = original.requestedCapability,
             requestedScope = original.requestedScope,
