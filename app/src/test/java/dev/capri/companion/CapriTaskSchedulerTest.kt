@@ -63,7 +63,8 @@ class CapriTaskSchedulerTest {
         ledger.recordDecision(CapriAccessGrant(
             id = "wrong-target-grant", targetId = "another-device",
             capability = "device.read", scope = "status",
-            decision = CapriAccessDecision.GRANTED, grantedAtMillis = clock, expiresAtMillis = null
+            decision = CapriAccessDecision.GRANTED, grantedAtMillis = clock,
+            expiresAtMillis = clock + CapriTaskScheduler.DEFAULT_APPROVAL_GRANT_TTL_MILLIS
         ))
         scheduler.enqueue(mismatched)
         assertNull(scheduler.next().task)
