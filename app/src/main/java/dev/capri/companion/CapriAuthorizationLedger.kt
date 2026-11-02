@@ -40,9 +40,26 @@ class CapriAuthorizationLedger(
     fun mayUse(targetId: String, capability: String, scope: String): Boolean {
         if (targetId.isBlank() || capability.isBlank() || scope.isBlank()) return false
         val grant = repository.findLatest(targetId, capability, scope) ?: return false
-        return grant.decision == CapriAccessDecision.GRANTED &&
-            grant.revokedAtMillis == null &&
-            (grant.expiresAtMillis == null || now() < grant.expiresAtMillis)
+        return isCurrentlyUsable(grant, targetId, capability, scope)
+    }
+
+    /** Checks the exact grant attached to a task; a newer grant cannot revive an older one. */
+    fun mayUse(grantId: String, targetId: String, capability: String, scope: String): Boolean {
+        if (grantId.isBlank() || targetId.isBlank() || capability.isBlank() || scope.isBlank()) return false
+        val grant = repository.find(grantId) ?: return false
+        return isCurrentlyUsable(grant, targetId, capability, scope)
+    }
+
+    private fun isCurrentlyUsable(
+        grant: CapriAccessGrant,
+        targetId: String,
+        capability: String,
+        scope: String
+    ): Boolean {
+        val currentTime = now()
+        return grant.targetId == targetId && grant.capability == capability && grant.scope == scope &&
+            grant.decision == CapriAccessDecision.GRANTED && grant.revokedAtMillis == null &&
+            grant.expiresAtMillis != null && currentTime >= grant.grantedAtMillis && currentTime < grant.expiresAtMillis
     }
 
     fun revoke(grantId: String) {
