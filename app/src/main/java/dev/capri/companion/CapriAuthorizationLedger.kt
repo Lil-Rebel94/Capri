@@ -32,6 +32,9 @@ class CapriAuthorizationLedger(
 ) {
     fun recordDecision(grant: CapriAccessGrant) {
         require(grant.decision != CapriAccessDecision.REVOKED)
+        require(grant.decision != CapriAccessDecision.GRANTED || grant.expiresAtMillis != null) {
+            "Granted authorization must have an explicit expiry"
+        }
         repository.put(grant)
     }
 
