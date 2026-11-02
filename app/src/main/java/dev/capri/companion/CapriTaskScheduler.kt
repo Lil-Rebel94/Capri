@@ -56,8 +56,10 @@ data class CapriTaskDecision(
 class CapriTaskScheduler(
     private val repository: CapriTaskRepository,
     private val now: () -> Long,
-    private val authorizationLedger: CapriAuthorizationLedger? = null
+    private val authorizationLedger: CapriAuthorizationLedger? = null,
+    private val approvalGrantTtlMillis: Long = DEFAULT_APPROVAL_GRANT_TTL_MILLIS
 ) {
+    init { require(approvalGrantTtlMillis > 0) { "Approval grant lifetime must be positive" } }
     @Synchronized
     fun enqueue(task: CapriEngineeringTask) {
         require(task.state == CapriTaskState.QUEUED)
@@ -165,14 +167,16 @@ class CapriTaskScheduler(
         val target = requireNotNull(task.targetId)
         val capability = requireNotNull(task.requestedCapability)
         val scope = requireNotNull(task.requestedScope)
+        val grantedAt = now()
+        val expiresAt = Math.addExact(grantedAt, approvalGrantTtlMillis)
         ledger.recordDecision(CapriAccessGrant(
             id = approvalId,
             targetId = target,
             capability = capability,
             scope = scope,
             decision = if (approved) CapriAccessDecision.GRANTED else CapriAccessDecision.DECLINED,
-            grantedAtMillis = now(),
-            expiresAtMillis = null
+            grantedAtMillis = grantedAt,
+            expiresAtMillis = expiresAt
         ))
         repository.update(task.copy(
             state = if (approved) CapriTaskState.QUEUED else CapriTaskState.CANCELLED,
@@ -203,7 +207,12 @@ class CapriTaskScheduler(
         val ledger = authorizationLedger ?: return false
         val grant = ledger.findGrant(grantId) ?: return false
         return grant.targetId == target && grant.capability == capability && grant.scope == scope &&
-            ledger.mayUse(target, capability, scope)
+            ledger.mayUse(grantId, target, capability, scope)
+    }
+
+    companion object {
+        /** Explicit owner grants are short-lived; each consequential task needs fresh consent. */
+        const val DEFAULT_APPROVAL_GRANT_TTL_MILLIS: Long = 15 * 60 * 1000L
     }
 
     private fun transition(id: String, state: CapriTaskState, error: String?) {
