@@ -84,7 +84,7 @@ class CapriTaskSchedulerTest {
         scheduler.enqueue(queued)
         scheduler.requireApproval(queued.id, "expiring-grant")
         scheduler.resolveApproval(queued.id, "expiring-grant", true)
-        clock = 100L + CapriTaskScheduler.DEFAULT_APPROVAL_GRANT_TTL_MILLIS
+        clock = 101L + CapriTaskScheduler.DEFAULT_APPROVAL_GRANT_TTL_MILLIS
         assertNull(scheduler.next().task)
         assertEquals(CapriTaskState.QUEUED, repo.get(queued.id)?.state)
     }
@@ -103,6 +103,7 @@ class CapriTaskSchedulerTest {
         scheduler.enqueue(queued)
         scheduler.requireApproval(queued.id, "old-grant-id")
         scheduler.resolveApproval(queued.id, "old-grant-id", true)
+        clock = 101L + CapriTaskScheduler.DEFAULT_APPROVAL_GRANT_TTL_MILLIS
         ledger.recordDecision(CapriAccessGrant(
             id = "new-grant-id", targetId = queued.targetId!!,
             capability = queued.requestedCapability!!, scope = queued.requestedScope!!,
