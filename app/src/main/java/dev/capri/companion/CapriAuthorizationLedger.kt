@@ -10,7 +10,8 @@ data class CapriAccessGrant(
     val decision: CapriAccessDecision,
     val grantedAtMillis: Long,
     val expiresAtMillis: Long?,
-    val revokedAtMillis: Long? = null
+    val revokedAtMillis: Long? = null,
+    val taskId: String? = null
 ) {
     init {
         require(id.isNotBlank() && targetId.isNotBlank() && capability.isNotBlank() && scope.isNotBlank())
@@ -47,10 +48,10 @@ class CapriAuthorizationLedger(
     }
 
     /** Checks the exact grant attached to a task; a newer grant cannot revive an older one. */
-    fun mayUse(grantId: String, targetId: String, capability: String, scope: String): Boolean {
-        if (grantId.isBlank() || targetId.isBlank() || capability.isBlank() || scope.isBlank()) return false
+    fun mayUse(grantId: String, taskId: String, targetId: String, capability: String, scope: String): Boolean {
+        if (grantId.isBlank() || taskId.isBlank() || targetId.isBlank() || capability.isBlank() || scope.isBlank()) return false
         val grant = repository.find(grantId) ?: return false
-        return isCurrentlyUsable(grant, targetId, capability, scope)
+        return grant.taskId == taskId && isCurrentlyUsable(grant, targetId, capability, scope)
     }
 
     private fun isCurrentlyUsable(
