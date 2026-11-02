@@ -99,6 +99,19 @@ class CapriTaskSchedulerTest {
         assertNotNull(scheduler.next().task)
     }
 
+    @Test fun grantCannotBeReusedByAnotherTaskWithMatchingScope() {
+        val original = task("original-task", CapriTaskRisk.PRIVILEGED_DEVICE)
+        val copied = task("copied-task", CapriTaskRisk.PRIVILEGED_DEVICE).copy(
+            authorizationGrantId = "single-task-grant"
+        )
+        scheduler.enqueue(original)
+        scheduler.requireApproval(original.id, "single-task-grant")
+        scheduler.resolveApproval(original.id, "single-task-grant", true)
+        scheduler.enqueue(copied)
+        assertEquals("original-task", scheduler.next().task?.id)
+        assertNull(scheduler.next().task)
+    }
+
     @Test fun newerGrantCannotReviveAnOlderTaskGrant() {
         val queued = task("old-grant", CapriTaskRisk.PRIVILEGED_DEVICE)
         scheduler.enqueue(queued)
