@@ -176,7 +176,8 @@ class CapriTaskScheduler(
             scope = scope,
             decision = if (approved) CapriAccessDecision.GRANTED else CapriAccessDecision.DECLINED,
             grantedAtMillis = grantedAt,
-            expiresAtMillis = expiresAt
+            expiresAtMillis = expiresAt,
+            taskId = task.id
         ))
         repository.update(task.copy(
             state = if (approved) CapriTaskState.QUEUED else CapriTaskState.CANCELLED,
@@ -207,7 +208,7 @@ class CapriTaskScheduler(
         val ledger = authorizationLedger ?: return false
         val grant = ledger.findGrant(grantId) ?: return false
         return grant.targetId == target && grant.capability == capability && grant.scope == scope &&
-            ledger.mayUse(grantId, target, capability, scope)
+            ledger.mayUse(grantId, task.id, target, capability, scope)
     }
 
     companion object {
