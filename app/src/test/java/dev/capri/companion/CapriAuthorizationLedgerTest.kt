@@ -25,6 +25,25 @@ class CapriAuthorizationLedgerTest {
         assertFalse(ledger.mayUse("tv-serial-123", "display.read", "all"))
     }
 
+    @Test fun grantIdsAreImmutableAndCannotBeReassignedToAnotherTask() {
+        val original = grant().copy(taskId = "task-a")
+        ledger.recordDecision(original)
+        try {
+            ledger.recordDecision(original.copy(taskId = "task-b", targetId = "other-device"))
+            fail("A previously used grant ID must never be reassigned")
+        } catch (_: IllegalArgumentException) { }
+        assertEquals(original, ledger.findGrant(original.id))
+        assertTrue(ledger.mayUse(original.id, "task-a", "tv-serial-123", "display.read", "status"))
+        assertFalse(ledger.mayUse(original.id, "task-b", "tv-serial-123", "display.read", "status"))
+    }
+
+    @Test fun taskBoundGrantRequiresExactTaskId() {
+        ledger.recordDecision(grant().copy(taskId = "task-a"))
+        assertTrue(ledger.mayUse("grant-1", "task-a", "tv-serial-123", "display.read", "status"))
+        assertFalse(ledger.mayUse("grant-1", "task-b", "tv-serial-123", "display.read", "status"))
+        assertFalse(ledger.mayUse("grant-1", "", "tv-serial-123", "display.read", "status"))
+    }
+
     @Test fun declinedDecisionNeverAuthorizes() {
         ledger.recordDecision(grant(decision = CapriAccessDecision.DECLINED))
         assertFalse(ledger.mayUse("tv-serial-123", "display.read", "status"))
