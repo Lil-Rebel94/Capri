@@ -78,7 +78,8 @@ class CapriSqliteTaskRepository(context: Context) :
                     decision TEXT NOT NULL,
                     granted_at INTEGER NOT NULL,
                     expires_at INTEGER,
-                    revoked_at INTEGER
+                    revoked_at INTEGER,
+                    task_id TEXT
                 )
             """.trimIndent())
             db.execSQL("CREATE INDEX idx_capri_grants_scope ON $AUTH_TABLE(target_id, capability, scope, granted_at DESC)")
