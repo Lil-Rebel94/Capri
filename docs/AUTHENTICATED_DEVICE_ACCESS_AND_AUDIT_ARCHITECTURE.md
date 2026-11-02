@@ -47,7 +47,7 @@ For each target:
 7. Request only the least privilege needed. Separate read-only, reversible, sensitive, and destructive scopes.
 8. Require fresh, specific confirmation for sensitive or destructive actions.
 9. Verify authorization for each operation at execution time; a prior transport permission is not a universal grant.
-10. End or renew sessions according to explicit expiry and revocation rules.
+10. End or renew sessions according to explicit expiry and revocation rules. Consequential task approvals currently default to a 15-minute lifetime; indefinite grants are rejected. Each task is bound to its exact grant ID, target, capability, and scope, and expiry is checked again immediately before scheduling.
 
 Do not attempt alternative entry methods when authentication fails. Explain the exact missing prerequisite and offer the supported route, such as unlocking the device, approving pairing, entering a vendor credential, or granting an administrator role.
 
