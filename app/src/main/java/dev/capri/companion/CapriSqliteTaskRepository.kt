@@ -44,7 +44,8 @@ class CapriSqliteTaskRepository(context: Context) :
                 decision TEXT NOT NULL,
                 granted_at INTEGER NOT NULL,
                 expires_at INTEGER,
-                revoked_at INTEGER
+                revoked_at INTEGER,
+                task_id TEXT
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX idx_capri_grants_scope ON $AUTH_TABLE(target_id, capability, scope, granted_at DESC)")
@@ -63,6 +64,9 @@ class CapriSqliteTaskRepository(context: Context) :
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN requested_scope TEXT")
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN authorization_grant_id TEXT")
             db.execSQL("UPDATE $TABLE SET approval_granted = 0")
+        }
+        if (oldVersion < 6) {
+            db.execSQL("ALTER TABLE $AUTH_TABLE ADD COLUMN task_id TEXT")
         }
         if (oldVersion < 4) {
             db.execSQL("""
@@ -104,6 +108,7 @@ class CapriSqliteTaskRepository(context: Context) :
             put("capability", grant.capability); put("scope", grant.scope)
             put("decision", grant.decision.name); put("granted_at", grant.grantedAtMillis)
             put("expires_at", grant.expiresAtMillis); put("revoked_at", grant.revokedAtMillis)
+            put("task_id", grant.taskId)
         }
         writableDatabase.insertWithOnConflict(AUTH_TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -140,7 +145,8 @@ class CapriSqliteTaskRepository(context: Context) :
             decision = CapriAccessDecision.valueOf(getString(getColumnIndexOrThrow("decision"))),
             grantedAtMillis = getLong(getColumnIndexOrThrow("granted_at")),
             expiresAtMillis = nullableLong("expires_at"),
-            revokedAtMillis = nullableLong("revoked_at")
+            revokedAtMillis = nullableLong("revoked_at"),
+            taskId = text("task_id")
         )
     }
 
@@ -182,7 +188,7 @@ class CapriSqliteTaskRepository(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "capri_engineering.db"
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
         private const val TABLE = "engineering_tasks"
         private const val AUTH_TABLE = "access_grants"
     }
