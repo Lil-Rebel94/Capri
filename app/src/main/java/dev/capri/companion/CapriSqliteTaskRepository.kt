@@ -103,7 +103,7 @@ class CapriSqliteTaskRepository(context: Context) :
         check(changed == 1) { "Task update affected " + changed + " rows for " + task.id }
     }
 
-    @Synchronized override fun put(grant: CapriAccessGrant) {
+    @Synchronized override fun putIfAbsent(grant: CapriAccessGrant): Boolean {
         val values = ContentValues().apply {
             put("id", grant.id); put("target_id", grant.targetId)
             put("capability", grant.capability); put("scope", grant.scope)
@@ -111,7 +111,7 @@ class CapriSqliteTaskRepository(context: Context) :
             put("expires_at", grant.expiresAtMillis); put("revoked_at", grant.revokedAtMillis)
             put("task_id", grant.taskId)
         }
-        writableDatabase.insertWithOnConflict(AUTH_TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        return writableDatabase.insertWithOnConflict(AUTH_TABLE, null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1L
     }
 
     @Synchronized override fun find(id: String): CapriAccessGrant? =
