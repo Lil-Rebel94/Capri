@@ -1,6 +1,6 @@
 # Autonomous Research Planner — Design Specification
 
-Status: design only; not implemented or runtime-verified.
+Status: source-integrated in the gateway; tests authored but not run, and no deployment/runtime verification.
 
 ## Purpose
 
@@ -108,6 +108,12 @@ Authenticated gateway integration has now been added in `brain/capri_brain/main.
 
 These endpoints require the existing gateway bearer token. Input bounds are also enforced at the API schema and persistence layer.
 
-This is **still not an operating autonomous planner**. No planning-cycle generator or cadence-controlled supervisor tick has been connected. The worker does not yet generate candidate topics from the agenda or enqueue planner-created research tasks. The active-task count in the store still needs to be derived from trusted server-side task records; it must never come from Android/client input. Candidate recording and task enqueue are not yet one cross-table transaction; integration must add an idempotent reservation/reconciliation path so a crash cannot orphan or double-count work. Android agenda controls and status display are also outstanding.
+The gateway now contains a bounded planning-cycle generator (`brain/capri_brain/research_engine.py`) and a cadence-controlled supervisor in `main.py`. While the authenticated worker heartbeat lease is live, the supervisor checks the explicitly activated agenda every 30 seconds; the agenda's minimum interval controls actual model calls. The configured upstream model may propose at most the agenda's candidate limit. Candidate output is schema-validated, checked against included/excluded scope terms, and queued only as the existing `research.search` public-web task type. Search results remain unverified leads.
+
+Research task enqueue now derives active counts from the durable task ledger and uses a stable candidate key so retries do not create duplicate tasks. The queue enforces both the global active-task ceiling and agenda active-task ceiling inside a SQLite write transaction. If planner recording rejects a queued candidate (for example, a duplicate or daily-cap overflow), the task is cancelled rather than left as untracked work. The planner and task ledger still use separate SQLite databases, so this is idempotent recovery rather than a single cross-database atomic transaction; a process crash can leave a task without a planner history record until a later cycle reconciles it. A multi-process race and full crash-recovery path still need dedicated validation.
+
+The research supervisor starts only with the explicit worker start path and is cancelled on worker stop, server shutdown, or heartbeat-lease expiry. Agenda activation remains separate from worker activation. No agenda is silently created or activated. Android agenda controls and status display are still outstanding.
+
+Tests for task enqueue idempotency and agenda quotas have been authored but not run. No build, test, Actions run, deployment, merge, or phone installation has been performed.
 
 Tests are authored but have not been run. No build, test, Actions run, deployment, or phone installation has been performed.
