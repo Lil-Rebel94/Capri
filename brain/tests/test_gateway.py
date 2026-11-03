@@ -87,6 +87,7 @@ def test_status_rejects_provider_that_is_not_free_only(monkeypatch):
 
 def test_chat_blocks_known_metered_provider_even_if_allowlisted(monkeypatch):
     configured_env(monkeypatch)
+    FakeAsyncClient.last_request = None
     monkeypatch.setenv("CAPRI_UPSTREAM_BASE_URL", "https://api.openai.com/v1")
     monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "api.openai.com")
     monkeypatch.setattr(main.httpx, "AsyncClient", FakeAsyncClient)
