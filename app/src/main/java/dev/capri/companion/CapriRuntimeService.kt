@@ -130,6 +130,7 @@ class CapriRuntimeService : Service() {
         const val PREFS = "capri_runtime_state"
         const val KEY_ACTIVE = "runtime_active"
         const val KEY_DESIRED_ON = "runtime_desired_on"
+        const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 620
     }
