@@ -364,12 +364,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { sendChatMessage() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
+        val initiativePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+        // One-way migration preserves the owner's existing opt-in while making it
+        // readable by the persistent runtime service after the Activity is closed.
+        if (!initiativePrefs.contains(CapriRuntimeService.KEY_INITIATIVE_OPT_IN)) {
+            val legacyOptIn = getPreferences(MODE_PRIVATE).getBoolean(KEY_INITIATIVE_OPT_IN, false)
+            initiativePrefs.edit().putBoolean(CapriRuntimeService.KEY_INITIATIVE_OPT_IN, legacyOptIn).apply()
+        }
         initiativeOptIn = CheckBox(this).apply {
             text = "Allow Capri to offer occasional conversation starters"
-            isChecked = getPreferences(MODE_PRIVATE).getBoolean(KEY_INITIATIVE_OPT_IN, false)
+            isChecked = initiativePrefs.getBoolean(CapriRuntimeService.KEY_INITIATIVE_OPT_IN, false)
             setOnCheckedChangeListener { _, checked ->
+                initiativePrefs.edit().putBoolean(CapriRuntimeService.KEY_INITIATIVE_OPT_IN, checked).apply()
                 getPreferences(MODE_PRIVATE).edit().putBoolean(KEY_INITIATIVE_OPT_IN, checked).apply()
-                initiativeStatus.text = if (checked) "Initiative preference saved. Persistent scheduling activates with Capri's runtime service." else "Initiative is off."
+                initiativeStatus.text = if (checked) "Initiative preference saved. Automatic scheduling still requires confirmed presence and runtime support." else "Initiative is off."
             }
         }
         content.addView(initiativeOptIn)
