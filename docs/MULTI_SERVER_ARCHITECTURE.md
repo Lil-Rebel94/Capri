@@ -51,7 +51,18 @@ lease, research planner, consent records, and improvement-proposal store.
 The Android client talks to the gateway rather than directly to a model
 provider. The current task queue is local SQLite and caps active tasks at 24.
 
-This is a single-upstream design today, not a multi-provider router.
+This is a single-upstream design today, not a multi-provider router. The upstream is configurable and the gateway uses direct HTTP calls; no OpenAI-hosted model or account is required. A generic request/response schema does not make the upstream provider-owned.
+
+## Independent free-server research
+
+The current shortlist found two plausible remote options that meet the $0 requirement
+and explicitly support less-restricted adult-fiction use: AI Horde (distributed volunteer
+workers; explicit NSFW text support) and Anarchys (free uncensored-model gateway). They
+have materially different privacy and availability trade-offs, and neither is enabled.
+See `docs/FREE_NSFW_INFERENCE_SERVERS.md` for current terms, limits, risks, and source
+links. AI Horde workers may inspect prompts; Anarchys' upstream model hosts receive
+requests and its public legal/privacy terms remain unclear. Neither should receive
+private owner memory, secrets, device data, or personal context.
 
 ## Recommended topology
 
