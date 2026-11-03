@@ -296,3 +296,18 @@ def test_invalid_goal_quotas_roll_back_transaction(tmp_path):
                            max_active_tasks=2, max_active_goals=0)
     assert store.list_goals() == []
     assert store.list_tasks() == []
+
+def test_active_research_task_count_comes_from_durable_task_ledger(tmp_path):
+    store = CapriTaskStore(tmp_path / "research-active-count.db")
+    first = store.enqueue("Research one", {"research_agenda_id": "agenda-a"})
+    second = store.enqueue("Research two", {"research_agenda_id": "agenda-a"})
+    store.enqueue("Other agenda", {"research_agenda_id": "agenda-b"})
+    store.enqueue("Unrelated task", {"goal_id": "goal-a"})
+    assert store.count_active_research_tasks("agenda-a") == 2
+    store.claim_next("worker-a")
+    store.cancel(first.task_id)
+    assert store.count_active_research_tasks("agenda-a") == 1
+    assert store.count_active_research_tasks("agenda-b") == 1
+    assert store.count_active_research_tasks("missing") == 0
+    with pytest.raises(ValueError):
+        store.count_active_research_tasks(" ")
