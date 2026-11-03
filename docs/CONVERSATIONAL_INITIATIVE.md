@@ -168,3 +168,8 @@ The server now grants a 90-second lease when the owner explicitly starts the clo
 ### Owner-directed cloud goals — 2026-11-03
 
 The Android app now exposes explicit submit, check, and cancel controls for the existing `/v1/goals` workflow. Queueing requires Capri runtime Power On, the separate cloud-worker opt-in, and an owner-saved encrypted gateway token. The server plans 1–8 bounded text-reasoning steps; it does not grant code execution, device access, credentials, tools, or external-action authority. Android stores only the returned opaque goal ID for status retrieval. The workflow uses the already-configured upstream model; no new provider or paid service was selected, and any provider usage/billing depends on that existing configuration. Source implementation only; build and runtime validation remain pending.
+
+
+### Owner-directed background research — 2026-11-03
+
+The Android app can queue the user's current public-research query as a `research.search` task and retrieve its status/results later. It does not invent the query. Returned sources are labeled unverified leads. Individual task cancellation is not exposed in the UI yet; the master Power Off action cancels all pending/running tasks and stops the cloud worker. Search execution uses the existing server search integration; no new paid search provider was selected.
