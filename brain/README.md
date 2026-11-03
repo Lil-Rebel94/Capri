@@ -146,6 +146,20 @@ the gateway proposal state and does not apply source changes; it only places a
 request into the local owner-approval queue. Source integration is complete;
 tests/build/device verification remain outstanding.
 
+## Free-only provider enforcement
+
+Capri is a zero-cost project. The checked-in `.env.example` now defaults to a
+local/self-hosted OpenAI-compatible inference endpoint instead of a metered
+commercial API. The gateway and autonomous research generator reject known
+metered API hosts. Private/LAN self-hosted endpoints are supported (HTTPS for
+LAN). Remote hosts are rejected unless their exact hostname is added to
+`CAPRI_FREE_PROVIDER_HOSTS` and `CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED=true`
+is set after Raven verifies that billing and auto-recharge are disabled.
+
+This is a configuration guardrail, not a live verification of provider prices
+or billing settings. The operator must verify terms and disable billing
+outside Capri; a provider that can charge on quota exhaustion must not be used.
+No remote provider is enabled by the example configuration.
 ## Multi-server direction
 
 The current gateway uses one configured upstream model for chat and research
