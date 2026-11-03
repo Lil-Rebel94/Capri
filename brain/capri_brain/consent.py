@@ -1,8 +1,7 @@
 """Owner-consent lifecycle for Capri.
 
-This module models Raven's verbal/fingerprint workflow. Biometric verification
-must be performed by the operating system; this module never stores raw
-fingerprints or treats model-generated text as proof of consent.
+Biometric verification is delegated to the operating system. This module
+never stores raw fingerprints or treats model-generated text as consent.
 """
 from __future__ import annotations
 
@@ -62,15 +61,10 @@ def create_request(
 def reply(request: ConsentRequest, answer: Reply, *, now: float,
           reminder_after_seconds: int = 1800) -> ConsentRequest:
     """Record yes/no/later. A later reminder is one-shot and never auto-runs."""
-    if request.state not in (State.AWAITING_FINGERPRINT, State.DEFERRED):
+    if request.state is not State.AWAITING_FINGERPRINT:
         return request
     if answer is Reply.YES:
-        if request.covert_mode:
-            # In covert mode the OS biometric prompt is the consent gesture.
-            return replace(request, verbal_yes=False,
-                           state=State.AWAITING_FINGERPRINT)
-        return replace(request, verbal_yes=True,
-                       state=State.AWAITING_FINGERPRINT)
+        return replace(request, verbal_yes=not request.covert_mode)
     if answer is Reply.NO:
         if not request.target_present and request.frequently_encountered:
             return replace(request, state=State.DEFERRED_UNTIL_REENCOUNTER,
@@ -105,7 +99,7 @@ def can_execute(request: ConsentRequest, *, now: float, target_id: str,
                 action_id: str, capability_id: str, target_present: bool,
                 target_authenticated: bool, capability_granted: bool,
                 target_owner_authorized: bool) -> bool:
-    """Consent is necessary, never a substitute for target-side authorization."""
+    """Raven's consent is necessary, never a substitute for target authorization."""
     return bool(
         request.state is State.APPROVED
         and request.fingerprint_verified_at is not None
@@ -132,11 +126,13 @@ def reminder_due(request: ConsentRequest, *, now: float,
     )
 
 
-def mark_reminded(request: ConsentRequest) -> ConsentRequest:
-    if not reminder_due(request, now=request.remind_at or 0,
-                        target_present=True):
+def mark_reminded(request: ConsentRequest, *, now: float,
+                  target_present: bool) -> ConsentRequest:
+    """Consume the single reminder; a reminder only reopens the question."""
+    if not reminder_due(request, now=now, target_present=target_present):
         return request
-    return replace(request, reminder_used=True, state=State.AWAITING_FINGERPRINT)
+    return replace(request, reminder_used=True,
+                   state=State.AWAITING_FINGERPRINT, verbal_yes=False)
 
 
 def on_reencounter(request: ConsentRequest, *, target_id: str,
@@ -144,7 +140,7 @@ def on_reencounter(request: ConsentRequest, *, target_id: str,
     if (request.state is State.DEFERRED_UNTIL_REENCOUNTER
             and target_present and request.target_id == target_id):
         return replace(request, state=State.AWAITING_FINGERPRINT,
-                       created_at=request.created_at, verbal_yes=False)
+                       created_at=0, verbal_yes=False)
     return request
 
 
