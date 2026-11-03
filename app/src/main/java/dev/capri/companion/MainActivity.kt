@@ -1439,7 +1439,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (code == 202) {
                     val response = JSONObject(body)
                     val taskId = response.optString("task_id")
-                    if (taskId.matches(Regex("[a-f0-9]{32}"))) {
+                    if (taskId.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))) {
                         getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
                             .putString(KEY_LAST_BACKGROUND_RESEARCH_TASK_ID, taskId).apply()
                         display = "Research task queued. Capri can continue while the phone runtime and cloud opt-in remain on.\nID: $taskId"
@@ -1470,7 +1470,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun checkBackgroundResearch() {
         val taskId = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
             .getString(KEY_LAST_BACKGROUND_RESEARCH_TASK_ID, null).orEmpty()
-        if (!taskId.matches(Regex("[a-f0-9]{32}"))) {
+        if (!taskId.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))) {
             backgroundResearchStatus.text = "No valid background research task ID is saved on this device."
             return
         }
@@ -1528,7 +1528,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun cancelBackgroundResearch() {
         val taskId = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
             .getString(KEY_LAST_BACKGROUND_RESEARCH_TASK_ID, null).orEmpty()
-        if (!taskId.matches(Regex("[a-f0-9]{32}"))) {
+        if (!taskId.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))) {
             backgroundResearchStatus.text = "No valid background research task ID is saved on this device."
             return
         }
