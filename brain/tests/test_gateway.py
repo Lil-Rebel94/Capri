@@ -617,6 +617,7 @@ def test_research_planner_rejects_limits_above_hard_ceiling(monkeypatch, tmp_pat
 def test_research_planner_status_returns_saved_agenda_and_history(monkeypatch, tmp_path):
     monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
     monkeypatch.setenv("CAPRI_RESEARCH_PLANNER_DATABASE", str(tmp_path / "planner.db"))
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "tasks.db"))
     headers = {"Authorization": "Bearer test-gateway-secret"}
     payload = {
         "purpose": "Bounded public research",
@@ -629,3 +630,36 @@ def test_research_planner_status_returns_saved_agenda_and_history(monkeypatch, t
     assert response.status_code == 200
     assert response.json()["agenda"]["purpose"] == "Bounded public research"
     assert response.json()["history"] == {"cycles": [], "candidates": []}
+
+
+
+def test_research_scope_filter_rejects_excluded_and_unrelated_topics():
+    agenda = {
+        "purpose": "Study Capri's memory system",
+        "included_topics": ["Capri memory", "local persistence"],
+        "excluded_topics": ["private accounts"],
+    }
+    assert main._research_candidate_scope_decision(
+        agenda, {"topic": "Private accounts", "query": "Capri private accounts"}
+    )[0] == "out_of_scope"
+    assert main._research_candidate_scope_decision(
+        agenda, {"topic": "Unrelated weather", "query": "regional weather patterns"}
+    )[0] == "out_of_scope"
+    assert main._research_candidate_scope_decision(
+        agenda, {"topic": "Capri memory architecture", "query": "Capri memory architecture"}
+    )[0] == "accepted"
+
+
+def test_research_planner_status_exposes_worker_and_active_task_state(monkeypatch, tmp_path):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_RESEARCH_PLANNER_DATABASE", str(tmp_path / "planner.db"))
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "tasks.db"))
+    headers = {"Authorization": "Bearer test-gateway-secret"}
+    with TestClient(main.app) as client:
+        client.put("/v1/research-planner/agenda", headers=headers, json={
+            "purpose": "Study Capri memory", "included_topics": ["Capri memory"]
+        })
+        response = client.get("/v1/research-planner", headers=headers)
+    assert response.status_code == 200
+    assert response.json()["worker_running"] is False
+    assert response.json()["active_research_tasks"] == 0
