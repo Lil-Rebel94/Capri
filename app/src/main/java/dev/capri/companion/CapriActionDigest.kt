@@ -27,6 +27,8 @@ object CapriActionDigest {
             writeField(output, request.scope)
             writeField(output, request.riskSummary)
             output.writeLong(request.createdAtEpochMillis)
+            writeField(output, request.detailText)
+            writeField(output, request.contentHash)
         }
         return buffer.toByteArray()
     }
@@ -40,5 +42,5 @@ object CapriActionDigest {
         output.write(bytes)
     }
 
-    private const val FORMAT_VERSION = 1
+    private const val FORMAT_VERSION = 2
 }
