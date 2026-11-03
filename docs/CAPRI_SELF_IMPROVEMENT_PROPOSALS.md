@@ -83,3 +83,11 @@ than returning the record as valid. A successful read includes
 `integrity_verified: true`. This detects accidental or unauthorized database
 content changes relative to the stored fingerprint; it is not a signature from
 a trusted external authority and does not replace secure database hosting.
+
+## Android integrity verification
+
+The Android client independently rebuilds the canonical proposal JSON and
+checks its SHA-256 fingerprint before showing a proposal. It rejects unexpected
+fields, malformed values, unsafe file paths, and fingerprint mismatches. The
+biometric review packet includes a notice that authentication does not apply
+the patch or change the server-side proposal state.
