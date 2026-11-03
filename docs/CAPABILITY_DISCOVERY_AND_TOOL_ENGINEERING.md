@@ -4,7 +4,7 @@
 
 Capri should be able to investigate unfamiliar devices and discover legitimate ways to integrate with them. When an integration is missing, she should be able to research, design, build, test, and propose a connector. This capability is for devices the user owns or is authorized to administer.
 
-Tool-building can solve missing software support. It cannot manufacture authorization, defeat access controls, or grant privileges the operating system or device owner has denied.
+Tool-building can solve missing software support. A denial is a trigger for diagnosis, research, and capability development—not a reason to abandon the investigation. It cannot manufacture authorization, defeat access controls, or grant privileges the operating system or device owner has denied.
 
 ## Decision model
 
@@ -14,7 +14,7 @@ For every requested device action, classify the blocker before choosing a soluti
 2. **Missing app-side permission** — Capri has not yet requested a permission available through the OS. Explain the permission and use the standard system consent flow.
 3. **Target-side authorization required** — the target requires pairing, account login, ADB authorization, an administrator approval, or a vendor-specific trust prompt. Guide the user through that authorization.
 4. **Unsupported or undocumented protocol** — identify the hardware and protocol safely; use read-only discovery, vendor documentation, or a compatible bridge. Do not send speculative write commands.
-5. **Access explicitly denied** — stop the attempted operation. Offer an authorized alternative, request the correct access, or limit the feature to public/read-only information.
+5. **Access explicitly denied, locked, or revoked** — stop the current access attempt, but do not stop learning. Independently classify the denial, research documented interfaces and legitimate recovery/permission paths, identify missing adapters or capabilities, and develop/test tools in an authorized sandbox. Record findings and propose a precise next step. Do not bypass authentication, encryption, revocation, pairing, or another party's access controls; a new attempt requires the target owner/admin authorization that the target system itself requires.
 6. **Technically impossible with available hardware** — explain the limitation and propose a realistic alternative. Do not claim a software tool can overcome a physical or cryptographic boundary.
 
 ## Tool discovery and construction pipeline
