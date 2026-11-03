@@ -146,6 +146,13 @@ the gateway proposal state and does not apply source changes; it only places a
 request into the local owner-approval queue. Source integration is complete;
 tests/build/device verification remain outstanding.
 
+Two dormant direct-HTTP adapters have been added for the researched
+independent servers: `capri_brain.anarchys_client` and
+`capri_brain.aihorde_client`. Both require explicit host allowlisting and
+owner free-service confirmation, accept public-only context, and are not wired
+into runtime routing. AI Horde uses its native asynchronous chat API; Anarchys
+uses its chat endpoint. Neither is active and no API keys are configured.
+
 ## Free-only provider enforcement
 The independent, free adult-content-capable server research shortlist is in
 `docs/FREE_NSFW_INFERENCE_SERVERS.md`. The current candidates are AI Horde and
