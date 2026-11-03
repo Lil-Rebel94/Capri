@@ -33,8 +33,7 @@ internal data class CapriImprovementProposal(
  */
 internal object CapriImprovementProposalClient {
     private const val MAX_RESPONSE_BYTES = 512 * 1024
-    private val hashPattern = Regex("[0-9a-fA-F]{64}")
-
+ 
     fun list(endpoint: String, token: String): Result<List<CapriImprovementProposalSummary>> =
         request(endpoint, token, "/v1/improvement-proposals?limit=10").mapCatching { body ->
             val root = JSONObject(body)
@@ -46,13 +45,14 @@ internal object CapriImprovementProposalClient {
                 for (index in 0 until rows.length()) {
                     val item = rows.getJSONObject(index)
                     requireVerified(item)
+                    val verifiedHash = CapriProposalIntegrity.verify(item)
                     add(
                         CapriImprovementProposalSummary(
                             proposalId = item.getString("proposal_id").also(::requireId),
                             title = item.getString("title").take(160),
                             summary = item.getString("summary").take(2000),
                             status = item.getString("status").also(::requireStatus),
-                            contentHash = item.getString("content_hash").also(::requireHash)
+                            contentHash = verifiedHash
                         )
                     )
                 }
@@ -64,6 +64,7 @@ internal object CapriImprovementProposalClient {
         return request(endpoint, token, "/v1/improvement-proposals/$proposalId").mapCatching { body ->
             val item = JSONObject(body)
             requireVerified(item)
+            val verifiedHash = CapriProposalIntegrity.verify(item)
             val files = item.getJSONArray("affected_files").toStringList(20, 240)
             val evidence = item.getJSONArray("evidence").toStringList(20, 1000)
             val patch = item.getString("patch")
@@ -71,16 +72,16 @@ internal object CapriImprovementProposalClient {
             require(files.isNotEmpty() && files.distinct().size == files.size)
             CapriImprovementProposal(
                 proposalId = item.getString("proposal_id").also(::requireId),
-                title = item.getString("title").take(160),
-                summary = item.getString("summary").take(2000),
-                rationale = item.getString("rationale").take(4000),
+                title = item.getString("title"),
+                summary = item.getString("summary"),
+                rationale = item.getString("rationale"),
                 patch = patch,
                 affectedFiles = files,
                 evidence = evidence,
-                risk = item.getString("risk").take(3000),
-                rollback = item.getString("rollback").take(3000),
+                risk = item.getString("risk"),
+                rollback = item.getString("rollback"),
                 status = item.getString("status").also(::requireStatus),
-                contentHash = item.getString("content_hash").also(::requireHash)
+                contentHash = verifiedHash
             )
         }
     }
@@ -134,11 +135,7 @@ internal object CapriImprovementProposalClient {
         require(canonical != null && canonical.equals(value, ignoreCase = true)) { "Invalid proposal identifier." }
     }
 
-    private fun requireHash(value: String) {
-        require(hashPattern.matches(value)) { "Invalid proposal fingerprint." }
-    }
-
-    private fun requireStatus(value: String) {
+     private fun requireStatus(value: String) {
         require(value in setOf("pending_owner_review", "declined", "deferred", "withdrawn")) {
             "Unknown proposal state."
         }
