@@ -1569,7 +1569,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (action == "refresh" && agenda != null) {
                         val loadedPurpose = agenda.optString("purpose")
                         val loadedIncluded = agenda.optJSONArray("included_topics")?.let { values ->
-                            (0 until values.length()).mapNotNull { values.optString(it, null) }.joinToString("\\n")
+                            (0 until values.length()).mapNotNull { values.optString(it, null) }.joinToString("\n")
                         }.orEmpty()
                         val loadedExcluded = agenda.optJSONArray("excluded_topics")?.let { values ->
                             (0 until values.length()).mapNotNull { values.optString(it, null) }.joinToString("\\n")
@@ -1600,6 +1600,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                                     .append(agenda.optInt("max_active")).append(" active tasks")
                                 append("\nCloud worker lease: ").append(if (response.optBoolean("worker_running")) "active" else "off")
                                 append("\nActive planner research tasks: ").append(response.optInt("active_research_tasks"))
+                                append("\nResearch tasks queued today: ").append(response.optInt("daily_research_tasks_today"))
                                 append("\nRecent cycles: ").append(cycles.length())
                                 if (cycles.length() > 0) {
                                     val latest = cycles.optJSONObject(0)
