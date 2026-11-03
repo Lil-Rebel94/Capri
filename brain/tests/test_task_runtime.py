@@ -319,28 +319,40 @@ def test_research_enqueue_is_idempotent_and_enforces_agenda_quota(tmp_path):
         agenda_id="agenda-a", cycle_id="cycle-one",
         candidate_key="stable-candidate-key", topic="Capri architecture",
         query="Capri architecture research", max_active_tasks=4,
-        max_agenda_active_tasks=1,
+        max_agenda_active_tasks=1, max_daily_tasks=1,
     )
     assert created is True
     assert first.status == "pending"
     assert first.payload["research_agenda_id"] == "agenda-a"
     assert store.count_active_research_tasks("agenda-a") == 1
+    assert store.count_daily_research_tasks("agenda-a") == 1
 
     restored, created_again = store.enqueue_research_task(
         agenda_id="agenda-a", cycle_id="cycle-retry",
         candidate_key="stable-candidate-key", topic="Capri architecture",
         query="Capri architecture research", max_active_tasks=4,
-        max_agenda_active_tasks=1,
+        max_agenda_active_tasks=1, max_daily_tasks=1,
     )
     assert created_again is False
     assert restored.task_id == first.task_id
     assert len(store.list_tasks()) == 1
+
+    store.cancel(first.task_id)
+    assert store.count_active_research_tasks("agenda-a") == 0
+    assert store.count_daily_research_tasks("agenda-a") == 1
+    with pytest.raises(ValueError, match="daily task quota"):
+        store.enqueue_research_task(
+            agenda_id="agenda-a", cycle_id="cycle-three",
+            candidate_key="third-candidate-key", topic="Capri runtime",
+            query="Capri runtime architecture", max_active_tasks=4,
+            max_agenda_active_tasks=1, max_daily_tasks=1,
+        )
 
     with pytest.raises(ValueError, match="agenda active-task capacity"):
         store.enqueue_research_task(
             agenda_id="agenda-a", cycle_id="cycle-two",
             candidate_key="second-candidate-key", topic="Capri memory",
             query="Capri memory architecture research", max_active_tasks=4,
-            max_agenda_active_tasks=1,
+            max_agenda_active_tasks=1, max_daily_tasks=1,
         )
     assert len(store.list_tasks()) == 1
