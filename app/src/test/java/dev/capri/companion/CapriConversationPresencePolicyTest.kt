@@ -63,6 +63,18 @@ class CapriConversationPresencePolicyTest {
         assertFalse(policy.mayInitiate(context.copy(lastInitiativeAtEpochMillis = now - 30 * 60 * 1000L + 1)))
     }
 
+    @Test fun directedPresenceExpiresAfterThreeMinutes() {
+        val now = 10_000_000L
+        assertTrue(CapriConversationPresencePolicy.isDirectedPresenceFresh(now, now))
+        assertTrue(CapriConversationPresencePolicy.isDirectedPresenceFresh(
+            now - CapriConversationPresencePolicy.DIRECTED_PRESENCE_TTL_MILLIS, now))
+        assertFalse(CapriConversationPresencePolicy.isDirectedPresenceFresh(
+            now - CapriConversationPresencePolicy.DIRECTED_PRESENCE_TTL_MILLIS - 1L, now))
+        assertFalse(CapriConversationPresencePolicy.isDirectedPresenceFresh(now + 1L, now))
+        assertFalse(CapriConversationPresencePolicy.isDirectedPresenceFresh(0L, now))
+        assertFalse(CapriConversationPresencePolicy.isDirectedPresenceFresh(now, now, -1L))
+    }
+
     @Test fun initiativeWaitsWhenUserIsBusy() {
         val context = CapriInitiativeContext(true, true, CapriUserActivity.BUSY, false, null, 2_000_000L)
         assertFalse(policy.mayInitiate(context))
