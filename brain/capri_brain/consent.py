@@ -136,11 +136,11 @@ def mark_reminded(request: ConsentRequest, *, now: float,
 
 
 def on_reencounter(request: ConsentRequest, *, target_id: str,
-                   target_present: bool) -> ConsentRequest:
+                   target_present: bool, now: float) -> ConsentRequest:
     if (request.state is State.DEFERRED_UNTIL_REENCOUNTER
             and target_present and request.target_id == target_id):
         return replace(request, state=State.AWAITING_FINGERPRINT,
-                       created_at=0, verbal_yes=False)
+                       created_at=now, verbal_yes=False)
     return request
 
 
