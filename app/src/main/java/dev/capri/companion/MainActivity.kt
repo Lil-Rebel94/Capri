@@ -87,6 +87,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var researchInput: EditText
     private lateinit var researchResults: TextView
     private lateinit var backgroundResearchStatus: TextView
+    private lateinit var researchAgendaPurpose: EditText
+    private lateinit var researchAgendaIncluded: EditText
+    private lateinit var researchAgendaExcluded: EditText
+    private lateinit var researchAgendaStatus: TextView
+    private val researchPlannerRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var backgroundGoalInput: EditText
     private lateinit var backgroundGoalStatus: TextView
     private lateinit var usbStatus: TextView
@@ -534,6 +539,54 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         content.addView(backgroundResearchStatus)
+        content.addView(TextView(this).apply {
+            text = "AUTONOMOUS PUBLIC RESEARCH"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Give Capri a bounded research agenda. She may generate public-search questions and queue research while the runtime, cloud-worker opt-in, and this agenda are all active. Model/search usage follows your existing provider configuration and may incur its normal costs. Saving a revision pauses it; activation is always explicit."
+            textSize = 14f
+        })
+        researchAgendaPurpose = EditText(this).apply {
+            hint = "Purpose — what should Capri learn or investigate?"
+            minLines = 2
+            gravity = Gravity.TOP
+        }
+        content.addView(researchAgendaPurpose, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        researchAgendaIncluded = EditText(this).apply {
+            hint = "Included topics — one per line"
+            minLines = 3
+            gravity = Gravity.TOP
+        }
+        content.addView(researchAgendaIncluded, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        researchAgendaExcluded = EditText(this).apply {
+            hint = "Excluded topics — one per line (optional)"
+            minLines = 2
+            gravity = Gravity.TOP
+        }
+        content.addView(researchAgendaExcluded, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Save research agenda (paused)"
+            setOnClickListener { manageResearchAgenda("save") }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Activate autonomous research"
+            setOnClickListener { manageResearchAgenda("activate") }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Pause autonomous research"
+            setOnClickListener { manageResearchAgenda("pause") }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Refresh research agenda and history"
+            setOnClickListener { manageResearchAgenda("refresh") }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        researchAgendaStatus = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, padding / 2, 0, padding)
+            text = "No agenda loaded. Saving and activating an agenda are separate owner actions."
+        }
+        content.addView(researchAgendaStatus)
         content.addView(TextView(this).apply {
             text = "CLOUD BACKGROUND GOALS"; textSize = 20f
             setPadding(0, padding, 0, padding / 2)
@@ -1402,6 +1455,118 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 } finally {
                     initiativeRequestInProgress.set(false)
                 }
+            }
+        }.start()
+    }
+
+    private fun manageResearchAgenda(action: String) {
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved == null) {
+            researchAgendaStatus.text = "Save the HTTPS gateway token with encrypted device storage before managing the research agenda."
+            return
+        }
+        if (action == "activate") {
+            val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+            if (!runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false) ||
+                !runtimePrefs.getBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, false)) {
+                researchAgendaStatus.text = "Turn on Capri's runtime and the separate cloud-worker opt-in before activating autonomous research."
+                return
+            }
+        }
+        val payload = when (action) {
+            "save" -> {
+                val purpose = researchAgendaPurpose.text.toString().trim()
+                val included = researchAgendaIncluded.text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }
+                val excluded = researchAgendaExcluded.text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }
+                if (purpose.isEmpty() || purpose.length > 2000 || included.isEmpty() || included.size > 20 ||
+                    excluded.size > 20 || (included + excluded).any { it.length > 200 }) {
+                    researchAgendaStatus.text = "Enter a purpose, 1–20 included topics, and no more than 20 excluded topics. Each topic must be 200 characters or fewer."
+                    return
+                }
+                JSONObject()
+                    .put("purpose", purpose)
+                    .put("included_topics", JSONArray(included))
+                    .put("excluded_topics", JSONArray(excluded))
+                    .put("max_per_cycle", 3)
+                    .put("max_daily", 5)
+                    .put("max_active", 2)
+                    .put("min_interval_seconds", 21600)
+            }
+            "activate", "pause" -> JSONObject().put("active", action == "activate")
+            else -> null
+        }
+        if (!researchPlannerRequestInProgress.compareAndSet(false, true)) {
+            researchAgendaStatus.text = "A research agenda request is already in progress."
+            return
+        }
+        researchAgendaStatus.text = when (action) {
+            "save" -> "Saving agenda revision…"
+            "activate" -> "Requesting explicit agenda activation…"
+            "pause" -> "Pausing new autonomous research cycles…"
+            else -> "Loading agenda and recent research history…"
+        }
+        Thread {
+            var display = "Research agenda request failed."
+            try {
+                val (code, body) = when (action) {
+                    "save" -> goalApiRequest(saved, "PUT", "/v1/research-planner/agenda", payload)
+                    "activate", "pause" -> goalApiRequest(saved, "POST", "/v1/research-planner/agenda/activation", payload)
+                    else -> goalApiRequest(saved, "GET", "/v1/research-planner")
+                }
+                if (code in 200..299) {
+                    val response = JSONObject(body)
+                    val agenda = response.optJSONObject("agenda")
+                    display = if (action == "refresh") {
+                        if (agenda == null) {
+                            "No research agenda exists yet. Define its purpose and included topics, save it, then explicitly activate it."
+                        } else {
+                            val history = response.optJSONObject("history")
+                            val cycles = history?.optJSONArray("cycles") ?: JSONArray()
+                            val candidates = history?.optJSONArray("candidates") ?: JSONArray()
+                            buildString {
+                                append("Agenda revision ").append(agenda.optInt("revision"))
+                                    .append(if (agenda.optBoolean("active")) " — ACTIVE" else " — PAUSED")
+                                append("\nPurpose: ").append(agenda.optString("purpose").take(500))
+                                append("\nIncluded: ").append(agenda.optJSONArray("included_topics")?.join(", ") ?: "")
+                                append("\nExcluded: ").append(agenda.optJSONArray("excluded_topics")?.join(", ") ?: "none")
+                                append("\nLimits: ").append(agenda.optInt("max_per_cycle")).append(" candidates/cycle, ")
+                                    .append(agenda.optInt("max_daily")).append(" accepted/day, ")
+                                    .append(agenda.optInt("max_active")).append(" active tasks")
+                                append("\nRecent cycles: ").append(cycles.length())
+                                if (cycles.length() > 0) {
+                                    val latest = cycles.optJSONObject(0)
+                                    append("\nLatest cycle: ").append(latest?.optString("outcome") ?: "unknown")
+                                }
+                                append("\nRecent candidate records: ").append(candidates.length())
+                                append("\nModel and public-search calls use your existing provider configuration.")
+                            }
+                        }
+                    } else {
+                        val state = agenda?.optBoolean("active") == true
+                        when (action) {
+                            "save" -> "Agenda revision " + (agenda?.optInt("revision") ?: "?") + " saved and PAUSED. Review it, then explicitly activate it."
+                            "activate" -> if (state) "Autonomous research agenda is ACTIVE. Cycles still require the runtime and cloud-worker lease." else "The server did not confirm activation."
+                            "pause" -> "Autonomous research is PAUSED. Existing queued tasks remain visible and can be cancelled separately."
+                            else -> "Research agenda updated."
+                        }
+                    }
+                } else {
+                    display = when (code) {
+                        401 -> "The saved gateway token was rejected."
+                        403 -> "Background work is disabled by server configuration."
+                        409 -> "No saved agenda exists to activate or pause."
+                        422 -> "The server rejected the agenda fields. Check the topic limits and try again."
+                        503 -> "The brain provider or gateway is not configured."
+                        else -> "Research agenda request failed (HTTP " + code + ")."
+                    }
+                }
+            } catch (_: Exception) {
+                display = "Could not reach Capri's brain to manage the research agenda."
+            } finally {
+                researchPlannerRequestInProgress.set(false)
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) researchAgendaStatus.text = display
             }
         }.start()
     }
