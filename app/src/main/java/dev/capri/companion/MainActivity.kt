@@ -249,6 +249,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 try {
                     if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(start) else startService(start)
                     runtimeStatusText.text = "Starting Capri's visible background runtime…"
+                    refreshCloudWorkerStatus()
                 } catch (_: Exception) {
                     runtimeStatusText.text = "Android did not allow the runtime to start. Open Capri and try again."
                 }
@@ -259,7 +260,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener {
                 startService(Intent(this@MainActivity, CapriRuntimeService::class.java)
                     .setAction(CapriRuntimeService.ACTION_STOP))
-                runtimeStatusText.text = "Capri runtime shutdown requested."
+                runtimeStatusText.text = "Capri runtime shutdown requested; remote worker stop was requested."
+                refreshCloudWorkerStatus()
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
@@ -334,6 +336,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnCheckedChangeListener { _, checked ->
                 gatewayPrefs.edit().putBoolean(CapriGatewayCredentials.KEY_REMEMBER, checked).apply()
                 if (!checked) gatewayPrefs.edit().remove(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN).apply()
+                refreshCloudWorkerStatus()
             }
         }
         content.addView(rememberGatewayToken)
@@ -369,7 +372,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 gatewayPrefs.edit().remove(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN).putBoolean(CapriGatewayCredentials.KEY_REMEMBER, false).apply()
                 rememberGatewayToken.isChecked = false
                 gatewayTokenInput.text.clear()
-                chatStatus.text = "Saved gateway token cleared from this device."
+                chatStatus.text = "Saved gateway token cleared from this device. Any remote worker lease expires if it cannot be stopped."
+                refreshCloudWorkerStatus()
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
@@ -1020,7 +1024,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             !cloudWorkerOptIn.isChecked -> "Cloud worker is off. This is separate from conversation-starter preferences."
             !hasSavedCredentials -> "Cloud work is opted in but waiting for a saved encrypted HTTPS gateway token."
             !runtimeOn -> "Cloud work is opted in and will start when Capri's phone runtime is powered on."
-            else -> "Cloud work is enabled. The phone renews a 90-second server lease; lost heartbeats stop remote work."
+            else -> "Cloud work is opted in. When the phone runtime is alive, it requests and renews a 90-second server lease; lost heartbeats stop remote work."
         }
     }
 
