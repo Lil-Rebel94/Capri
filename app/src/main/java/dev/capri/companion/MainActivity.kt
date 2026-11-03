@@ -11,8 +11,6 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.provider.Settings
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
@@ -851,7 +849,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
-        activityResumed = true
         if (!listeningReceiverRegistered) {
             val filter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
             if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -865,7 +862,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onPause() {
-        activityResumed = false
         if (listeningReceiverRegistered) {
             unregisterReceiver(listeningReceiver)
             listeningReceiverRegistered = false
@@ -1304,7 +1300,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_CHAT_HISTORY = "recent_conversation"
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
-        const val INITIATIVE_CHECK_INTERVAL_MILLIS = 30 * 60 * 1000L
         const val KEY_MEMORIES = "explicit_notes"
         const val MAX_MEMORIES = 50
     }
