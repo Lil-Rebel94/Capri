@@ -31,7 +31,9 @@ class CapriActionDigestTest {
             request.copy(rationale = "Different reason"),
             request.copy(scope = "Read and write descriptors"),
             request.copy(riskSummary = "Potential device changes"),
-            request.copy(createdAtEpochMillis = 101L)
+            request.copy(createdAtEpochMillis = 101L),
+            request.copy(detailText = "diff --git a/A.kt b/A.kt"),
+            request.copy(contentHash = "a".repeat(64))
         )
         val original = CapriActionDigest.sha256(request)
         variants.forEach { changed ->
