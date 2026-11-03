@@ -279,10 +279,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         else CapriRuntimeService.ACTION_STOP_CLOUD_WORKER
                     val serviceIntent = Intent(this@MainActivity, CapriRuntimeService::class.java).setAction(action)
                     runCatching {
-                        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+                        if (checked && android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
                         else startService(serviceIntent)
                     }.onFailure {
-                        cloudWorkerStatus.text = "Android blocked the runtime start; cloud work was not activated."
+                        cloudWorkerStatus.text = if (checked) {
+                            "Android blocked the runtime start; cloud work was not activated."
+                        } else {
+                            "Android could not deliver the remote worker stop request; its server lease will expire."
+                        }
                     }
                 }
                 refreshCloudWorkerStatus()
