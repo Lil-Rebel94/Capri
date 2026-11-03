@@ -44,6 +44,18 @@ def test_blocks_known_metered_provider_hosts_even_if_allowlisted(monkeypatch, ur
         validate_free_upstream(url)
 
 
+def test_candidate_free_server_hosts_require_explicit_owner_confirmation(monkeypatch):
+    from capri_brain.free_provider_policy import validate_free_upstream
+
+    monkeypatch.setenv(
+        "CAPRI_FREE_PROVIDER_HOSTS",
+        "api.anarchysai.com,aihorde.net",
+    )
+    monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
+    assert validate_free_upstream("https://api.anarchysai.com/v1") == "owner_attested_remote_free"
+    assert validate_free_upstream("https://aihorde.net/api") == "owner_attested_remote_free"
+
+
 def test_remote_host_requires_allowlist_and_owner_free_attestation(monkeypatch):
     monkeypatch.delenv("CAPRI_FREE_PROVIDER_HOSTS", raising=False)
     monkeypatch.delenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", raising=False)
