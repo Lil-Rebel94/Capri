@@ -26,6 +26,8 @@ from .consent_store import ConsentStore
 from .initiative import request_initiative_candidate
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
+MAX_ACTIVE_BACKGROUND_TASKS = 24
+MAX_ACTIVE_BACKGROUND_GOALS = 3
 _task_store: CapriTaskStore | None = None
 _task_store_path: str | None = None
 _worker: CapriWorker | None = None
@@ -344,7 +346,7 @@ def _require_background_worker() -> None:
 
 class TaskSubmission(BaseModel):
     description: str = Field(min_length=1, max_length=500)
-    kind: str = Field(min_length=1, max_length=80, pattern=r'^[a-z][a-z0-9_.-]*$')
+    kind: Literal['brain.respond', 'research.search']
     input: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -382,10 +384,14 @@ async def submit_task(
 ) -> dict[str, Any]:
     _require_gateway_token(authorization)
     _require_background_worker()
-    task = get_task_store().enqueue(
-        request.description,
-        {'kind': request.kind, 'input': request.input},
-    )
+    try:
+        task = get_task_store().enqueue(
+            request.description,
+            {'kind': request.kind, 'input': request.input},
+            max_active_tasks=MAX_ACTIVE_BACKGROUND_TASKS,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from None
     return _task_public(task)
 
 
@@ -505,10 +511,7 @@ async def _stop_background_worker(*, cancel_pending: bool) -> dict[str, Any]:
             )
         if _supervisor_task is not None:
             _supervisor_task.cancel()
-            try:
-                await _supervisor_task
-            except asyncio.CancelledError:
-                pass
+            await asyncio.gather(_supervisor_task, return_exceptions=True)
         _supervisor_task = None
         if _worker is not None:
             _worker.stop()
@@ -517,10 +520,7 @@ async def _stop_background_worker(*, cancel_pending: bool) -> dict[str, Any]:
                 await asyncio.wait_for(_worker_task, timeout=5)
             except asyncio.TimeoutError:
                 _worker_task.cancel()
-                try:
-                    await _worker_task
-                except asyncio.CancelledError:
-                    pass
+            await asyncio.gather(_worker_task, return_exceptions=True)
         _worker = None
         _worker_task = None
         return {"enabled": False, "cancelled_tasks": cancelled_count}
@@ -615,7 +615,14 @@ async def submit_goal(
     steps = await _make_goal_plan(request.goal.strip())
     store = get_task_store()
     goal_id = __import__("uuid").uuid4().hex
-    tasks = store.enqueue_goal(goal_id, request.goal.strip(), steps)
+    try:
+        tasks = store.enqueue_goal(
+            goal_id, request.goal.strip(), steps,
+            max_active_tasks=MAX_ACTIVE_BACKGROUND_TASKS,
+            max_active_goals=MAX_ACTIVE_BACKGROUND_GOALS,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from None
     created = [
         {"task_id": task.task_id, "title": step["title"], "sequence": index}
         for index, (task, step) in enumerate(zip(tasks, steps), start=1)
