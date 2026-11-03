@@ -43,7 +43,13 @@ class FakeAsyncClient:
         return self.response
 
 
+def enable_horde(monkeypatch):
+    monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "aihorde.net")
+    monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
+
+
 def test_submit_uses_native_horde_chat_api_and_public_scope(monkeypatch):
+    enable_horde(monkeypatch)
     FakeAsyncClient.calls = []
     FakeAsyncClient.response = FakeResponse({"id": str(uuid.uuid4())})
     monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
@@ -67,6 +73,8 @@ def test_submit_uses_native_horde_chat_api_and_public_scope(monkeypatch):
 
 
 def test_submit_refuses_private_context_before_network_call(monkeypatch):
+    enable_horde(monkeypatch)
+    enable_horde(monkeypatch)
     FakeAsyncClient.calls = []
     monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
     client = aihorde_client.AIHordeClient()
@@ -103,6 +111,7 @@ def test_submit_rejects_tool_messages_and_oversized_context(monkeypatch):
 
 
 def test_poll_and_cancel_use_validated_request_uuid(monkeypatch):
+    enable_horde(monkeypatch)
     FakeAsyncClient.calls = []
     request_id = str(uuid.uuid4())
     FakeAsyncClient.response = FakeResponse({"done": True, "generations": []}, status_code=200)
@@ -122,6 +131,7 @@ def test_poll_and_cancel_use_validated_request_uuid(monkeypatch):
 
 
 def test_submit_rejects_bad_horde_response(monkeypatch):
+    enable_horde(monkeypatch)
     FakeAsyncClient.calls = []
     FakeAsyncClient.response = FakeResponse({"message": "bad"}, status_code=202)
     monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
