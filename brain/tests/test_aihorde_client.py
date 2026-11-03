@@ -46,6 +46,7 @@ class FakeAsyncClient:
 def enable_horde(monkeypatch):
     monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "aihorde.net")
     monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
+    monkeypatch.setenv("CAPRI_AI_HORDE_ALLOWED_MODELS", "example-open-model")
 
 
 def test_submit_uses_native_horde_chat_api_and_public_scope(monkeypatch):
@@ -74,6 +75,7 @@ def test_submit_uses_native_horde_chat_api_and_public_scope(monkeypatch):
 
 def test_submit_rejects_openai_origin_model_before_network_call(monkeypatch):
     enable_horde(monkeypatch)
+    monkeypatch.setenv("CAPRI_AI_HORDE_ALLOWED_MODELS", "gptoss")
     FakeAsyncClient.calls = []
     monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
     client = aihorde_client.AIHordeClient()
