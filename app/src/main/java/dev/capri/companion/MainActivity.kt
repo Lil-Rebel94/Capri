@@ -1497,25 +1497,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val result = task.optJSONObject("result")
                     buildString {
                         append("Task ").append(task.optString("task_id"))
-                        append("\\nStatus: ").append(task.optString("status"))
-                        append("\\nDescription: ").append(task.optString("description"))
+                        append("\nStatus: ").append(task.optString("status"))
+                        append("\nDescription: ").append(task.optString("description"))
                         if (result == null) {
-                            append("\\nNo research result recorded yet.")
+                            append("\nNo research result recorded yet.")
                         } else {
-                            append("\\nQuery: ").append(result.optString("query"))
-                            append("\\nEvidence status: ").append(result.optString("evidence_status", "unverified"))
-                            append("\\nSource leads: ").append(result.optInt("source_count"))
+                            append("\nQuery: ").append(result.optString("query"))
+                            append("\nEvidence status: ").append(result.optString("evidence_status", "unverified"))
+                            append("\nSource leads: ").append(result.optInt("source_count"))
                             val sources = result.optJSONArray("sources") ?: JSONArray()
                             for (index in 0 until minOf(sources.length(), 5)) {
                                 val source = sources.optJSONObject(index) ?: continue
-                                append("\\n\\n").append(index + 1).append(". ").append(source.optString("title").take(250))
-                                append("\\n").append(source.optString("url").take(1000))
-                                append("\\n").append(source.optString("snippet").take(900))
+                                append("\n\n").append(index + 1).append(". ").append(source.optString("title").take(250))
+                                append("\n").append(source.optString("url").take(1000))
+                                append("\n").append(source.optString("snippet").take(900))
                             }
-                            append("\\n\\nThese are unverified public-source leads, not confirmed facts.")
+                            append("\n\nThese are unverified public-source leads, not confirmed facts.")
                         }
                         val error = task.optString("error", "")
-                        if (error.isNotBlank() && error != "null") append("\\nFailure: ").append(error.take(500))
+                        if (error.isNotBlank() && error != "null") append("\nFailure: ").append(error.take(500))
                     }
                 } else {
                     when (code) {
