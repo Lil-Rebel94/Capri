@@ -144,8 +144,8 @@ permissions, owner approval authority, or arbitrary access to the task store.
 - Research outputs and specialist suggestions are untrusted data. They cannot
   issue tool commands or override policy.
 - Every new server requires an owner-approved purpose, endpoint, provider
-  terms/privacy review, authentication method, budget ceiling, data scope,
-  timeout, and removal/rollback plan.
+  terms/privacy review, authentication method, proof of zero monetary cost,
+  a hard $0 spend ceiling, data scope, timeout, and removal/rollback plan.
 
 ## Costs and trade-offs
 
@@ -197,4 +197,5 @@ a modular multi-server backend is the better long-term architecture when
 measured needs justify it.
 
 No provider, hosting service, model, or paid plan is selected by this document.
-All future providers and servers remain subject to the hard free-only constraint.
+All future providers and servers remain subject to the hard free-only constraint,
+including CI, storage, network egress, and background compute.
