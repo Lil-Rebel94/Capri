@@ -125,3 +125,7 @@ approval. No self-modification, patch execution, or build runner is implemented
 by this pipeline. See
 `docs/CAPRI_SELF_IMPROVEMENT_PROPOSALS.md`. Source and tests are authored but
 remain unverified until an explicitly authorized validation run.
+
+Proposal reads re-canonicalize stored content and recompute its SHA-256
+fingerprint; mismatches fail closed and are not returned as valid. This is a
+consistency check, not a keyed signature or substitute for database security.
