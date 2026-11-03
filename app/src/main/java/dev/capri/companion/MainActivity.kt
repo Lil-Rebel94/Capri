@@ -48,6 +48,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var initiativeOptIn: CheckBox
     private lateinit var initiativeStatus: TextView
     private val initiativeEngine = CapriInitiativeEngine()
+    private val initiativeRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var researchInput: EditText
     private lateinit var researchResults: TextView
     private lateinit var usbStatus: TextView
@@ -982,6 +983,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 failure = "Could not reach the brain. Check the HTTPS address and network connection."
             }
             runOnUiThread {
+            try {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 chatRequestInProgress = false
                 chatInput.isEnabled = true
@@ -1006,6 +1008,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun requestInitiativeCandidate() {
         if (!initiativeOptIn.isChecked) { initiativeStatus.text = "Turn on the opt-in first. Nothing was sent."; return }
         if (chatRequestInProgress) { initiativeStatus.text = "Capri is still answering. Try again afterward."; return }
+        if (!initiativeRequestInProgress.compareAndSet(false, true)) { initiativeStatus.text = "Capri is already checking for a conversation starter."; return }
         val now = System.currentTimeMillis()
         val prefs = getPreferences(MODE_PRIVATE)
         val last = prefs.getLong(KEY_LAST_INITIATIVE_AT, -1L).takeIf { it >= 0 }
@@ -1064,6 +1067,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 persistChatHistory(); renderChatHistory(); prefs.edit().putLong(KEY_LAST_INITIATIVE_AT, createdAt).apply()
                 initiativeStatus.text = "Capri shared a " + selectedCandidate.kind.name.lowercase(Locale.getDefault()).replace('_', ' ') + "."
                 if (speechReady) speech?.speak(selectedCandidate.text, TextToSpeech.QUEUE_ADD, null, "capri-initiative-$createdAt")
+            } finally {
+                initiativeRequestInProgress.set(false)
+            }
             }
         }.start()
     }
