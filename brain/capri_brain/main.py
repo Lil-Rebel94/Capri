@@ -29,6 +29,7 @@ from .worker_runtime import CapriWorker
 from .consent import Reply
 from .consent_store import ConsentStore
 from .initiative import request_initiative_candidate
+from .improvement_proposals import ImprovementProposalStore
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
 MAX_ACTIVE_BACKGROUND_TASKS = 24
@@ -48,6 +49,8 @@ _worker_lock = asyncio.Lock()
 _consent_store: ConsentStore | None = None
 _research_planner_store: ResearchPlannerStore | None = None
 _research_planner_store_path: str | None = None
+_improvement_proposal_store: ImprovementProposalStore | None = None
+_improvement_proposal_store_path: str | None = None
 
 
 def get_task_store() -> CapriTaskStore:
@@ -58,6 +61,20 @@ def get_task_store() -> CapriTaskStore:
         _task_store_path = path
     return _task_store
 
+
+
+
+
+def get_improvement_proposal_store() -> ImprovementProposalStore:
+    global _improvement_proposal_store, _improvement_proposal_store_path
+    path = os.getenv(
+        "CAPRI_IMPROVEMENT_PROPOSALS_DATABASE",
+        "./data/capri_improvement_proposals.sqlite3",
+    )
+    if _improvement_proposal_store is None or _improvement_proposal_store_path != path:
+        _improvement_proposal_store = ImprovementProposalStore(path)
+        _improvement_proposal_store_path = path
+    return _improvement_proposal_store
 
 def get_research_planner_store() -> ResearchPlannerStore:
     global _research_planner_store, _research_planner_store_path
@@ -1220,3 +1237,80 @@ async def generate_initiative_candidate(
     except RuntimeError:
         raise HTTPException(status_code=502, detail="Brain provider returned an invalid initiative response.") from None
     return {"candidate": candidate, "delivery": "client_controlled"}
+
+
+class ImprovementProposalRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    summary: str = Field(min_length=1, max_length=2000)
+    rationale: str = Field(min_length=1, max_length=4000)
+    patch: str = Field(min_length=1, max_length=40000)
+    affected_files: list[str] = Field(min_length=1, max_length=20)
+    evidence: list[str] = Field(default_factory=list, max_length=20)
+    risk: str = Field(min_length=1, max_length=3000)
+    rollback: str = Field(min_length=1, max_length=3000)
+
+
+class ImprovementProposalReviewRequest(BaseModel):
+    status: Literal["declined", "deferred", "withdrawn"]
+
+
+@app.post("/v1/improvement-proposals", status_code=201)
+async def create_improvement_proposal(
+    request: ImprovementProposalRequest,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Save an inert draft for owner review; never applies or approves it."""
+    _require_gateway_token(authorization)
+    try:
+        proposal = get_improvement_proposal_store().create(**request.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    return proposal
+
+
+@app.get("/v1/improvement-proposals")
+async def list_improvement_proposals(
+    limit: int = 30,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    try:
+        proposals = get_improvement_proposal_store().list_recent(limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {
+        "proposals": proposals,
+        "approval_available": False,
+        "patch_application_available": False,
+    }
+
+
+@app.get("/v1/improvement-proposals/{proposal_id}")
+async def read_improvement_proposal(
+    proposal_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    proposal = get_improvement_proposal_store().get(proposal_id)
+    if proposal is None:
+        raise HTTPException(status_code=404, detail="Improvement proposal not found.")
+    return proposal
+
+
+@app.post("/v1/improvement-proposals/{proposal_id}/review")
+async def review_improvement_proposal(
+    proposal_id: str,
+    request: ImprovementProposalReviewRequest,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Record a non-approval owner review outcome only."""
+    _require_gateway_token(authorization)
+    try:
+        proposal = get_improvement_proposal_store().set_review_state(
+            proposal_id, request.status
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    if proposal is None:
+        raise HTTPException(status_code=404, detail="Improvement proposal not found.")
+    return proposal
