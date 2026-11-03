@@ -47,7 +47,7 @@ internal object CapriGatewayClient {
     fun workerAction(endpoint: String, token: String, action: String): Result<Int> = runCatching {
         require(action in setOf("start", "heartbeat", "stop")) { "Unsupported worker action." }
         require(token.isNotBlank()) { "A gateway token is required." }
-        val uri = java.net.URI(endpoint.trimEnd('/') + "/v1/worker/" + action)
+        val uri = java.net.URI(CapriGatewayUrl.base(endpoint) + "/v1/worker/" + action)
         require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
             "A valid HTTPS gateway address is required."
         }
