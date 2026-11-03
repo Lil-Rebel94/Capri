@@ -1397,6 +1397,125 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    private fun queueBackgroundResearch() {
+        val query = researchInput.text.toString().trim()
+        if (query.length !in 2..300) {
+            backgroundResearchStatus.text = "Enter a research query between 2 and 300 characters."
+            return
+        }
+        val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+        if (!cloudWorkerOptIn.isChecked ||
+            !runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)) {
+            backgroundResearchStatus.text = "Turn on Capri's runtime and the separate cloud-worker opt-in first."
+            return
+        }
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved == null) {
+            backgroundResearchStatus.text = "Save the HTTPS gateway token with encrypted device storage before queueing cloud research."
+            return
+        }
+        if (!backgroundGoalRequestInProgress.compareAndSet(false, true)) {
+            backgroundResearchStatus.text = "Another background request is already being submitted."
+            return
+        }
+        backgroundResearchStatus.text = "Queueing public-source research…"
+        Thread {
+            var display = "Background research could not be queued."
+            try {
+                val payload = JSONObject()
+                    .put("description", "Public research: $query".take(500))
+                    .put("kind", "research.search")
+                    .put("input", JSONObject().put("query", query).put("max_results", 5))
+                val (code, body) = goalApiRequest(saved, "POST", "/v1/tasks", payload)
+                if (code == 202) {
+                    val response = JSONObject(body)
+                    val taskId = response.optString("task_id")
+                    if (taskId.matches(Regex("[a-f0-9]{32}"))) {
+                        getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                            .putString(KEY_LAST_BACKGROUND_RESEARCH_TASK_ID, taskId).apply()
+                        display = "Research task queued. Capri can continue while the phone runtime and cloud opt-in remain on.\nID: $taskId"
+                    } else {
+                        display = "The server returned an invalid task receipt. Check the queue before retrying."
+                    }
+                } else {
+                    display = when (code) {
+                        401 -> "The saved gateway token was rejected."
+                        403 -> "Background work is disabled in the server configuration."
+                        409 -> "The cloud worker is not running. Check the runtime and cloud opt-in."
+                        429 -> "The background task queue is full."
+                        503 -> "The brain provider or research search provider is unavailable."
+                        else -> "Research queue request failed (HTTP $code)."
+                    }
+                }
+            } catch (_: Exception) {
+                display = "Could not reach Capri's brain. Check task status before submitting again."
+            } finally {
+                backgroundGoalRequestInProgress.set(false)
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) backgroundResearchStatus.text = display
+            }
+        }.start()
+    }
+
+    private fun checkBackgroundResearch() {
+        val taskId = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+            .getString(KEY_LAST_BACKGROUND_RESEARCH_TASK_ID, null).orEmpty()
+        if (!taskId.matches(Regex("[a-f0-9]{32}"))) {
+            backgroundResearchStatus.text = "No valid background research task ID is saved on this device."
+            return
+        }
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved == null) {
+            backgroundResearchStatus.text = "Save the HTTPS gateway token with encrypted device storage to check cloud research."
+            return
+        }
+        backgroundResearchStatus.text = "Checking background research…"
+        Thread {
+            var display = "Could not retrieve background research status."
+            try {
+                val (code, body) = goalApiRequest(saved, "GET", "/v1/tasks/$taskId")
+                if (code in 200..299) {
+                    val task = JSONObject(body)
+                    val status = task.optString("status")
+                    display = buildString {
+                        append("Research status: ").append(status)
+                        if (status == "completed") {
+                            val result = task.optJSONObject("result")
+                            val sources = result?.optJSONArray("sources") ?: JSONArray()
+                            append("\n").append(sources.length()).append(" unverified public source lead(s).")
+                            append("\nTreat these as leads, not verified facts.")
+                            for (index in 0 until minOf(sources.length(), 5)) {
+                                val source = sources.optJSONObject(index) ?: continue
+                                append("\n\n").append(index + 1).append(". ")
+                                    .append(source.optString("title").take(180))
+                                append("\n").append(source.optString("snippet").take(300))
+                                append("\n").append(source.optString("url").take(500))
+                            }
+                        } else if (status == "failed") {
+                            append("\nFailure: ").append(task.optString("error").take(300))
+                        } else if (status == "cancelled") {
+                            append("\nThis task was cancelled.")
+                        } else {
+                            append("\nCapri will continue processing while the runtime and cloud worker remain enabled.")
+                        }
+                    }
+                } else {
+                    display = when (code) {
+                        401 -> "The saved gateway token was rejected."
+                        404 -> "That background research task was not found."
+                        else -> "Research status request failed (HTTP $code)."
+                    }
+                }
+            } catch (_: Exception) {
+                display = "Could not reach Capri's brain to check research status."
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) backgroundResearchStatus.text = display
+            }
+        }.start()
+    }
+
     private fun submitBackgroundGoal() {
         val goal = backgroundGoalInput.text.toString().trim()
         if (goal.isEmpty() || goal.length > 4000) {
