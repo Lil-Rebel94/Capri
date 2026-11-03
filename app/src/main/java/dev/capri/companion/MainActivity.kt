@@ -52,6 +52,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var initiativeOptIn: CheckBox
     private lateinit var initiativeStatus: TextView
     private lateinit var runtimeStatusText: TextView
+    private lateinit var cloudWorkerOptIn: CheckBox
+    private lateinit var cloudWorkerStatus: TextView
     private var runtimeServiceBound = false
     private var runtimeServiceConfirmedAlive = false
     private val runtimeServiceConnection = object : ServiceConnection {
@@ -260,6 +262,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 runtimeStatusText.text = "Capri runtime shutdown requested."
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+        cloudWorkerOptIn = CheckBox(this).apply {
+            text = "Allow cloud background work while Capri runtime is on"
+            isChecked = runtimePrefs.getBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, false)
+            setOnCheckedChangeListener { _, checked ->
+                runtimePrefs.edit().putBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, checked).apply()
+                val runtimeOn = runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+                if (runtimeOn) {
+                    val action = if (checked) CapriRuntimeService.ACTION_SYNC_CLOUD_WORKER
+                        else CapriRuntimeService.ACTION_STOP_CLOUD_WORKER
+                    startService(Intent(this@MainActivity, CapriRuntimeService::class.java).setAction(action))
+                }
+                refreshCloudWorkerStatus()
+            }
+        }
+        content.addView(cloudWorkerOptIn)
+        cloudWorkerStatus = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, padding / 4, 0, padding / 2)
+        }
+        content.addView(cloudWorkerStatus)
+        refreshCloudWorkerStatus()
         content.addView(Button(this).apply {
             text = "Owner approvals"
             setOnClickListener { startActivity(Intent(this@MainActivity, CapriApprovalActivity::class.java)) }
@@ -327,6 +351,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         gatewayPrefs.edit().putString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, encrypted).apply()
                     }.onSuccess {
                         chatStatus.text = "Gateway token saved encrypted with an Android Keystore-backed key."
+                    if (runtimePrefs.getBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, false) &&
+                        runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)) {
+                        startService(Intent(this@MainActivity, CapriRuntimeService::class.java)
+                            .setAction(CapriRuntimeService.ACTION_SYNC_CLOUD_WORKER))
+                    }
+                    refreshCloudWorkerStatus()
                     }.onFailure {
                         chatStatus.text = "Could not securely save the token. It remains available for this session only."
                     }
@@ -351,6 +381,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 } else {
                     gatewayPrefs.edit().putString(CapriGatewayCredentials.KEY_URL, endpoint).apply()
                     chatStatus.text = "Brain address saved on this device. Gateway token storage follows your encrypted-storage choice."
+                    if (runtimePrefs.getBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, false) &&
+                        runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)) {
+                        startService(Intent(this@MainActivity, CapriRuntimeService::class.java)
+                            .setAction(CapriRuntimeService.ACTION_SYNC_CLOUD_WORKER))
+                    }
+                    refreshCloudWorkerStatus()
                 }
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -975,6 +1011,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun refreshCloudWorkerStatus() {
+        if (!::cloudWorkerStatus.isInitialized || !::cloudWorkerOptIn.isInitialized) return
+        val state = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+        val runtimeOn = state.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+        val hasSavedCredentials = CapriGatewayCredentials.readSaved(this) != null
+        cloudWorkerStatus.text = when {
+            !cloudWorkerOptIn.isChecked -> "Cloud worker is off. This is separate from conversation-starter preferences."
+            !hasSavedCredentials -> "Cloud work is opted in but waiting for a saved encrypted HTTPS gateway token."
+            !runtimeOn -> "Cloud work is opted in and will start when Capri's phone runtime is powered on."
+            else -> "Cloud work is enabled. The phone renews a 90-second server lease; lost heartbeats stop remote work."
+        }
+    }
+
     private fun refreshRuntimeStatus() {
         val state = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
         val desiredOn = state.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
@@ -1008,6 +1057,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onResume() {
         super.onResume()
         refreshRuntimeStatus()
+        refreshCloudWorkerStatus()
         if (!listeningReceiverRegistered) {
             val filter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
             if (android.os.Build.VERSION.SDK_INT >= 33) {
