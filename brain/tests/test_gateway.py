@@ -506,3 +506,20 @@ def test_background_task_submission_rejected_when_worker_is_off(monkeypatch, tmp
             },
         )
     assert response.status_code == 409
+
+
+def test_worker_stops_after_heartbeat_lease_expires(monkeypatch, tmp_path):
+    import time
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_WORKER_ENABLED", "true")
+    monkeypatch.setenv("CAPRI_SUPERVISOR_INTERVAL", "0.05")
+    monkeypatch.setattr(main, "WORKER_HEARTBEAT_TIMEOUT_SECONDS", 0.15)
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "worker-lease-expiry.db"))
+    headers = {"Authorization": "Bearer test-gateway-secret"}
+    with TestClient(main.app) as client:
+        started = client.post("/v1/worker/start", headers=headers)
+        assert started.status_code == 200
+        time.sleep(0.35)
+        status = client.get("/v1/status", headers=headers)
+        assert status.status_code == 200
+        assert status.json()["background_worker_running"] is False
