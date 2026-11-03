@@ -361,6 +361,28 @@ class CapriTaskStore:
             db.commit()
         return self._decode(row)
 
+    def cancel_active_tasks(self, *, reason: str = "Background work stopped by owner.") -> int:
+        """Cancel every pending/running task when the owner disables background work."""
+        now = self.clock()
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            active = db.execute(
+                "SELECT task_id, attempts FROM tasks WHERE status IN ('pending','running')"
+            ).fetchall()
+            db.execute(
+                """UPDATE tasks SET status='cancelled', lease_owner=NULL, lease_until=NULL,
+                   updated_at=? WHERE status IN ('pending','running')""",
+                (now,),
+            )
+            for item in active:
+                db.execute(
+                    """UPDATE task_attempts SET finished_at=?, outcome='cancelled', error=?
+                       WHERE task_id=? AND attempt_number=? AND finished_at IS NULL""",
+                    (now, reason[:1000], item['task_id'], item['attempts']),
+                )
+            db.commit()
+        return len(active)
+
     def get(self, task_id: str) -> CapriTask | None:
         with closing(self._connect()) as db:
             row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
