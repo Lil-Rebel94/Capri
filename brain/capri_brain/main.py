@@ -410,6 +410,22 @@ async def read_task(
     return _task_public(task)
 
 
+@app.post('/v1/tasks/{task_id}/cancel')
+async def cancel_task(
+    task_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Let the authenticated owner cancel one pending or running task."""
+    _require_gateway_token(authorization)
+    try:
+        task = get_task_store().cancel(task_id)
+    except ValueError as exc:
+        if get_task_store().get(task_id) is None:
+            raise HTTPException(status_code=404, detail='Task not found.') from None
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    return _task_public(task)
+
+
 async def _research_search(task_input: dict[str, Any]) -> dict[str, Any]:
     query = task_input.get("query")
     max_results = task_input.get("max_results", 5)
