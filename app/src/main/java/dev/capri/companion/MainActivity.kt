@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ComponentName
+import android.content.ServiceConnection
+import android.os.IBinder
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.app.PendingIntent
@@ -49,6 +52,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var initiativeOptIn: CheckBox
     private lateinit var initiativeStatus: TextView
     private lateinit var runtimeStatusText: TextView
+    private var runtimeServiceBound = false
+    private var runtimeServiceConfirmedAlive = false
+    private val runtimeServiceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            val local = binder as? CapriRuntimeService.RuntimeBinder
+            runtimeServiceConfirmedAlive = local?.isServiceAlive() == true
+            runtimeServiceBound = true
+            refreshRuntimeStatus()
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            runtimeServiceConfirmedAlive = false
+            runtimeServiceBound = false
+            refreshRuntimeStatus()
+        }
+
+        override fun onBindingDied(name: ComponentName?) {
+            runtimeServiceConfirmedAlive = false
+            runtimeServiceBound = false
+            refreshRuntimeStatus()
+        }
+
+        override fun onNullBinding(name: ComponentName?) {
+            runtimeServiceConfirmedAlive = false
+            runtimeServiceBound = false
+            refreshRuntimeStatus()
+        }
+    }
     private val initiativeEngine = CapriInitiativeEngine()
     // Persistent initiative scheduling belongs to CapriRuntimeService, not this Activity.
     private val initiativeRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -953,9 +984,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val lastRecordedActive = state.getBoolean(CapriRuntimeService.KEY_ACTIVE, false)
         runtimeStatusText.text = when {
             !desiredOn -> "Capri runtime is set to off."
-            lastRecordedActive -> "Capri runtime was last recorded active. Android service liveness is not yet verified."
+            runtimeServiceBound && runtimeServiceConfirmedAlive -> "Capri Android runtime service is confirmed alive."
+            lastRecordedActive -> "Capri runtime was last recorded active. Live service connection is not confirmed."
             else -> "Capri runtime is set to on, but is not currently recorded active."
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        runtimeServiceBound = bindService(
+            Intent(this, CapriRuntimeService::class.java),
+            runtimeServiceConnection,
+            0
+        )
+    }
+
+    override fun onStop() {
+        if (runtimeServiceBound) {
+            unbindService(runtimeServiceConnection)
+            runtimeServiceBound = false
+        }
+        runtimeServiceConfirmedAlive = false
+        super.onStop()
     }
 
     override fun onResume() {
