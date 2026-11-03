@@ -41,6 +41,25 @@ class CapriOwnerApprovalStoreCodecTest {
         assertEquals(CapriOwnerApprovalState.AWAITING_OWNER_DECISION, restored.state)
     }
 
+    @Test fun fullReviewDetailsAndHashSurvivePersistence() {
+        val detailed = request.copy(
+            detailText = "diff --git a/brain/main.py b/brain/main.py\\n+new guarded route",
+            contentHash = "b".repeat(64)
+        )
+        val record = requireNotNull(CapriOwnerApprovalCoordinator.create(detailed))
+        val restored = CapriOwnerApprovalStore.decode(
+            CapriOwnerApprovalStore.encode(listOf(record))
+        ).single()
+        assertEquals(detailed, restored.request)
+    }
+
+    @Test fun legacyRecordWithoutNewFieldsRestoresWithEmptyDetails() {
+        val legacy = """[{"request_id":"request_0002","resource":"Bluetooth sensor","operation":"USE","rationale":"Read sensor metadata","scope":"Metadata only","risk_summary":"Read-only","created_at":1000,"state":"AWAITING_OWNER_DECISION","deferred_at":null,"remind_at":null}]"""
+        val restored = CapriOwnerApprovalStore.decode(legacy).single()
+        assertEquals("", restored.request.detailText)
+        assertEquals("", restored.request.contentHash)
+    }
+
     @Test fun declinedRequestRemainsDeclined() {
         val record = requireNotNull(CapriOwnerApprovalCoordinator.create(request))
         val declined = requireNotNull(
