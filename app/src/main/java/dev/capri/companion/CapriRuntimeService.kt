@@ -31,6 +31,7 @@ class CapriRuntimeService : Service() {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putBoolean(KEY_DESIRED_ON, false)
                     .putBoolean(KEY_ACTIVE, false)
+                    .remove(KEY_LAST_DIRECTED_INTERACTION_AT)
                     .apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
