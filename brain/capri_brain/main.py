@@ -23,6 +23,7 @@ from .task_runtime import CapriTaskStore
 from .worker_runtime import CapriWorker
 from .consent import Reply
 from .consent_store import ConsentStore
+from .initiative import request_initiative_candidate
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
 _task_store: CapriTaskStore | None = None
@@ -713,3 +714,50 @@ async def cancel_goal(
     _require_gateway_token(authorization)
     tasks = get_task_store().cancel_goal(goal_id)
     return _goal_public(goal_id, tasks, get_task_store().get_goal(goal_id))
+
+
+class InitiativeRequest(BaseModel):
+    """On-demand request for one optional, context-grounded opener."""
+    messages: list[ChatMessage] = Field(min_length=1, max_length=30)
+    capri_memory: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("capri_memory")
+    @classmethod
+    def validate_initiative_memory(cls, notes: list[str]) -> list[str]:
+        if any(len(note) > 1000 for note in notes):
+            raise ValueError("Each memory note must be 1000 characters or fewer.")
+        return notes
+
+
+@app.post("/v1/initiative-candidate")
+async def generate_initiative_candidate(
+    request: InitiativeRequest,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Generate at most one suggestion; never sends or speaks it automatically."""
+    _require_gateway_token(authorization)
+    base_url = os.getenv("CAPRI_UPSTREAM_BASE_URL", "").strip().rstrip("/")
+    api_key = os.getenv("CAPRI_UPSTREAM_API_KEY", "").strip()
+    model = os.getenv("CAPRI_UPSTREAM_MODEL", "").strip()
+    if not base_url or not api_key or not model:
+        raise HTTPException(status_code=503, detail="Brain provider is not configured.")
+    try:
+        candidate = await request_initiative_candidate(
+            base_url=base_url,
+            api_key=api_key,
+            model=model,
+            system_prompt=build_system_prompt("NATURAL"),
+            messages=[
+                message.model_dump()
+                for message in request.messages
+                if message.role != "system"
+            ],
+            memories=request.capri_memory,
+        )
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="Brain provider timed out.") from None
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="Brain provider could not be reached.") from None
+    except RuntimeError:
+        raise HTTPException(status_code=502, detail="Brain provider returned an invalid initiative response.") from None
+    return {"candidate": candidate, "delivery": "client_controlled"}
