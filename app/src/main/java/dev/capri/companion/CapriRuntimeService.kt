@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import java.util.concurrent.Executors
 
 /**
  * Visible, user-started runtime process for Capri's non-microphone core.
@@ -17,6 +18,8 @@ import android.os.IBinder
  * It does not yet run inference, poll the network, capture sensors, or listen.
  */
 class CapriRuntimeService : Service() {
+    private val gatewayExecutor = Executors.newSingleThreadExecutor()
+    @Volatile private var gatewayStatus = "Gateway check pending"
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
@@ -39,6 +42,7 @@ class CapriRuntimeService : Service() {
                     .putBoolean(KEY_DESIRED_ON, true)
                     .putBoolean(KEY_ACTIVE, true)
                     .apply()
+                checkSavedGateway()
                 return START_STICKY
             }
             null -> {
@@ -49,6 +53,7 @@ class CapriRuntimeService : Service() {
                 }
                 startForeground(NOTIFICATION_ID, buildNotification())
                 state.edit().putBoolean(KEY_ACTIVE, true).apply()
+                checkSavedGateway()
                 return START_STICKY
             }
             else -> return START_NOT_STICKY
@@ -82,14 +87,36 @@ class CapriRuntimeService : Service() {
         }
         return builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Capri runtime is on")
-            .setContentText("Capri's core runtime is active. Microphone access is separate.")
+            .setContentText("Capri core is active. $gatewayStatus. Microphone access is separate.")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
             .build()
     }
 
+    private fun checkSavedGateway() {
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved == null) {
+            gatewayStatus = "No persistent gateway credentials"
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+            return
+        }
+        gatewayStatus = "Checking brain gateway"
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+        gatewayExecutor.execute {
+            val result = CapriGatewayClient.checkStatus(saved.endpoint, saved.token)
+            gatewayStatus = result.fold(
+                { code -> if (code in 200..299) "Brain gateway connected" else "Gateway returned HTTP $code" },
+                { "Brain gateway unavailable" }
+            )
+            if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_DESIRED_ON, false)) {
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+            }
+        }
+    }
+
     override fun onDestroy() {
+        gatewayExecutor.shutdownNow()
         // Preserve the owner's desired-on state so START_STICKY can restore the service.
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
         super.onDestroy()
