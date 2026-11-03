@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.Binder
 import java.util.concurrent.Executors
 
 /**
@@ -18,10 +19,20 @@ import java.util.concurrent.Executors
  * It does not yet run inference, poll the network, capture sensors, or listen.
  */
 class CapriRuntimeService : Service() {
+    inner class RuntimeBinder : Binder() {
+        fun isServiceAlive(): Boolean = this@CapriRuntimeService.isRuntimeAlive
+    }
+
+    @Volatile private var isRuntimeAlive = false
+    private val runtimeBinder = RuntimeBinder()
+
+    override fun onBind(intent: Intent?): IBinder = runtimeBinder
+
     private val gatewayExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var gatewayStatus = "Gateway check pending"
     override fun onCreate() {
         super.onCreate()
+        isRuntimeAlive = true
         createNotificationChannel()
     }
 
@@ -129,13 +140,12 @@ class CapriRuntimeService : Service() {
     }
 
     override fun onDestroy() {
+        isRuntimeAlive = false
         gatewayExecutor.shutdownNow()
         // Preserve the owner's desired-on state so START_STICKY can restore the service.
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
         super.onDestroy()
     }
-
-    override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
         const val ACTION_START = "dev.capri.companion.RUNTIME_START"
