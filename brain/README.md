@@ -129,6 +129,11 @@ remain unverified until an explicitly authorized validation run.
 Proposal reads re-canonicalize stored content and recompute its SHA-256
 fingerprint; mismatches fail closed and are not returned as valid. This is a
 consistency check, not a keyed signature or substitute for database security.
+The Android proposal browser also recomputes each proposal's canonical SHA-256
+fingerprint locally before showing it. It rejects mismatches and unexpected
+record fields; biometric review binds the complete visible packet but does not
+apply the patch or change the server-side proposal state.
+
 
 The Android app now includes a read-only proposal browser. It retrieves proposal
 lists and complete records over HTTPS using the explicitly remembered encrypted
