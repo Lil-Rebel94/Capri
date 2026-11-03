@@ -74,3 +74,14 @@ The task ledger supports leases and recovery after worker interruption. This is 
 Every worker claim is recorded as an attempt. Successes, failures, expired leases, and cancellations remain in ordered history; retries do not erase earlier evidence. A failed task stays failed until an explicit recovery decision requeues it. `requeue_failed` requires a non-empty diagnosis and a changed payload. Attempt rows persist a SHA-256 strategy fingerprint; callers can provide a stable `strategy_key` to identify the approach independently of prompt/parameter edits. The integrated retry policy rejects a strategy after two failed attempts, even if superficial payload details change. A genuinely different strategy can still be attempted. Existing databases are upgraded additively when the task store initializes. The authenticated `GET /v1/tasks/{task_id}/attempts` endpoint exposes the history.
 
 The retry cap is a bounded policy primitive, not semantic proof that two differently named strategies are truly different. Capri must not use cosmetic strategy labels to evade the limit. This remains an explicit diagnosis-backed retry API, not an autonomous diagnosis engine: Capri does not yet interpret evidence, generate workarounds, schedule regression tests, or automatically run the recovery cycle. Those capabilities must be connected and validated before the project can claim autonomous failure recovery.
+
+
+### Durable owner-consent API
+
+The gateway now persists action-bound consent prompts in a separate SQLite database (`CAPRI_CONSENT_DATABASE`, default `./data/capri_consent.sqlite3`):
+
+- `POST /v1/consent` creates a pending request with exact action, target, capability, target-presence, frequent-device, and covert-mode fields.
+- `POST /v1/consent/{request_id}/reply` records `yes`, `no`, or `later`; `later` accepts only a 30–60 minute reminder delay.
+- `GET /v1/consent/{request_id}` retrieves the persisted request state.
+
+All routes require the gateway bearer token. A `yes` remains pending fingerprint verification; the gateway does not accept a client boolean as biometric proof. Android OS biometric integration, signed/attested approval handoff, reminder scheduling, and action-broker execution are still outstanding. This API records workflow state and does not itself authorize device operations.
