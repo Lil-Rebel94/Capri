@@ -654,7 +654,7 @@ async def _run_research_planning_cycle() -> None:
                     (cycle["agenda"]["agenda_id"] + ":" + normalized_topic).encode("utf-8")
                 ).hexdigest()
                 try:
-                    task, created = await asyncio.to_thread(
+                    enqueue_future = asyncio.create_task(asyncio.to_thread(
                         task_store.enqueue_research_task,
                         agenda_id=cycle["agenda"]["agenda_id"],
                         cycle_id=cycle["cycle_id"],
@@ -664,14 +664,27 @@ async def _run_research_planning_cycle() -> None:
                         max_active_tasks=MAX_ACTIVE_BACKGROUND_TASKS,
                         max_agenda_active_tasks=cycle["agenda"]["max_active"],
                         max_daily_tasks=cycle["agenda"]["max_daily"],
-                    )
+                    ))
+                    try:
+                        task, created = await asyncio.shield(enqueue_future)
+                    except asyncio.CancelledError:
+                        # Cancelling asyncio.to_thread does not stop its thread.
+                        # Wait for the durable enqueue to finish, then cancel any
+                        # newly created row before allowing worker shutdown to return.
+                        try:
+                            task, created = await enqueue_future
+                            if created and task.status in {"pending", "running"}:
+                                task_store.cancel(task.task_id)
+                        except Exception:
+                            logger.exception("Could not reconcile research enqueue during cancellation")
+                        raise
                     if created:
                         inflight_created_task_id = task.task_id
                     current_agenda = planner.get_agenda()
                     if (current_agenda is None or not current_agenda["active"]
                             or current_agenda["revision"] != cycle["agenda"]["revision"]):
                         if created and task.status in {"pending", "running"}:
-                            await asyncio.to_thread(task_store.cancel, task.task_id)
+                            task_store.cancel(task.task_id)
                         inflight_created_task_id = None
                         outcome = "paused"
                         break
@@ -716,7 +729,7 @@ async def _run_research_planning_cycle() -> None:
             outcome = "interrupted"
             if inflight_created_task_id is not None:
                 try:
-                    await asyncio.to_thread(task_store.cancel, inflight_created_task_id)
+                    task_store.cancel(inflight_created_task_id)
                 except ValueError:
                     pass
             planner.finish_cycle(cycle["cycle_id"], outcome)
