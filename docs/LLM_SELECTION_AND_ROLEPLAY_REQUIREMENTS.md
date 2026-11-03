@@ -32,14 +32,14 @@ Adult roleplay must involve adults and consensual fictional participation. Respe
 
 ## Decision process
 
-- Keep the current OpenAI-compatible gateway and make model choice configurable server-side.
+- Keep Capri's gateway vendor-neutral and make model choice configurable server-side. Do not depend on OpenAI models, services, accounts, SDKs, or infrastructure. A generic chat-completions wire format is only a transport convention, not a model/provider dependency.
 - Build a repeatable evaluation set from Capri's approved character charter, adult-roleplay examples, long-context memory tasks, reasoning/coding tasks, and consent-bound tool scenarios.
 - Run the same prompts against candidates; record refusals, quality, hallucinations, latency, memory adherence, and cost.
 - Test privacy/retention and license terms before sending private project context to any hosted provider.
 - Select a primary and a genuinely usable fallback. Re-evaluate when a materially better model/version appears.
 - Record evidence and trade-offs in this file before changing the production model.
 
-No candidate has yet been evaluated or selected under this process.
+No candidate has yet been evaluated or selected under this process. Current free adult-content-capable research candidates are documented in `docs/FREE_NSFW_INFERENCE_SERVERS.md`; neither is enabled.
 
 ## Hard free-only requirement
 
@@ -65,3 +65,12 @@ and share only the minimum task context. Fallback providers must be explicitly
 configured and evaluated. Parallel calls are optional and task-specific because
 they increase latency, resource use, and data disclosure. See
 `docs/MULTI_SERVER_ARCHITECTURE.md` for the proposed topology and rollout.
+
+
+## Provider independence requirement
+
+Capri is a separate project and must not use OpenAI products or infrastructure.
+The gateway implementation should use a small internal provider-adapter interface
+and direct HTTP clients, not vendor SDKs. Provider-specific request formats belong
+inside adapters. Do not describe a generic compatible protocol as a dependency
+on the company whose format it resembles.
