@@ -29,7 +29,7 @@ from .worker_runtime import CapriWorker
 from .consent import Reply
 from .consent_store import ConsentStore
 from .initiative import request_initiative_candidate
-from .improvement_proposals import ImprovementProposalStore
+from .improvement_proposals import ImprovementProposalStore, ProposalIntegrityError
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
 MAX_ACTIVE_BACKGROUND_TASKS = 24
@@ -1278,6 +1278,9 @@ async def list_improvement_proposals(
         proposals = get_improvement_proposal_store().list_recent(limit=limit)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+    except ProposalIntegrityError:
+        logger.exception("Improvement proposal integrity check failed during list")
+        raise HTTPException(status_code=500, detail="Stored proposal integrity check failed.") from None
     return {
         "proposals": proposals,
         "approval_available": False,
@@ -1291,7 +1294,11 @@ async def read_improvement_proposal(
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     _require_gateway_token(authorization)
-    proposal = get_improvement_proposal_store().get(proposal_id)
+    try:
+        proposal = get_improvement_proposal_store().get(proposal_id)
+    except ProposalIntegrityError:
+        logger.exception("Improvement proposal integrity check failed during read")
+        raise HTTPException(status_code=500, detail="Stored proposal integrity check failed.") from None
     if proposal is None:
         raise HTTPException(status_code=404, detail="Improvement proposal not found.")
     return proposal
