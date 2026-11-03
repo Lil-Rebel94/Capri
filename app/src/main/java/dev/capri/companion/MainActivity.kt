@@ -251,8 +251,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         if (!gatewayPrefs.contains(CapriGatewayCredentials.KEY_REMEMBER)) {
-            val remembered = legacyGatewayPrefs.getBoolean(CapriGatewayCredentials.KEY_REMEMBER, false)
-            val encrypted = legacyGatewayPrefs.getString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, null)
+            val remembered = legacyGatewayPrefs.getBoolean(KEY_REMEMBER_GATEWAY_TOKEN, false)
+            val encrypted = legacyGatewayPrefs.getString(KEY_ENCRYPTED_GATEWAY_TOKEN, null)
             gatewayPrefs.edit().putBoolean(CapriGatewayCredentials.KEY_REMEMBER, remembered).apply()
             if (remembered && !encrypted.isNullOrBlank()) gatewayPrefs.edit().putString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, encrypted).apply()
         }
@@ -271,16 +271,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(gatewayTokenInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         rememberGatewayToken = CheckBox(this).apply {
             text = "Remember gateway token encrypted on this device"
-            isChecked = gatewayPrefs.getBoolean(KEY_REMEMBER_GATEWAY_TOKEN, false)
+            isChecked = gatewayPrefs.getBoolean(CapriGatewayCredentials.KEY_REMEMBER, false)
             if (isChecked) {
-                val encrypted = gatewayPrefs.getString(KEY_ENCRYPTED_GATEWAY_TOKEN, null)
+                val encrypted = gatewayPrefs.getString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, null)
                 if (!encrypted.isNullOrBlank()) {
                     gatewayTokenInput.setText(runCatching { CapriChatCipher.decrypt(encrypted, "gateway") }.getOrDefault(""))
                 }
             }
             setOnCheckedChangeListener { _, checked ->
-                gatewayPrefs.edit().putBoolean(KEY_REMEMBER_GATEWAY_TOKEN, checked).apply()
-                if (!checked) gatewayPrefs.edit().remove(KEY_ENCRYPTED_GATEWAY_TOKEN).apply()
+                gatewayPrefs.edit().putBoolean(CapriGatewayCredentials.KEY_REMEMBER, checked).apply()
+                if (!checked) gatewayPrefs.edit().remove(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN).apply()
             }
         }
         content.addView(rememberGatewayToken)
@@ -295,7 +295,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 } else {
                     runCatching {
                         val encrypted = CapriChatCipher.encrypt(token, "gateway")
-                        gatewayPrefs.edit().putString(KEY_ENCRYPTED_GATEWAY_TOKEN, encrypted).apply()
+                        gatewayPrefs.edit().putString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, encrypted).apply()
                     }.onSuccess {
                         chatStatus.text = "Gateway token saved encrypted with an Android Keystore-backed key."
                     }.onFailure {
@@ -307,7 +307,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Forget saved gateway token"
             setOnClickListener {
-                gatewayPrefs.edit().remove(KEY_ENCRYPTED_GATEWAY_TOKEN).putBoolean(KEY_REMEMBER_GATEWAY_TOKEN, false).apply()
+                gatewayPrefs.edit().remove(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN).putBoolean(CapriGatewayCredentials.KEY_REMEMBER, false).apply()
                 rememberGatewayToken.isChecked = false
                 gatewayTokenInput.text.clear()
                 chatStatus.text = "Saved gateway token cleared from this device."
