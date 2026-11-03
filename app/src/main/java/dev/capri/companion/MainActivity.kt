@@ -31,6 +31,7 @@ import java.util.Date
 import java.util.Locale
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.ByteArrayOutputStream
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var sampleText: TextView
@@ -1365,6 +1366,184 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    private fun submitBackgroundGoal() {
+        val goal = backgroundGoalInput.text.toString().trim()
+        if (goal.isEmpty() || goal.length > 4000) {
+            backgroundGoalStatus.text = "Enter a goal between 1 and 4,000 characters."
+            return
+        }
+        val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+        if (!cloudWorkerOptIn.isChecked ||
+            !runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)) {
+            backgroundGoalStatus.text = "Turn on Capri's runtime and the separate cloud-worker opt-in first."
+            return
+        }
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved == null) {
+            backgroundGoalStatus.text = "Save the HTTPS gateway token with encrypted device storage before queueing cloud work."
+            return
+        }
+        backgroundGoalStatus.text = "Capri's brain is planning a bounded sequence of reasoning steps…"
+        Thread {
+            var display = "The background goal could not be queued."
+            try {
+                val (code, body) = goalApiRequest(saved, "POST", "/v1/goals", JSONObject().put("goal", goal))
+                if (code == 202) {
+                    val response = JSONObject(body)
+                    val goalId = response.optString("goal_id")
+                    val count = response.optInt("task_count", 0)
+                    if (goalId.matches(Regex("[a-f0-9]{32}")) && count in 1..8) {
+                        getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                            .putString(KEY_LAST_BACKGROUND_GOAL_ID, goalId).apply()
+                        display = "Goal queued. Capri created $count bounded reasoning step(s).\nID: $goalId\nUse Check background goal to inspect progress."
+                    } else {
+                        display = "The brain returned an invalid goal receipt. Check the server queue before retrying."
+                    }
+                } else {
+                    val detail = runCatching { JSONObject(body).optString("detail") }.getOrDefault("")
+                    display = when (code) {
+                        401 -> "The saved gateway token was rejected."
+                        403 -> "Background work is disabled in the server configuration."
+                        409 -> "The cloud worker is not running. Check the runtime and cloud opt-in."
+                        429 -> "The background queue is full. Let current work finish before adding another goal."
+                        503 -> "The brain provider is not configured."
+                        else -> "Goal queue request failed (HTTP $code). ${detail.take(180)}"
+                    }.trim()
+                }
+            } catch (_: Exception) {
+                display = "Could not reach Capri's brain. Any submitted request may need a status check before retrying."
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) backgroundGoalStatus.text = display
+            }
+        }.start()
+    }
+
+    private fun checkBackgroundGoal() {
+        val goalId = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+            .getString(KEY_LAST_BACKGROUND_GOAL_ID, null).orEmpty()
+        if (!goalId.matches(Regex("[a-f0-9]{32}"))) {
+            backgroundGoalStatus.text = "No valid background goal ID is saved on this device."
+            return
+        }
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved == null) {
+            backgroundGoalStatus.text = "Save the HTTPS gateway token with encrypted device storage to check cloud work."
+            return
+        }
+        backgroundGoalStatus.text = "Checking Capri's background goal…"
+        Thread {
+            var display = "Could not retrieve background goal status."
+            try {
+                val (code, body) = goalApiRequest(saved, "GET", "/v1/goals/$goalId")
+                if (code in 200..299) {
+                    val result = JSONObject(body)
+                    val evaluation = result.optJSONObject("evaluation")
+                    display = buildString {
+                        append("Goal status: ").append(result.optString("status")).append('\n')
+                        append("Steps: ").append(result.optInt("completed")).append('/')
+                            .append(result.optInt("task_count")).append(" completed; ")
+                            .append(result.optInt("running")).append(" running; ")
+                            .append(result.optInt("pending")).append(" pending; ")
+                            .append(result.optInt("failed")).append(" failed.")
+                        if (evaluation != null) {
+                            append("\nAssessment: ").append(evaluation.optString("outcome"))
+                            append("\n").append(evaluation.optString("summary").take(500))
+                        }
+                    }
+                } else {
+                    display = when (code) {
+                        401 -> "The saved gateway token was rejected."
+                        404 -> "That background goal was not found on the server."
+                        else -> "Goal status request failed (HTTP $code)."
+                    }
+                }
+            } catch (_: Exception) {
+                display = "Could not reach Capri's brain to check goal status."
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) backgroundGoalStatus.text = display
+            }
+        }.start()
+    }
+
+    private fun cancelBackgroundGoal() {
+        val goalId = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+            .getString(KEY_LAST_BACKGROUND_GOAL_ID, null).orEmpty()
+        if (!goalId.matches(Regex("[a-f0-9]{32}"))) {
+            backgroundGoalStatus.text = "No valid background goal ID is saved on this device."
+            return
+        }
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved == null) {
+            backgroundGoalStatus.text = "Save the HTTPS gateway token with encrypted device storage to cancel cloud work."
+            return
+        }
+        backgroundGoalStatus.text = "Requesting cancellation…"
+        Thread {
+            var display = "Could not cancel the background goal."
+            try {
+                val (code, body) = goalApiRequest(saved, "POST", "/v1/goals/$goalId/cancel")
+                display = if (code in 200..299) {
+                    "Goal cancellation recorded. Current server status: ${JSONObject(body).optString("status")}."
+                } else {
+                    when (code) {
+                        401 -> "The saved gateway token was rejected."
+                        404 -> "That background goal was not found."
+                        else -> "Goal cancellation failed (HTTP $code)."
+                    }
+                }
+            } catch (_: Exception) {
+                display = "Could not reach Capri's brain to cancel the goal."
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) backgroundGoalStatus.text = display
+            }
+        }.start()
+    }
+
+    private fun goalApiRequest(
+        saved: CapriGatewayCredentials.Saved,
+        method: String,
+        path: String,
+        payload: JSONObject? = null
+    ): Pair<Int, String> {
+        val uri = java.net.URI(saved.endpoint.trimEnd('/') + path)
+        require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank())
+        val connection = (URL(uri.toASCIIString()).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 10_000
+            readTimeout = 95_000
+            instanceFollowRedirects = false
+            setRequestProperty("Authorization", "Bearer ${saved.token}")
+            setRequestProperty("Accept", "application/json")
+            if (payload != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        try {
+            if (payload != null) {
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                while (output.size() < 32_768) {
+                    val count = input.read(buffer, 0, minOf(buffer.size, 32_768 - output.size()))
+                    if (count <= 0) break
+                    output.write(buffer, 0, count)
+                }
+                output.toString("UTF-8")
+            }.orEmpty()
+            return code to body
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun runResearchSearch() {
         if (chatRequestInProgress) {
             researchResults.text = "Capri is still answering. Try again in a moment."
@@ -1562,6 +1741,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_CHAT_HISTORY = "recent_conversation"
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
+        const val KEY_LAST_BACKGROUND_GOAL_ID = "last_background_goal_id"
         const val KEY_MEMORIES = "explicit_notes"
         const val MAX_MEMORIES = 50
     }
