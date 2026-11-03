@@ -6,6 +6,7 @@ on the server; never embed upstream API keys in the Android APK.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import hmac
 import json
 import logging
@@ -252,7 +253,22 @@ class ResearchAgendaActivationRequest(BaseModel):
 async def read_research_planner(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     _require_gateway_token(authorization)
     store = get_research_planner_store()
-    return {"agenda": store.get_agenda(), "history": store.list_recent(limit=50)}
+    loop = asyncio.get_running_loop()
+    lease_valid = (
+        _worker is not None and _worker_task is not None and not _worker_task.done()
+        and _worker_heartbeat_at is not None
+        and loop.time() - _worker_heartbeat_at < WORKER_HEARTBEAT_TIMEOUT_SECONDS
+    )
+    agenda = store.get_agenda()
+    active_tasks = (
+        get_task_store().count_active_research_tasks(agenda["agenda_id"])
+        if agenda is not None else 0
+    )
+    return {
+        "agenda": agenda, "history": store.list_recent(limit=50),
+        "worker_running": bool(lease_valid),
+        "active_research_tasks": active_tasks,
+    }
 
 
 @app.put("/v1/research-planner/agenda")
@@ -556,11 +572,18 @@ def _research_candidate_scope_decision(agenda: dict[str, Any], candidate: dict[s
     for excluded in agenda["excluded_topics"]:
         if excluded.casefold() in combined:
             return "out_of_scope", f"Candidate matched excluded topic: {excluded}"
+    stop_words = {"about", "after", "also", "and", "are", "for", "from", "into", "learn",
+                  "more", "only", "public", "research", "should", "that", "their", "them",
+                  "this", "with", "within", "what", "when", "where", "which", "will"}
     included_tokens = {
-        token for item in [agenda["purpose"], *agenda["included_topics"]]
+        token for item in agenda["included_topics"]
         for token in re.findall(r"[a-z0-9][a-z0-9+#.-]{1,}", item.casefold())
+        if token not in stop_words
     }
-    candidate_tokens = set(re.findall(r"[a-z0-9][a-z0-9+#.-]{1,}", combined))
+    candidate_tokens = {
+        token for token in re.findall(r"[a-z0-9][a-z0-9+#.-]{1,}", combined)
+        if token not in stop_words
+    }
     if not included_tokens.intersection(candidate_tokens):
         return "out_of_scope", "Candidate did not contain a verifiable scope term from the owner agenda."
     return "accepted", "Candidate passed the local agenda-scope check."
@@ -601,8 +624,9 @@ async def _run_research_planning_cycle() -> None:
                     )
                     continue
 
-                candidate_key = __import__("hashlib").sha256(
-                    (cycle["agenda"]["agenda_id"] + ":" + candidate["topic"].casefold()).encode("utf-8")
+                normalized_topic = " ".join(candidate["topic"].casefold().split())
+                candidate_key = hashlib.sha256(
+                    (cycle["agenda"]["agenda_id"] + ":" + normalized_topic).encode("utf-8")
                 ).hexdigest()
                 try:
                     task, created = await asyncio.to_thread(
@@ -755,6 +779,10 @@ async def _start_background_worker() -> dict[str, Any]:
             # Treat authenticated start as proof of current owner presence and renew
             # the lease immediately, avoiding a watchdog race before first heartbeat.
             _worker_heartbeat_at = asyncio.get_running_loop().time()
+            if _research_supervisor_task is None or _research_supervisor_task.done():
+                _research_supervisor_task = asyncio.create_task(_supervise_research_forever())
+            if _supervisor_task is None or _supervisor_task.done():
+                _supervisor_task = asyncio.create_task(_supervise_goals_forever())
             return {"enabled": True, "already_running": True, "heartbeat_lease_seconds": WORKER_HEARTBEAT_TIMEOUT_SECONDS}
         for monitor in (_supervisor_task, _research_supervisor_task, _lease_task):
             if monitor is not None and not monitor.done():
