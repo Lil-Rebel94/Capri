@@ -128,7 +128,11 @@ class CapriImprovementProposalActivity : Activity() {
 
     private fun prepareOwnerReview(proposal: CapriImprovementProposal) {
         val detail = buildString {
-            append("COMPLETE PATCH\n").append(proposal.patch)
+            append("PROPOSAL TITLE\n").append(proposal.title)
+            append("\n\nSUMMARY\n").append(proposal.summary)
+            append("\n\nCOMPLETE RATIONALE\n").append(proposal.rationale)
+            append("\n\nCOMPLETE RISK ANALYSIS\n").append(proposal.risk)
+            append("\n\nCOMPLETE PATCH\n").append(proposal.patch)
             append("\n\nAFFECTED FILES\n").append(proposal.affectedFiles.joinToString("\n"))
             append("\n\nEVIDENCE (UNVERIFIED)\n")
             append(if (proposal.evidence.isEmpty()) "None" else proposal.evidence.joinToString("\n"))
