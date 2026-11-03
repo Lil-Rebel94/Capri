@@ -124,3 +124,12 @@ Outstanding: validate the full chat path from the service, add an owner-controll
 background initiative scheduler, improve actual runtime-state reporting, and
 verify lifecycle behavior on supported Android versions. No build, tests,
 Actions run, or device installation has been performed for this checkpoint.
+
+### Presence-policy correction — 2026-11-03
+
+The initiative decision policy now treats UNKNOWN user activity as unavailable
+for initiating a conversation. Initiative requires an explicit
+SPEAKING_TO_CAPRI classification, in addition to opt-in, no quiet hours, and
+the cooldown. This prevents a powered-on runtime or missing presence signal
+from being interpreted as permission to interrupt. Unit-test expectations were
+updated accordingly; tests have not been run.
