@@ -50,15 +50,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var initiativeOptIn: CheckBox
     private lateinit var initiativeStatus: TextView
     private val initiativeEngine = CapriInitiativeEngine()
-    private val initiativeScheduler = Handler(Looper.getMainLooper())
-    private var activityResumed = false
-    private val scheduledInitiativeCheck = object : Runnable {
-        override fun run() {
-            if (!activityResumed || isFinishing || isDestroyed) return
-            if (::initiativeOptIn.isInitialized && initiativeOptIn.isChecked) requestInitiativeCandidate()
-            initiativeScheduler.postDelayed(this, INITIATIVE_CHECK_INTERVAL_MILLIS)
-        }
-    }
+    // Persistent initiative scheduling belongs to CapriRuntimeService, not this Activity.
     private val initiativeRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var researchInput: EditText
     private lateinit var researchResults: TextView
@@ -288,14 +280,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isChecked = getPreferences(MODE_PRIVATE).getBoolean(KEY_INITIATIVE_OPT_IN, false)
             setOnCheckedChangeListener { _, checked ->
                 getPreferences(MODE_PRIVATE).edit().putBoolean(KEY_INITIATIVE_OPT_IN, checked).apply()
-                initiativeStatus.text = if (checked) "Initiative is enabled while the app is open. Checks are at most every 30 minutes." else "Initiative is off."
-                initiativeScheduler.removeCallbacks(scheduledInitiativeCheck)
-                if (checked && activityResumed) initiativeScheduler.postDelayed(scheduledInitiativeCheck, INITIATIVE_CHECK_INTERVAL_MILLIS)
+                initiativeStatus.text = if (checked) "Initiative preference saved. Persistent scheduling activates with Capri's runtime service." else "Initiative is off."
             }
         }
         content.addView(initiativeOptIn)
         initiativeStatus = TextView(this).apply {
-            text = if (initiativeOptIn.isChecked) "Initiative is enabled while the app is open. Checks are at most every 30 minutes." else "Initiative is off."
+            text = if (initiativeOptIn.isChecked) "Initiative enabled; persistent scheduling awaits Capri's runtime service." else "Initiative is off."
             textSize = 14f
         }
         content.addView(initiativeStatus)
@@ -862,10 +852,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onResume() {
         super.onResume()
         activityResumed = true
-        if (::initiativeOptIn.isInitialized && initiativeOptIn.isChecked) {
-            initiativeScheduler.removeCallbacks(scheduledInitiativeCheck)
-            initiativeScheduler.postDelayed(scheduledInitiativeCheck, INITIATIVE_CHECK_INTERVAL_MILLIS)
-        }
         if (!listeningReceiverRegistered) {
             val filter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
             if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -880,7 +866,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onPause() {
         activityResumed = false
-        initiativeScheduler.removeCallbacks(scheduledInitiativeCheck)
         if (listeningReceiverRegistered) {
             unregisterReceiver(listeningReceiver)
             listeningReceiverRegistered = false
@@ -1291,7 +1276,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
-        initiativeScheduler.removeCallbacks(scheduledInitiativeCheck)
+        // The Activity does not own Capri's persistent runtime.
         bleDiscovery?.stop()
         bleDiscovery = null
         nsdDiscovery?.stop()
