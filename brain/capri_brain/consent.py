@@ -131,7 +131,7 @@ def mark_reminded(request: ConsentRequest, *, now: float,
     """Consume the single reminder; a reminder only reopens the question."""
     if not reminder_due(request, now=now, target_present=target_present):
         return request
-    return replace(request, reminder_used=True,
+    return replace(request, reminder_used=True, created_at=now,
                    state=State.AWAITING_FINGERPRINT, verbal_yes=False)
 
 
