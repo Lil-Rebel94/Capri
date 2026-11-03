@@ -95,7 +95,7 @@ class CapriImprovementProposalActivity : Activity() {
 
     private fun renderProposal(proposal: CapriImprovementProposal) {
         while (content.childCount > 3) content.removeViewAt(3)
-        status.text = "Integrity verified by gateway. Approval: not granted. Execution: unavailable."
+        status.text = "Gateway and on-device SHA-256 checks passed. Approval: not granted. Execution: unavailable."
         val details = buildString {
             append("TITLE\n").append(proposal.title)
             append("\n\nSUMMARY\n").append(proposal.summary)
