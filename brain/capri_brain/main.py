@@ -31,6 +31,7 @@ _task_store_path: str | None = None
 _worker: CapriWorker | None = None
 _worker_task: asyncio.Task | None = None
 _supervisor_task: asyncio.Task | None = None
+_worker_lock = asyncio.Lock()
 _consent_store: ConsentStore | None = None
 
 
@@ -253,12 +254,13 @@ async def gateway_status(authorization: str | None = Header(default=None)) -> di
     )
     if not configured:
         raise HTTPException(status_code=503, detail="Brain provider is not configured.")
-    worker_enabled = os.getenv("CAPRI_WORKER_ENABLED", "false").strip().lower() == "true"
+    worker_available = os.getenv("CAPRI_WORKER_ENABLED", "false").strip().lower() == "true"
     worker_running = _worker is not None and _worker_task is not None and not _worker_task.done()
     return {
         "status": "ready",
         "provider_configured": True,
-        "background_worker_enabled": worker_enabled,
+        "background_worker_available": worker_available,
+        "background_worker_enabled": worker_running,
         "background_worker_running": worker_running,
     }
 
@@ -463,43 +465,84 @@ async def _supervise_goals_forever() -> None:
         await asyncio.sleep(interval)
 
 
-@app.on_event('startup')
-async def start_optional_worker() -> None:
-    global _worker, _worker_task, _supervisor_task
-    if os.getenv('CAPRI_WORKER_ENABLED', 'false').strip().lower() != 'true':
-        return
-    _worker = CapriWorker(
-        get_task_store(), worker_id=os.getenv('CAPRI_WORKER_ID', 'capri-brain-worker'),
-        handlers={'brain.respond': _brain_respond, 'research.search': _research_search},
-    )
-    _worker_task = asyncio.create_task(_worker.run_forever())
-    _supervisor_task = asyncio.create_task(_supervise_goals_forever())
+async def _background_worker_running() -> bool:
+    return _worker is not None and _worker_task is not None and not _worker_task.done()
 
 
-@app.on_event('shutdown')
-async def stop_optional_worker() -> None:
+async def _start_background_worker() -> dict[str, Any]:
     global _worker, _worker_task, _supervisor_task
-    if _supervisor_task is not None:
-        _supervisor_task.cancel()
-        try:
-            await _supervisor_task
-        except asyncio.CancelledError:
-            pass
-    _supervisor_task = None
-    if _worker is not None:
-        _worker.stop()
-    if _worker_task is not None:
-        try:
-            await asyncio.wait_for(_worker_task, timeout=5)
-        except asyncio.TimeoutError:
-            _worker_task.cancel()
+    if os.getenv("CAPRI_WORKER_ENABLED", "false").strip().lower() != "true":
+        raise HTTPException(status_code=403, detail="Background work is disabled by server configuration.")
+    if not all(os.getenv(key, "").strip() for key in
+               ("CAPRI_UPSTREAM_BASE_URL", "CAPRI_UPSTREAM_API_KEY", "CAPRI_UPSTREAM_MODEL")):
+        raise HTTPException(status_code=503, detail="Brain provider is not configured.")
+    async with _worker_lock:
+        if _worker is not None and _worker_task is not None and not _worker_task.done():
+            return {"enabled": True, "already_running": True}
+        _worker = CapriWorker(
+            get_task_store(), worker_id=os.getenv("CAPRI_WORKER_ID", "capri-brain-worker"),
+            handlers={"brain.respond": _brain_respond, "research.search": _research_search},
+        )
+        _worker_task = asyncio.create_task(_worker.run_forever())
+        _supervisor_task = asyncio.create_task(_supervise_goals_forever())
+        return {"enabled": True, "already_running": False}
+
+
+async def _stop_background_worker(*, cancel_pending: bool) -> dict[str, Any]:
+    global _worker, _worker_task, _supervisor_task
+    async with _worker_lock:
+        cancelled_count = 0
+        if cancel_pending:
+            cancelled_count = await asyncio.to_thread(
+                get_task_store().cancel_active_tasks,
+                reason="Background work stopped by owner or server shutdown.",
+            )
+        if _supervisor_task is not None:
+            _supervisor_task.cancel()
             try:
-                await _worker_task
+                await _supervisor_task
             except asyncio.CancelledError:
                 pass
-    _worker = None
-    _worker_task = None
+        _supervisor_task = None
+        if _worker is not None:
+            _worker.stop()
+        if _worker_task is not None:
+            try:
+                await asyncio.wait_for(_worker_task, timeout=5)
+            except asyncio.TimeoutError:
+                _worker_task.cancel()
+                try:
+                    await _worker_task
+                except asyncio.CancelledError:
+                    pass
+        _worker = None
+        _worker_task = None
+        return {"enabled": False, "cancelled_tasks": cancelled_count}
 
+
+@app.post("/v1/worker/start")
+async def start_background_worker(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    """Explicitly enable bounded background reasoning for this authenticated owner session."""
+    _require_gateway_token(authorization)
+    return await _start_background_worker()
+
+
+@app.post("/v1/worker/stop")
+async def stop_background_worker(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    """Stop the worker and cancel queued/running tasks instead of leaving stale work behind."""
+    _require_gateway_token(authorization)
+    return await _stop_background_worker(cancel_pending=True)
+
+
+@app.on_event("startup")
+async def start_optional_worker() -> None:
+    # Server configuration permits owner activation; it does not itself opt the owner in.
+    return None
+
+
+@app.on_event("shutdown")
+async def stop_optional_worker() -> None:
+    await _stop_background_worker(cancel_pending=True)
 
 class GoalSubmission(BaseModel):
     goal: str = Field(min_length=1, max_length=4000)
