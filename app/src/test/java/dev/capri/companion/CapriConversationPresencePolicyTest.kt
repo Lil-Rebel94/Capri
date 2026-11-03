@@ -49,6 +49,17 @@ class CapriConversationPresencePolicyTest {
         assertFalse(policy.mayInitiate(context(last = now - 1_000L)))
     }
 
+    @Test fun defaultInitiativeCooldownIsThirtyMinutes() {
+        val now = 5_000_000L
+        val context = CapriInitiativeContext(
+            optedIn = true, appPresenceActive = true, userActivity = CapriUserActivity.UNKNOWN,
+            quietHours = false, lastInitiativeAtEpochMillis = now - 30 * 60 * 1000L,
+            nowEpochMillis = now
+        )
+        assertTrue(policy.mayInitiate(context))
+        assertFalse(policy.mayInitiate(context.copy(lastInitiativeAtEpochMillis = now - 30 * 60 * 1000L + 1)))
+    }
+
     @Test fun initiativeWaitsWhenUserIsBusy() {
         val context = CapriInitiativeContext(true, true, CapriUserActivity.BUSY, false, null, 2_000_000L)
         assertFalse(policy.mayInitiate(context))
