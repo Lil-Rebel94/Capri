@@ -432,6 +432,7 @@ class CapriTaskStore:
             db.execute("BEGIN IMMEDIATE")
             if max_active_tasks is not None:
                 if max_active_tasks < len(prepared):
+                    db.rollback()
                     raise ValueError("The active task limit is smaller than this goal plan.")
                 active_tasks = db.execute(
                     "SELECT COUNT(*) FROM tasks WHERE status IN ('pending','running')"
@@ -441,6 +442,7 @@ class CapriTaskStore:
                     raise ValueError("Background task capacity is full. Finish or cancel existing work first.")
             if max_active_goals is not None:
                 if max_active_goals < 1:
+                    db.rollback()
                     raise ValueError("The active goal limit must be positive.")
                 active_goals = db.execute(
                     """SELECT COUNT(*) FROM goals AS goal WHERE EXISTS (
