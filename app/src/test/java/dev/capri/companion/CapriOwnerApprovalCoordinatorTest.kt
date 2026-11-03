@@ -104,4 +104,12 @@ class CapriOwnerApprovalCoordinatorTest {
     @Test fun malformedRequestCannotBeCreated() {
         assertNull(CapriOwnerApprovalCoordinator.create(request.copy(scope = " ")))
     }
+
+    @Test fun oversizedReviewDetailAndMalformedHashAreRejected() {
+        assertNull(CapriOwnerApprovalCoordinator.create(request.copy(detailText = "x".repeat(40_001))))
+        assertNull(CapriOwnerApprovalCoordinator.create(request.copy(contentHash = "not-a-sha256")))
+        assertNotNull(CapriOwnerApprovalCoordinator.create(request.copy(
+            detailText = "complete patch text", contentHash = "a".repeat(64)
+        )))
+    }
 }
