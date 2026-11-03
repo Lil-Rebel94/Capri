@@ -91,3 +91,6 @@ Worker lease: `/v1/worker/start` grants a 90-second lease. The Android runtime r
 
 
 Android now exposes an owner-directed cloud-goal workflow: submit a goal to `POST /v1/goals`, inspect it with `GET /v1/goals/{goal_id}`, or cancel it with `POST /v1/goals/{goal_id}/cancel`. The app requires the separate cloud-worker opt-in, runtime Power On state, and an explicitly saved encrypted gateway token before queueing. Goal planning creates 1–8 text-reasoning steps only; it does not grant code execution, device access, credentials, tools, or external-action authority. The goal planner/evaluator uses the already-configured upstream model, so any provider usage or billing remains governed by that existing configuration.
+
+
+Android also supports owner-directed asynchronous public research: it queues a `research.search` task through `POST /v1/tasks` and retrieves its status/results through `GET /v1/tasks/{task_id}`. Results are explicitly labeled unverified leads. Individual task cancellation is not exposed in the Android UI yet; Power Off cancels all pending/running tasks and stops the cloud worker.
