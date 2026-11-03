@@ -18,6 +18,18 @@ def test_allows_private_lan_self_hosted_endpoint_over_https():
 
 
 @pytest.mark.parametrize("url", [
+    "http://192.168.1.20:8000/v1",
+    "http://capri-host.local:8000/v1",
+    "https://free.example:invalid/v1",
+])
+def test_rejects_non_loopback_http_and_invalid_ports(monkeypatch, url):
+    monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "free.example")
+    monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
+    with pytest.raises(FreeProviderPolicyError):
+        validate_free_upstream(url)
+
+
+@pytest.mark.parametrize("url", [
     "https://api.openai.com/v1",
     "https://api.anthropic.com/v1",
     "https://generativelanguage.googleapis.com/v1",
