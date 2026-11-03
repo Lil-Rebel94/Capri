@@ -663,3 +663,51 @@ def test_research_planner_status_exposes_worker_and_active_task_state(monkeypatc
     assert response.status_code == 200
     assert response.json()["worker_running"] is False
     assert response.json()["active_research_tasks"] == 0
+
+
+def test_supervisor_creates_scoped_public_research_task(monkeypatch, tmp_path):
+    import asyncio
+
+    monkeypatch.setenv("CAPRI_RESEARCH_PLANNER_DATABASE", str(tmp_path / "supervisor-planner.db"))
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "supervisor-tasks.db"))
+    planner = main.get_research_planner_store()
+    planner.save_agenda(
+        purpose="Research Capri memory architecture",
+        included_topics=["Capri memory"],
+        excluded_topics=["private accounts"],
+        max_per_cycle=2,
+        max_daily=2,
+        max_active=1,
+        min_interval_seconds=3600,
+    )
+    planner.set_active(True)
+
+    async def fake_candidates(agenda):
+        return [{
+            "topic": "Capri memory architecture",
+            "query": "Capri memory architecture public design patterns",
+        }]
+
+    monkeypatch.setattr(main, "generate_research_candidates", fake_candidates)
+
+    async def run_cycle():
+        main._worker = object()
+        main._worker_task = asyncio.current_task()
+        main._worker_heartbeat_at = asyncio.get_running_loop().time()
+        try:
+            await main._run_research_planning_cycle()
+        finally:
+            main._worker = None
+            main._worker_task = None
+            main._worker_heartbeat_at = None
+
+    asyncio.run(run_cycle())
+
+    tasks = main.get_task_store().list_tasks()
+    assert len(tasks) == 1
+    assert tasks[0].payload["kind"] == "research.search"
+    assert tasks[0].payload["research_agenda_id"] == "owner-research-agenda"
+    history = planner.list_recent()
+    assert history["cycles"][0]["outcome"] == "completed"
+    assert history["candidates"][0]["decision"] == "accepted"
+    assert history["candidates"][0]["task_id"] == tasks[0].task_id
