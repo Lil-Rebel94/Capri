@@ -30,7 +30,7 @@ from .consent import Reply
 from .consent_store import ConsentStore
 from .initiative import request_initiative_candidate
 from .improvement_proposals import ImprovementProposalStore, ProposalIntegrityError
-from .free_provider_policy import FreeProviderPolicyError, validate_free_upstream
+from .free_provider_policy import FreeProviderPolicyError, validate_free_upstream, validate_model_independence
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
 MAX_ACTIVE_BACKGROUND_TASKS = 24
@@ -379,6 +379,7 @@ async def gateway_status(authorization: str | None = Header(default=None)) -> di
         raise HTTPException(status_code=503, detail="Brain provider is not configured.")
     try:
         validate_free_upstream(os.getenv("CAPRI_UPSTREAM_BASE_URL", ""))
+        validate_model_independence(os.getenv("CAPRI_UPSTREAM_MODEL", ""))
     except FreeProviderPolicyError:
         raise HTTPException(
             status_code=503,
@@ -413,6 +414,7 @@ async def chat_completions(
         )
     try:
         validate_free_upstream(base_url)
+        validate_model_independence(model)
     except FreeProviderPolicyError:
         raise HTTPException(
             status_code=503,
