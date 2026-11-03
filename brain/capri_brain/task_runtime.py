@@ -351,7 +351,7 @@ class CapriTaskStore:
     def enqueue_research_task(
         self, *, agenda_id: str, cycle_id: str, candidate_key: str,
         topic: str, query: str, max_active_tasks: int,
-        max_agenda_active_tasks: int,
+        max_agenda_active_tasks: int, max_daily_tasks: int,
     ) -> tuple[CapriTask, bool]:
         """Idempotently enqueue one planner candidate under durable task quotas.
 
@@ -363,9 +363,12 @@ class CapriTaskStore:
             raise ValueError("Research task metadata and query are required.")
         if len(query.strip()) > 300 or len(topic.strip()) > 300:
             raise ValueError("Research task topic or query is too long.")
-        if max_active_tasks < 1 or max_agenda_active_tasks < 1:
-            raise ValueError("Research task limits must be positive.")
+        if (isinstance(max_active_tasks, bool) or not isinstance(max_active_tasks, int) or max_active_tasks < 1
+                or isinstance(max_agenda_active_tasks, bool) or not isinstance(max_agenda_active_tasks, int) or max_agenda_active_tasks < 1
+                or isinstance(max_daily_tasks, bool) or not isinstance(max_daily_tasks, int) or max_daily_tasks < 1):
+            raise ValueError("Research task limits must be positive integers.")
         now = self.clock()
+        day_start = int(now // 86400) * 86400
         payload = {
             "kind": "research.search",
             "input": {"query": query.strip(), "max_results": 5},
@@ -385,6 +388,15 @@ class CapriTaskStore:
             if existing is not None:
                 db.commit()
                 return self._decode(existing), False
+            daily_queued = db.execute(
+                """SELECT COUNT(*) FROM tasks
+                   WHERE json_extract(payload_json, '$.research_agenda_id')=?
+                     AND created_at>=?""",
+                (agenda_id, day_start),
+            ).fetchone()[0]
+            if daily_queued >= max_daily_tasks:
+                db.rollback()
+                raise ValueError("Research agenda daily task quota is full.")
             global_active = db.execute(
                 "SELECT COUNT(*) FROM tasks WHERE status IN ('pending','running')"
             ).fetchone()[0]
@@ -409,6 +421,21 @@ class CapriTaskStore:
             row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
             db.commit()
         return self._decode(row), True
+
+    def count_daily_research_tasks(self, agenda_id: str) -> int:
+        """Count planner-created tasks queued today, including terminal outcomes."""
+        clean_id = agenda_id.strip()
+        if not clean_id or len(clean_id) > 128:
+            raise ValueError("A valid research agenda ID is required.")
+        day_start = int(self.clock() // 86400) * 86400
+        with closing(self._connect()) as db:
+            row = db.execute(
+                """SELECT COUNT(*) FROM tasks
+                   WHERE json_extract(payload_json, '$.research_agenda_id')=?
+                     AND created_at>=?""",
+                (clean_id, day_start),
+            ).fetchone()
+        return int(row[0])
 
     def count_active_research_tasks(self, agenda_id: str) -> int:
         """Count active tasks tied to one research agenda from the durable ledger."""
