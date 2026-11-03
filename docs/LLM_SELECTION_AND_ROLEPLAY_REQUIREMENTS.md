@@ -40,3 +40,18 @@ Adult roleplay must involve adults and consensual fictional participation. Respe
 - Record evidence and trade-offs in this file before changing the production model.
 
 No candidate has yet been evaluated or selected under this process.
+
+## Multi-provider and multi-server architecture
+
+Capri should remain provider-independent. The initial runtime may use one
+primary upstream model, but the gateway should eventually support explicitly
+configured role-specific providers (primary reasoning, specialist coding or
+analysis, and public research/retrieval). This is a routing architecture, not
+an assumption that multiple model calls inherently improve intelligence.
+
+Evaluate each endpoint independently for quality, latency, privacy, reliability,
+terms, and actual cost. Keep credentials server-side, route deterministically,
+and share only the minimum task context. Fallback providers must be explicitly
+configured and evaluated. Parallel calls are optional and task-specific because
+they increase latency, resource use, and data disclosure. See
+`docs/MULTI_SERVER_ARCHITECTURE.md` for the proposed topology and rollout.
