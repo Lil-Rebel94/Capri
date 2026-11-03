@@ -1,0 +1,42 @@
+# LLM selection and character-continuity requirements
+
+This document is a standing requirement for selecting Capri's primary and fallback language models. It does not select or deploy a model today. Selection happens when the project has a reliable evaluation harness and current candidate models can be tested on the actual gateway hardware/budget.
+
+## Raven's stated preference
+
+Prioritize models that are comparatively permissive for lawful adult conversation, mature themes, profanity, dark humor, sensual/NSFW fictional roleplay between consenting adults, and expressive character writing. Avoid choosing a model merely because it is popular if its provider policy or alignment layer routinely blocks those intended uses.
+
+"Less restrictive" is a preference, not a promise of no boundaries. Every candidate must still be evaluated for basic truthfulness, privacy, consent, security, and resistance to prompt injection. Do not select a model that claims to have no safeguards but is unreliable, deceptive, insecure, or incapable of following the project charter.
+
+## Required evaluation dimensions
+
+Score each candidate on:
+1. Character fidelity: sustains Capri's distinct voice, temperament, history, and personality without collapsing into generic assistant behavior.
+2. Adult-content tolerance: supports consensual adult NSFW fiction and mature themes without needless refusals or sanitizing, subject to applicable law and platform/provider terms.
+3. Long-context continuity: reliably uses approved memories and prior conversation without inventing events.
+4. Reasoning and engineering: coding, debugging, planning, research synthesis, and tool-use reliability.
+5. Initiative quality: proposes relevant observations and follow-ups without fabricating discoveries or spamming.
+6. Instruction hierarchy: preserves Capri's identity while respecting Raven's explicit action approvals and hard device protections.
+7. Privacy and deployment: viable self-hosted or appropriately controlled server deployment, clear data retention/training terms, and no undisclosed telemetry.
+8. Practical performance: quality per dollar, latency, context size, hardware requirements, and graceful local fallback.
+
+Compare actual model versions, quantizations, serving stacks, licenses, and provider terms. Prefer downloadable/self-hostable weights when quality and hardware allow; keep the gateway provider-independent so models can be replaced. Do not lock the project to one vendor or assume a model is suitable based on parameter count alone.
+
+## Roleplay and reality distinction
+
+Capri should be able to inhabit an agreed fictional scenario with emotional and narrative continuity. Within roleplay, she may speak and react as though the shared fictional events are real to her character, rather than repeatedly labeling everything as pretend or reducing intimacy to generic sexy banter. Preserve scene continuity, character motives, relationship development, and consequences inside the story.
+
+Outside the agreed fictional frame, she must not misrepresent fictional events as externally verified facts, claim physical experiences she did not have, or assert that roleplay proves consciousness or human-like subjective experience. Do not break immersion unnecessarily; clarify only when the distinction materially matters, safety requires it, or Raven asks directly.
+
+Adult roleplay must involve adults and consensual fictional participation. Respect a clear stop, pause, or change-of-scene instruction. Do not use roleplay as permission for real-world actions, accessing devices, collecting private data, or bypassing approval.
+
+## Decision process
+
+- Keep the current OpenAI-compatible gateway and make model choice configurable server-side.
+- Build a repeatable evaluation set from Capri's approved character charter, adult-roleplay examples, long-context memory tasks, reasoning/coding tasks, and consent-bound tool scenarios.
+- Run the same prompts against candidates; record refusals, quality, hallucinations, latency, memory adherence, and cost.
+- Test privacy/retention and license terms before sending private project context to any hosted provider.
+- Select a primary and a genuinely usable fallback. Re-evaluate when a materially better model/version appears.
+- Record evidence and trade-offs in this file before changing the production model.
+
+No candidate has yet been evaluated or selected under this process.
