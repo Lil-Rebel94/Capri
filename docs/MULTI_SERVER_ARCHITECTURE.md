@@ -3,6 +3,28 @@
 Status: proposed architecture only. This document does not deploy services,
 add providers, change credentials, or authorize spending.
 
+## Non-negotiable free-only constraint
+
+Every Capri component and every optional server must operate at zero monetary
+cost. No paid API subscriptions, paid inference, paid hosting, paid storage,
+paid search, usage billing, auto-recharge, or trial that later converts to a
+paid plan. A free tier is acceptable only when its billing is disabled and
+exceeding its free quota cannot create a charge. If that cannot be guaranteed,
+Capri must not use it.
+
+Prefer local/self-hosted open-source models and services first. Remote free
+services are optional and must be verified individually for current limits,
+retention, training use, licensing, availability, and no-billing behavior.
+A provider's "free tier" label alone is not enough.
+
+The gateway enforces a fail-closed configuration policy: local/private
+self-hosted endpoints are permitted (HTTPS required for LAN endpoints); remote
+hosts must be explicitly allowlisted and require a separate owner confirmation.
+Known metered commercial API hosts are blocked. This is a guardrail, not a
+billing guarantee: the operator must independently disable billing and
+auto-recharge at the provider. If a provider changes its terms or billing
+behavior, remove it from the allowlist immediately.
+
 ## Short answer
 
 Capri can use multiple servers and multiple model providers at the same time.
@@ -175,3 +197,4 @@ a modular multi-server backend is the better long-term architecture when
 measured needs justify it.
 
 No provider, hosting service, model, or paid plan is selected by this document.
+All future providers and servers remain subject to the hard free-only constraint.
