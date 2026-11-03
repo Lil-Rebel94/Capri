@@ -545,7 +545,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, padding, 0, padding / 2)
         })
         content.addView(TextView(this).apply {
-            text = "Give Capri a bounded research agenda. Defaults: up to 3 candidates per cycle, 5 accepted tasks per day, 2 active tasks, and a 6-hour minimum between planning cycles. She may generate public-search questions and queue research while the runtime, cloud-worker opt-in, and this agenda are all active. Model/search usage follows your existing provider configuration and may incur its normal costs. Saving a revision pauses it; activation is always explicit."
+            text = "Give Capri a bounded research agenda. Defaults: up to 3 candidates per cycle, 5 research tasks queued per day, 2 active tasks, and a 6-hour minimum between planning cycles. She may generate public-search questions and queue research while the runtime, cloud-worker opt-in, and this agenda are all active. Model/search usage follows your existing provider configuration and may incur its normal costs. Saving a revision pauses it; activation is always explicit."
             textSize = 14f
         })
         researchAgendaPurpose = EditText(this).apply {
@@ -596,6 +596,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Cancel selected planner research task"
             setOnClickListener { cancelPlannerResearchTask() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Read selected planner research task"
+            setOnClickListener { readPlannerResearchTask() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(TextView(this).apply {
             text = "CLOUD BACKGROUND GOALS"; textSize = 20f
@@ -1469,6 +1473,68 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    private fun readPlannerResearchTask() {
+        val taskId = researchCancelTaskInput.text.toString().trim()
+        if (!taskId.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))) {
+            researchAgendaStatus.text = "Enter a valid task ID from the recent candidate history."
+            return
+        }
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved == null) {
+            researchAgendaStatus.text = "Save the HTTPS gateway token with encrypted device storage before reading a planner task."
+            return
+        }
+        if (!researchPlannerRequestInProgress.compareAndSet(false, true)) {
+            researchAgendaStatus.text = "A research agenda request is already in progress."
+            return
+        }
+        researchAgendaStatus.text = "Loading research task " + taskId + "…"
+        Thread {
+            val display = try {
+                val (code, body) = goalApiRequest(saved, "GET", "/v1/tasks/" + taskId)
+                if (code in 200..299) {
+                    val task = JSONObject(body)
+                    val result = task.optJSONObject("result")
+                    buildString {
+                        append("Task ").append(task.optString("task_id"))
+                        append("\\nStatus: ").append(task.optString("status"))
+                        append("\\nDescription: ").append(task.optString("description"))
+                        if (result == null) {
+                            append("\\nNo research result recorded yet.")
+                        } else {
+                            append("\\nQuery: ").append(result.optString("query"))
+                            append("\\nEvidence status: ").append(result.optString("evidence_status", "unverified"))
+                            append("\\nSource leads: ").append(result.optInt("source_count"))
+                            val sources = result.optJSONArray("sources") ?: JSONArray()
+                            for (index in 0 until minOf(sources.length(), 5)) {
+                                val source = sources.optJSONObject(index) ?: continue
+                                append("\\n\\n").append(index + 1).append(". ").append(source.optString("title").take(250))
+                                append("\\n").append(source.optString("url").take(1000))
+                                append("\\n").append(source.optString("snippet").take(900))
+                            }
+                            append("\\n\\nThese are unverified public-source leads, not confirmed facts.")
+                        }
+                        val error = task.optString("error", "")
+                        if (error.isNotBlank() && error != "null") append("\\nFailure: ").append(error.take(500))
+                    }
+                } else {
+                    when (code) {
+                        401 -> "The saved gateway token was rejected."
+                        404 -> "That research task was not found."
+                        else -> "Research task read failed (HTTP " + code + ")."
+                    }
+                }
+            } catch (_: Exception) {
+                "Could not reach Capri's brain to read the research task."
+            } finally {
+                researchPlannerRequestInProgress.set(false)
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) researchAgendaStatus.text = display
+            }
+        }.start()
+    }
+
     private fun cancelPlannerResearchTask() {
         val taskId = researchCancelTaskInput.text.toString().trim()
         if (!taskId.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))) {
@@ -1596,7 +1662,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                                 append("\nIncluded: ").append(agenda.optJSONArray("included_topics")?.join(", ") ?: "")
                                 append("\nExcluded: ").append(agenda.optJSONArray("excluded_topics")?.join(", ") ?: "none")
                                 append("\nLimits: ").append(agenda.optInt("max_per_cycle")).append(" candidates/cycle, ")
-                                    .append(agenda.optInt("max_daily")).append(" accepted/day, ")
+                                    .append(agenda.optInt("max_daily")).append(" queued/day, ")
                                     .append(agenda.optInt("max_active")).append(" active tasks")
                                 append("\nCloud worker lease: ").append(if (response.optBoolean("worker_running")) "active" else "off")
                                 append("\nActive planner research tasks: ").append(response.optInt("active_research_tasks"))
