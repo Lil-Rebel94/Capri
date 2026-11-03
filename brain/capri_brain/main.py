@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 from .personality import build_system_prompt
 from .research import search_public_web
 from .task_runtime import CapriTaskStore
+from .research_planner import ResearchPlannerStore
 from .worker_runtime import CapriWorker
 from .consent import Reply
 from .consent_store import ConsentStore
@@ -38,6 +39,8 @@ _worker_heartbeat_at: float | None = None
 WORKER_HEARTBEAT_TIMEOUT_SECONDS = 90.0
 _worker_lock = asyncio.Lock()
 _consent_store: ConsentStore | None = None
+_research_planner_store: ResearchPlannerStore | None = None
+_research_planner_store_path: str | None = None
 
 
 def get_task_store() -> CapriTaskStore:
@@ -47,6 +50,15 @@ def get_task_store() -> CapriTaskStore:
         _task_store = CapriTaskStore(path)
         _task_store_path = path
     return _task_store
+
+
+def get_research_planner_store() -> ResearchPlannerStore:
+    global _research_planner_store, _research_planner_store_path
+    path = os.getenv('CAPRI_RESEARCH_PLANNER_DATABASE', './data/capri_research_planner.sqlite3')
+    if _research_planner_store is None or _research_planner_store_path != path:
+        _research_planner_store = ResearchPlannerStore(path)
+        _research_planner_store_path = path
+    return _research_planner_store
 
 
 class RequestBodyLimitMiddleware:
@@ -213,6 +225,66 @@ async def read_consent_request(request_id: str, authorization: str | None = Head
     if saved is None:
         raise HTTPException(status_code=404, detail="Consent request not found.")
     return _consent_public(saved)
+
+
+class ResearchAgendaRequest(BaseModel):
+    purpose: str = Field(min_length=1, max_length=2000)
+    included_topics: list[str] = Field(min_length=1, max_length=20)
+    excluded_topics: list[str] = Field(default_factory=list, max_length=20)
+    max_per_cycle: int = Field(default=3, ge=1, le=5)
+    max_daily: int = Field(default=5, ge=1, le=20)
+    max_active: int = Field(default=2, ge=1, le=8)
+    min_interval_seconds: float = Field(default=21600, ge=3600)
+    expires_at: float | None = None
+
+
+class ResearchAgendaActivationRequest(BaseModel):
+    active: bool
+
+
+@app.get("/v1/research-planner")
+async def read_research_planner(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    store = get_research_planner_store()
+    return {"agenda": store.get_agenda(), "history": store.list_recent(limit=50)}
+
+
+@app.put("/v1/research-planner/agenda")
+async def save_research_agenda(
+    request: ResearchAgendaRequest,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Save a revised owner-defined scope; every revision pauses until reactivated."""
+    _require_gateway_token(authorization)
+    try:
+        agenda = get_research_planner_store().save_agenda(
+            purpose=request.purpose,
+            included_topics=request.included_topics,
+            excluded_topics=request.excluded_topics,
+            max_per_cycle=request.max_per_cycle,
+            max_daily=request.max_daily,
+            max_active=request.max_active,
+            min_interval_seconds=request.min_interval_seconds,
+            expires_at=request.expires_at,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"agenda": agenda, "requires_explicit_activation": True}
+
+
+@app.post("/v1/research-planner/agenda/activation")
+async def set_research_agenda_activation(
+    request: ResearchAgendaActivationRequest,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Explicitly pause or activate the research agenda; does not itself start a cycle."""
+    _require_gateway_token(authorization)
+    try:
+        agenda = get_research_planner_store().set_active(request.active)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    return {"agenda": agenda, "planner_cycle_started": False}
+
 
 class ResearchRequest(BaseModel):
     query: str = Field(min_length=2, max_length=300)
