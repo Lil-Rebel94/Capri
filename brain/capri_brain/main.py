@@ -459,7 +459,7 @@ async def _brain_respond(task_input: dict[str, Any]) -> dict[str, Any]:
 
 async def _expire_unleased_worker() -> bool:
     """Stop unattended cloud work when the phone/runtime heartbeat disappears."""
-    global _worker, _worker_task, _supervisor_task, _worker_heartbeat_at
+    global _worker, _worker_task, _supervisor_task, _lease_task, _worker_heartbeat_at
     loop = asyncio.get_running_loop()
     async with _worker_lock:
         task = _worker_task
