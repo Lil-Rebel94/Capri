@@ -102,3 +102,60 @@ def evaluate_action(request: ActionRequest) -> PolicyResult:
     if request.owner_approval_verified:
         return PolicyResult(Decision.REQUIRE_OWNER_APPROVAL, "Approval is valid only for this exact action; executor must enforce it.")
     return PolicyResult(Decision.REQUIRE_OWNER_APPROVAL, "Consequential action requires Raven's explicit approval.")
+
+
+def evaluate_consent_bound_action(
+    request: ActionRequest,
+    consent_request: "ConsentRequest",
+    *,
+    now: float,
+    target_present: bool,
+    target_owner_authorized: bool,
+) -> PolicyResult:
+    """Evaluate policy using live, exact-action owner consent.
+
+    A consent record cannot replace target authentication, capability grants,
+    scope checks, protected-device preflight, or target-owner authorization.
+    Read-only actions retain the ordinary policy path and do not need a
+    biometric consent record.
+    """
+    if request.risk is Risk.READ_ONLY:
+        return evaluate_action(request)
+
+    from .consent import can_execute
+
+    consent_valid = can_execute(
+        consent_request,
+        now=now,
+        target_id=request.target_id,
+        action_id=request.action_id,
+        capability_id=request.capability_id,
+        target_present=target_present,
+        target_authenticated=request.target_authenticated,
+        capability_granted=request.capability_granted,
+        target_owner_authorized=target_owner_authorized,
+    )
+    bound_request = ActionRequest(
+        action_id=request.action_id,
+        capability_id=request.capability_id,
+        target_id=request.target_id,
+        target=request.target,
+        risk=request.risk,
+        owner_approval_verified=consent_valid,
+        target_authenticated=request.target_authenticated,
+        capability_granted=request.capability_granted,
+        compatibility_verified=request.compatibility_verified,
+        backup_verified=request.backup_verified,
+        rollback_verified=request.rollback_verified,
+        thermal_power_verified=request.thermal_power_verified,
+        scope_matches=request.scope_matches,
+    )
+    return evaluate_action(bound_request)
+
+
+# Imported only for type checkers; runtime import stays local to avoid coupling
+# the policy module's read-only path to the consent lifecycle.
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .consent import ConsentRequest
