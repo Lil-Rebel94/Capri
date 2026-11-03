@@ -17,6 +17,10 @@ from pathlib import Path
 from typing import Any
 
 
+class ProposalIntegrityError(RuntimeError):
+    """Raised when stored proposal bytes no longer match their fingerprint."""
+
+
 class ImprovementProposalStore:
     STATUSES = {"pending_owner_review", "declined", "deferred", "withdrawn"}
 
@@ -54,7 +58,15 @@ class ImprovementProposalStore:
 
     @staticmethod
     def _public(row: sqlite3.Row) -> dict[str, Any]:
-        body = json.loads(row["canonical_json"])
+        raw = row["canonical_json"]
+        try:
+            body = json.loads(raw)
+            canonical = ImprovementProposalStore._canonical(body)
+            fingerprint = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise ProposalIntegrityError("Stored proposal content is not valid canonical JSON.") from exc
+        if canonical != raw or not hashlib.compare_digest(fingerprint, row["content_hash"]):
+            raise ProposalIntegrityError("Stored proposal content failed its SHA-256 integrity check.")
         return {
             "proposal_id": row["proposal_id"],
             "content_hash": row["content_hash"],
@@ -76,6 +88,8 @@ class ImprovementProposalStore:
             raise ValueError("Proposal title, summary, or rationale exceeds its limit.")
         if len(patch) > 40000 or len(risk) > 3000 or len(rollback) > 3000:
             raise ValueError("Proposal patch, risk, or rollback exceeds its limit.")
+        if not isinstance(affected_files, list) or not isinstance(evidence, list):
+            raise ValueError("Affected files and evidence must be lists.")
         if not 1 <= len(affected_files) <= 20 or len(evidence) > 20:
             raise ValueError("Proposal must list 1–20 affected files and at most 20 evidence references.")
         safe_path = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*")
