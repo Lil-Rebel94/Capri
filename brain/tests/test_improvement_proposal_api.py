@@ -80,3 +80,23 @@ def test_proposal_api_cannot_record_approval(monkeypatch, tmp_path):
             json={"status": "approved"},
         )
     assert response.status_code == 422
+
+def test_corrupt_proposal_is_not_returned_as_valid(monkeypatch, tmp_path):
+    import sqlite3
+
+    configured(monkeypatch, tmp_path)
+    headers = {"Authorization": "Bearer proposal-test-token"}
+    database = tmp_path / "improvement-proposals.sqlite3"
+    with TestClient(main.app) as client:
+        created = client.post("/v1/improvement-proposals", headers=headers, json=payload())
+        proposal_id = created.json()["proposal_id"]
+        with sqlite3.connect(database) as db:
+            db.execute(
+                "UPDATE improvement_proposals SET canonical_json=? WHERE proposal_id=?",
+                ('{"title":"changed after approval"}', proposal_id),
+            )
+        response = client.get(
+            f"/v1/improvement-proposals/{proposal_id}", headers=headers
+        )
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Stored proposal integrity check failed."
