@@ -5,6 +5,7 @@ an explicit caller invokes it. It uses direct HTTP, not a vendor SDK.
 """
 from __future__ import annotations
 
+import os
 import uuid
 from typing import Any
 
@@ -36,7 +37,7 @@ class AIHordeClient:
         except FreeProviderPolicyError:
             raise ValueError("AI Horde is not enabled under Capri's free-only policy.") from None
         self._allowed_models = {
-            item.strip() for item in __import__("os").getenv("CAPRI_AI_HORDE_ALLOWED_MODELS", "").split(",")
+            item.strip() for item in os.getenv("CAPRI_AI_HORDE_ALLOWED_MODELS", "").split(",")
             if item.strip()
         }
         if not self._allowed_models:
