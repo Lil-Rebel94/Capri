@@ -147,6 +147,11 @@ request into the local owner-approval queue. Source integration is complete;
 tests/build/device verification remain outstanding.
 
 ## Free-only provider enforcement
+The independent, free adult-content-capable server research shortlist is in
+`docs/FREE_NSFW_INFERENCE_SERVERS.md`. The current candidates are AI Horde and
+Anarchys; neither is configured or enabled. OpenAI-origin models are explicitly
+excluded by the gateway model-identifier guard.
+
 
 Capri is a zero-cost project. The checked-in `.env.example` now defaults to a
 local/self-hosted OpenAI-compatible inference endpoint instead of a metered
