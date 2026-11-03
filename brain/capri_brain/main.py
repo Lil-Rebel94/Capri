@@ -253,7 +253,14 @@ async def gateway_status(authorization: str | None = Header(default=None)) -> di
     )
     if not configured:
         raise HTTPException(status_code=503, detail="Brain provider is not configured.")
-    return {"status": "ready", "provider_configured": True}
+    worker_enabled = os.getenv("CAPRI_WORKER_ENABLED", "false").strip().lower() == "true"
+    worker_running = _worker is not None and _worker_task is not None and not _worker_task.done()
+    return {
+        "status": "ready",
+        "provider_configured": True,
+        "background_worker_enabled": worker_enabled,
+        "background_worker_running": worker_running,
+    }
 
 
 @app.post("/v1/chat/completions")
