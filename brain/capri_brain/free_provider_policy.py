@@ -54,12 +54,16 @@ def validate_free_upstream(base_url: str) -> str:
         raise FreeProviderPolicyError("Free-only policy: upstream must be an HTTP(S) URL.")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise FreeProviderPolicyError("Free-only policy: credentials, query strings, and fragments are not allowed in the upstream URL.")
+    try:
+        parsed.port
+    except ValueError:
+        raise FreeProviderPolicyError("Free-only policy: upstream URL has an invalid port.") from None
     host = parsed.hostname.lower().rstrip(".")
     if host in _BLOCKED_BILLABLE_HOSTS:
         raise FreeProviderPolicyError("Free-only policy: this metered provider endpoint is blocked.")
     local = _is_private_or_loopback(host)
     if local:
-        loopback_name = host == "localhost" or host.endswith(".localhost") or host.endswith(".local")
+        loopback_name = host == "localhost" or host.endswith(".localhost")
         loopback_ip = _is_ip_address(host) and ipaddress.ip_address(host).is_loopback
         if parsed.scheme != "https" and not (loopback_name or loopback_ip):
             raise FreeProviderPolicyError("Free-only policy: private network endpoints must use HTTPS.")
