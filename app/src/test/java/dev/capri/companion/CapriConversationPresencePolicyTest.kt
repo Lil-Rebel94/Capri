@@ -1,0 +1,56 @@
+package dev.capri.companion
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CapriConversationPresencePolicyTest {
+    private val policy = CapriConversationPresencePolicy()
+
+    private fun event(text: String = "hello", local: Boolean = true, score: Double = 0.9,
+        activity: CapriUserActivity = CapriUserActivity.UNKNOWN) =
+        CapriSpeechContext(text, local, score, activity, 1000L)
+
+    @Test fun noWakeWordModeCanAcceptDirectedSpeech() {
+        assertEquals(CapriConversationDecision.ACCEPT_AS_DIRECTED,
+            policy.evaluateSpeech(CapriInteractionMode.AMBIENT_NO_WAKE_WORD, event()))
+    }
+
+    @Test fun ambientModeRequiresLocalRecognition() {
+        assertEquals(CapriConversationDecision.BLOCKED_BY_PRIVACY_MODE,
+            policy.evaluateSpeech(CapriInteractionMode.AMBIENT_NO_WAKE_WORD, event(local = false)))
+    }
+
+    @Test fun ambiguousSpeechIsHeldForContext() {
+        assertEquals(CapriConversationDecision.HOLD_FOR_MORE_CONTEXT,
+            policy.evaluateSpeech(CapriInteractionMode.AMBIENT_NO_WAKE_WORD, event(score = 0.6)))
+    }
+
+    @Test fun wakePhraseModeStillRequiresCapri() {
+        assertEquals(CapriConversationDecision.IGNORE,
+            policy.evaluateSpeech(CapriInteractionMode.WAKE_PHRASE, event()))
+        assertEquals(CapriConversationDecision.ACCEPT_AS_DIRECTED,
+            policy.evaluateSpeech(CapriInteractionMode.WAKE_PHRASE, event("Capri, hello")))
+    }
+
+    @Test fun pauseBlocksSpeech() {
+        assertEquals(CapriConversationDecision.BLOCKED_BY_PRIVACY_MODE,
+            policy.evaluateSpeech(CapriInteractionMode.PAUSED, event()))
+    }
+
+    @Test fun initiativeHonorsOptInQuietHoursAndCooldown() {
+        val now = 2_000_000L
+        fun context(opted: Boolean = true, quiet: Boolean = false, last: Long? = null) =
+            CapriInitiativeContext(opted, true, CapriUserActivity.UNKNOWN, quiet, last, now)
+        assertTrue(policy.mayInitiate(context()))
+        assertFalse(policy.mayInitiate(context(opted = false)))
+        assertFalse(policy.mayInitiate(context(quiet = true)))
+        assertFalse(policy.mayInitiate(context(last = now - 1_000L)))
+    }
+
+    @Test fun initiativeWaitsWhenUserIsBusy() {
+        val context = CapriInitiativeContext(true, true, CapriUserActivity.BUSY, false, null, 2_000_000L)
+        assertFalse(policy.mayInitiate(context))
+    }
+}
