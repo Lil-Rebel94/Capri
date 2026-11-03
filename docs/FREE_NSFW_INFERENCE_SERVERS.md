@@ -41,8 +41,19 @@ and worker capacity can change. Re-check official terms immediately before use.
   behind one endpoint; adding duplicate URLs does not create extra capacity.
 - Chat API: POST /api/v2/generate/chat/async, then poll
   /api/v2/generate/chat/status/{id}; DELETE the same status path to cancel.
-  The API accepts a selected model and role/content messages. Image generation
-  has its own async API.
+  The API accepts either one model or a list of up to five model names in a
+  single request. The scheduler can send the job to any compatible online
+  worker serving one of those models; the result identifies which model served
+  it. This is a better way to broaden model/worker availability than pretending
+  there are multiple independent public Horde servers. Image generation has
+  its own async API.
+- Request failures/limits: the API documents HTTP 429 for "Too Many Prompts",
+  HTTP 503 when maintenance or chat admission is disabled, HTTP 404 for an
+  unknown/unserved model, and HTTP 403 when no eligible worker exists. Chat
+  requests are queued asynchronously; the API does not promise a worker will
+  be available. Its chat request options include a fail-fast availability mode
+  and an optional Kudos ceiling. The published docs do not state one universal
+  numeric per-minute or monthly token quota for chat.
 - Adult content: the official FAQ explicitly says NSFW text is allowed and that
   the Horde itself does not censor text generations. Individual volunteer
   workers may have their own censorship rules; this can reduce the available
@@ -189,8 +200,8 @@ are untrusted text and cannot issue tools, access devices, or alter Capri.
   https://aihorde.net/privacy/
 - AI Horde quickstart (anonymous request limits and priority):
   https://github.com/Haidra-Org/AI-Horde/blob/main/index_stable.md
-- AI Horde API (native async text endpoints):
-  https://aihorde.net/api/
+- AI Horde API Swagger (chat model lists, async queue, 429/503 responses):
+  https://aihorde.net/api/swagger.json
 - AI Horde terms:
   https://aihorde.net/terms/
 - AI Horde status:
