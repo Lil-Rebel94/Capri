@@ -545,7 +545,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, padding, 0, padding / 2)
         })
         content.addView(TextView(this).apply {
-            text = "Give Capri a bounded research agenda. She may generate public-search questions and queue research while the runtime, cloud-worker opt-in, and this agenda are all active. Model/search usage follows your existing provider configuration and may incur its normal costs. Saving a revision pauses it; activation is always explicit."
+            text = "Give Capri a bounded research agenda. Defaults: up to 3 candidates per cycle, 5 accepted tasks per day, 2 active tasks, and a 6-hour minimum between planning cycles. She may generate public-search questions and queue research while the runtime, cloud-worker opt-in, and this agenda are all active. Model/search usage follows your existing provider configuration and may incur its normal costs. Saving a revision pauses it; activation is always explicit."
             textSize = 14f
         })
         researchAgendaPurpose = EditText(this).apply {
@@ -1566,6 +1566,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (code in 200..299) {
                     val response = JSONObject(body)
                     val agenda = response.optJSONObject("agenda")
+                    if (action == "refresh" && agenda != null) {
+                        val loadedPurpose = agenda.optString("purpose")
+                        val loadedIncluded = agenda.optJSONArray("included_topics")?.let { values ->
+                            (0 until values.length()).mapNotNull { values.optString(it, null) }.joinToString("\\n")
+                        }.orEmpty()
+                        val loadedExcluded = agenda.optJSONArray("excluded_topics")?.let { values ->
+                            (0 until values.length()).mapNotNull { values.optString(it, null) }.joinToString("\\n")
+                        }.orEmpty()
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                researchAgendaPurpose.setText(loadedPurpose)
+                                researchAgendaIncluded.setText(loadedIncluded)
+                                researchAgendaExcluded.setText(loadedExcluded)
+                            }
+                        }
+                    }
                     display = if (action == "refresh") {
                         if (agenda == null) {
                             "No research agenda exists yet. Define its purpose and included topics, save it, then explicitly activate it."
