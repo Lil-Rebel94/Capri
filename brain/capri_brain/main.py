@@ -8,7 +8,9 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import logging
 import os
+import re
 from typing import Any, Literal
 
 import httpx
@@ -19,6 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .personality import build_system_prompt
 from .research import search_public_web
+from .research_engine import generate_research_candidates
 from .task_runtime import CapriTaskStore
 from .research_planner import ResearchPlannerStore
 from .worker_runtime import CapriWorker
@@ -34,9 +37,12 @@ _task_store_path: str | None = None
 _worker: CapriWorker | None = None
 _worker_task: asyncio.Task | None = None
 _supervisor_task: asyncio.Task | None = None
+_research_supervisor_task: asyncio.Task | None = None
+_research_cycle_lock = asyncio.Lock()
 _lease_task: asyncio.Task | None = None
 _worker_heartbeat_at: float | None = None
 WORKER_HEARTBEAT_TIMEOUT_SECONDS = 90.0
+logger = logging.getLogger(__name__)
 _worker_lock = asyncio.Lock()
 _consent_store: ConsentStore | None = None
 _research_planner_store: ResearchPlannerStore | None = None
@@ -545,9 +551,121 @@ async def _brain_respond(task_input: dict[str, Any]) -> dict[str, Any]:
     return {'answer': answer, 'model': model}
 
 
+def _research_candidate_scope_decision(agenda: dict[str, Any], candidate: dict[str, str]) -> tuple[str, str]:
+    combined = (candidate["topic"] + " " + candidate["query"]).casefold()
+    for excluded in agenda["excluded_topics"]:
+        if excluded.casefold() in combined:
+            return "out_of_scope", f"Candidate matched excluded topic: {excluded}"
+    included_tokens = {
+        token for item in [agenda["purpose"], *agenda["included_topics"]]
+        for token in re.findall(r"[a-z0-9][a-z0-9+#.-]{1,}", item.casefold())
+    }
+    candidate_tokens = set(re.findall(r"[a-z0-9][a-z0-9+#.-]{1,}", combined))
+    if not included_tokens.intersection(candidate_tokens):
+        return "out_of_scope", "Candidate did not contain a verifiable scope term from the owner agenda."
+    return "accepted", "Candidate passed the local agenda-scope check."
+
+
+async def _run_research_planning_cycle() -> None:
+    """Run one bounded cycle only while the authenticated owner lease is live."""
+    async with _research_cycle_lock:
+        loop = asyncio.get_running_loop()
+        if (_worker is None or _worker_task is None or _worker_task.done()
+                or _worker_heartbeat_at is None
+                or loop.time() - _worker_heartbeat_at >= WORKER_HEARTBEAT_TIMEOUT_SECONDS):
+            return
+        planner = get_research_planner_store()
+        agenda = planner.get_agenda()
+        if agenda is None or not agenda["active"]:
+            return
+        try:
+            cycle = planner.begin_cycle(
+                worker_lease_valid=True, runtime_on=True, cloud_work_enabled=True
+            )
+        except ValueError:
+            # No active agenda, expired agenda, or cadence not yet due.
+            return
+
+        outcome = "completed"
+        task_store = get_task_store()
+        try:
+            candidates = await generate_research_candidates(cycle["agenda"])
+            for candidate in candidates:
+                decision, reason = _research_candidate_scope_decision(cycle["agenda"], candidate)
+                active_before = task_store.count_active_research_tasks(cycle["agenda"]["agenda_id"])
+                if decision != "accepted":
+                    planner.record_candidate(
+                        cycle_id=cycle["cycle_id"], topic=candidate["topic"],
+                        decision=decision, reason=reason,
+                        active_planner_tasks=active_before,
+                    )
+                    continue
+
+                candidate_key = __import__("hashlib").sha256(
+                    (cycle["agenda"]["agenda_id"] + ":" + candidate["topic"].casefold()).encode("utf-8")
+                ).hexdigest()
+                try:
+                    task, created = await asyncio.to_thread(
+                        task_store.enqueue_research_task,
+                        agenda_id=cycle["agenda"]["agenda_id"],
+                        cycle_id=cycle["cycle_id"],
+                        candidate_key=candidate_key,
+                        topic=candidate["topic"],
+                        query=candidate["query"],
+                        max_active_tasks=MAX_ACTIVE_BACKGROUND_TASKS,
+                        max_agenda_active_tasks=cycle["agenda"]["max_active"],
+                    )
+                except ValueError as exc:
+                    planner.record_candidate(
+                        cycle_id=cycle["cycle_id"], topic=candidate["topic"],
+                        decision="capacity_limited", reason=str(exc)[:500],
+                        active_planner_tasks=active_before,
+                    )
+                    continue
+
+                active_for_record = active_before
+                if not created and task.status in {"pending", "running"}:
+                    active_for_record = max(0, active_before - 1)
+                recorded = planner.record_candidate(
+                    cycle_id=cycle["cycle_id"], topic=candidate["topic"],
+                    decision="accepted", reason=reason, task_id=task.task_id,
+                    active_planner_tasks=active_for_record,
+                )
+                if recorded["decision"] != "accepted" and task.status in {"pending", "running"}:
+                    # Rejected duplicate or exhausted daily quota: never leave an
+                    # untracked planner-created task in the execution queue.
+                    await asyncio.to_thread(task_store.cancel, task.task_id)
+
+        except asyncio.CancelledError:
+            outcome = "interrupted"
+            planner.finish_cycle(cycle["cycle_id"], outcome)
+            raise
+        except Exception:
+            outcome = "failed"
+            logger.exception("Capri autonomous research cycle failed")
+        finally:
+            if outcome != "interrupted":
+                try:
+                    planner.finish_cycle(cycle["cycle_id"], outcome)
+                except ValueError:
+                    logger.warning("Research cycle was already finalized: %s", cycle["cycle_id"])
+
+
+async def _supervise_research_forever() -> None:
+    """Check the owner-gated research agenda on a slow, bounded cadence."""
+    while True:
+        await asyncio.sleep(30.0)
+        try:
+            await _run_research_planning_cycle()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Capri research supervisor tick failed")
+
+
 async def _expire_unleased_worker() -> bool:
     """Stop unattended cloud work when the phone/runtime heartbeat disappears."""
-    global _worker, _worker_task, _supervisor_task, _lease_task, _worker_heartbeat_at
+    global _worker, _worker_task, _supervisor_task, _research_supervisor_task, _lease_task, _worker_heartbeat_at
     loop = asyncio.get_running_loop()
     async with _worker_lock:
         task = _worker_task
@@ -555,9 +673,11 @@ async def _expire_unleased_worker() -> bool:
             return False
         if task.done():
             await asyncio.gather(task, return_exceptions=True)
-            if _supervisor_task is not None and not _supervisor_task.done():
-                _supervisor_task.cancel()
-                await asyncio.gather(_supervisor_task, return_exceptions=True)
+            for supervisor in (_supervisor_task, _research_supervisor_task):
+                if supervisor is not None and not supervisor.done():
+                    supervisor.cancel()
+                    await asyncio.gather(supervisor, return_exceptions=True)
+            _research_supervisor_task = None
             _worker = None
             _worker_task = None
             _supervisor_task = None
@@ -571,10 +691,12 @@ async def _expire_unleased_worker() -> bool:
             get_task_store().cancel_active_tasks,
             reason="Worker lease expired because Capri stopped sending heartbeats.",
         )
-        if _supervisor_task is not None and not _supervisor_task.done():
-            _supervisor_task.cancel()
-            await asyncio.gather(_supervisor_task, return_exceptions=True)
+        for supervisor in (_supervisor_task, _research_supervisor_task):
+            if supervisor is not None and not supervisor.done():
+                supervisor.cancel()
+                await asyncio.gather(supervisor, return_exceptions=True)
         _supervisor_task = None
+        _research_supervisor_task = None
         if _worker is not None:
             _worker.stop()
         task.cancel()
@@ -621,7 +743,7 @@ async def _supervise_goals_forever() -> None:
 
 
 async def _start_background_worker() -> dict[str, Any]:
-    global _worker, _worker_task, _supervisor_task, _lease_task, _worker_heartbeat_at
+    global _worker, _worker_task, _supervisor_task, _research_supervisor_task, _lease_task, _worker_heartbeat_at
     if os.getenv("CAPRI_WORKER_ENABLED", "false").strip().lower() != "true":
         raise HTTPException(status_code=403, detail="Background work is disabled by server configuration.")
     if not all(os.getenv(key, "").strip() for key in
@@ -634,7 +756,7 @@ async def _start_background_worker() -> dict[str, Any]:
             # the lease immediately, avoiding a watchdog race before first heartbeat.
             _worker_heartbeat_at = asyncio.get_running_loop().time()
             return {"enabled": True, "already_running": True, "heartbeat_lease_seconds": WORKER_HEARTBEAT_TIMEOUT_SECONDS}
-        for monitor in (_supervisor_task, _lease_task):
+        for monitor in (_supervisor_task, _research_supervisor_task, _lease_task):
             if monitor is not None and not monitor.done():
                 monitor.cancel()
                 await asyncio.gather(monitor, return_exceptions=True)
@@ -648,11 +770,12 @@ async def _start_background_worker() -> dict[str, Any]:
         _worker_heartbeat_at = asyncio.get_running_loop().time()
         _lease_task = asyncio.create_task(_watch_worker_lease_forever())
         _supervisor_task = asyncio.create_task(_supervise_goals_forever())
+        _research_supervisor_task = asyncio.create_task(_supervise_research_forever())
         return {"enabled": True, "already_running": False, "heartbeat_lease_seconds": WORKER_HEARTBEAT_TIMEOUT_SECONDS}
 
 
 async def _stop_background_worker(*, cancel_pending: bool) -> dict[str, Any]:
-    global _worker, _worker_task, _supervisor_task, _lease_task, _worker_heartbeat_at
+    global _worker, _worker_task, _supervisor_task, _research_supervisor_task, _lease_task, _worker_heartbeat_at
     async with _worker_lock:
         cancelled_count = 0
         if cancel_pending:
@@ -660,11 +783,12 @@ async def _stop_background_worker(*, cancel_pending: bool) -> dict[str, Any]:
                 get_task_store().cancel_active_tasks,
                 reason="Background work stopped by owner or server shutdown.",
             )
-        for monitor in (_supervisor_task, _lease_task):
+        for monitor in (_supervisor_task, _research_supervisor_task, _lease_task):
             if monitor is not None:
                 monitor.cancel()
                 await asyncio.gather(monitor, return_exceptions=True)
         _supervisor_task = None
+        _research_supervisor_task = None
         _lease_task = None
         if _worker is not None:
             _worker.stop()
