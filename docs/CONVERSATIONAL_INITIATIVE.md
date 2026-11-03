@@ -69,3 +69,24 @@ has been implemented. Android compilation, service lifecycle tests, reboot
 behavior, notification/action verification, battery testing, and physical S10
 verification remain outstanding. Do not install or test on Raven's daily S10
 without explicit permission.
+
+
+## Runtime implementation checkpoint — 2026-11-03
+
+The first Android runtime foundation is now present in the application source:
+
+- `CapriRuntimeService` is a separate Android foreground service, not owned by the Activity.
+- The service is declared as a visible `specialUse` foreground service with a specific companion-runtime subtype and required Android permission.
+- The UI now exposes explicit **Power On Capri** and **Power Off Capri** controls.
+- The persistent notification exposes its own **Power Off Capri** action.
+- The service uses `START_STICKY` for Android-initiated process recreation and `stopWithTask=false` so removing the Activity task does not itself stop the service.
+- The runtime state is stored separately from Activity state.
+- The core runtime does not request microphone access. The existing microphone service remains separately user-started.
+
+Important limits at this checkpoint:
+
+- This is a persistent-process foundation, not yet Capri's complete autonomous brain/runtime loop. It does not yet perform background inference, schedule initiative, or reconnect to the gateway.
+- Reboot restoration is not implemented.
+- Android can still stop or restrict a service because of force-stop, OS policy, resource pressure, permission changes, shutdown, or battery exhaustion. The app cannot promise literal uninterrupted 24/7 operation.
+- Android 14+ special-use foreground service eligibility and distribution-policy compliance must be checked before release. The notification remains visible; no stealth or OS-control evasion is intended.
+- Build, unit tests, device install, task-removal behavior, and process-recreation behavior have not been verified. No GitHub Actions run was started.
