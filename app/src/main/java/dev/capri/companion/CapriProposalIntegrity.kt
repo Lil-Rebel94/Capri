@@ -21,16 +21,16 @@ internal object CapriProposalIntegrity {
 
     fun verify(item: JSONObject): String {
         val keys = item.keys().asSequence().toSet()
-        require(keys.containsAll(bodyKeys) && keys.all { it in bodyKeys || it in metadataKeys }) {
+        require(keys == bodyKeys + metadataKeys) {
             "Proposal has missing or unexpected fields."
         }
 
-        val title = item.getString("title")
-        val summary = item.getString("summary")
-        val rationale = item.getString("rationale")
-        val patch = item.getString("patch")
-        val risk = item.getString("risk")
-        val rollback = item.getString("rollback")
+        val title = item.strictString("title")
+        val summary = item.strictString("summary")
+        val rationale = item.strictString("rationale")
+        val patch = item.strictString("patch")
+        val risk = item.strictString("risk")
+        val rollback = item.strictString("rollback")
         val files = item.getJSONArray("affected_files").readStrings(1, 20, 240)
         val evidence = item.getJSONArray("evidence").readStrings(0, 20, 1000)
 
@@ -56,18 +56,21 @@ internal object CapriProposalIntegrity {
             append('}')
         }
         val actual = sha256(canonical)
-        val expected = item.getString("content_hash")
+        val expected = item.strictString("content_hash")
         require(expected.matches(Regex("[0-9a-f]{64}")) && expected == actual) {
             "Proposal content does not match its SHA-256 fingerprint."
         }
         return actual
     }
 
+    private fun JSONObject.strictString(key: String): String =
+        get(key) as? String ?: error("Proposal field '$key' must be a string.")
+
     private fun JSONArray.readStrings(min: Int, max: Int, maxLength: Int): List<String> {
         require(length() in min..max)
         return buildList {
             for (index in 0 until length()) {
-                val value = getString(index)
+                val value = get(index) as? String ?: error("Proposal arrays must contain only strings.")
                 require(value.isNotBlank() && value.length <= maxLength)
                 add(value)
             }
@@ -110,5 +113,5 @@ internal object CapriProposalIntegrity {
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte) }
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 }
