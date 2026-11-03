@@ -43,6 +43,8 @@ def agenda():
 
 def test_candidate_generation_validates_and_deduplicates_model_output(monkeypatch):
     monkeypatch.setenv("CAPRI_UPSTREAM_BASE_URL", "https://brain.example/v1")
+    monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "brain.example")
+    monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
     monkeypatch.setenv("CAPRI_UPSTREAM_API_KEY", "test-key")
     monkeypatch.setenv("CAPRI_UPSTREAM_MODEL", "test-model")
     FakeAsyncClient.response_content = {
@@ -60,6 +62,18 @@ def test_candidate_generation_validates_and_deduplicates_model_output(monkeypatc
         {"topic": "Capri memory architecture", "query": "Capri memory architecture"},
         {"topic": "Local persistence", "query": "local persistence patterns"},
     ]
+
+
+def test_candidate_generation_refuses_non_free_provider(monkeypatch):
+    monkeypatch.setenv("CAPRI_UPSTREAM_BASE_URL", "https://api.openai.com/v1")
+    monkeypatch.setenv("CAPRI_UPSTREAM_API_KEY", "test-key")
+    monkeypatch.setenv("CAPRI_UPSTREAM_MODEL", "test-model")
+    monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "api.openai.com")
+    monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
+    monkeypatch.setattr(research_engine.httpx, "AsyncClient", FakeAsyncClient)
+
+    with pytest.raises(RuntimeError, match="free-only policy"):
+        asyncio.run(research_engine.generate_research_candidates(agenda()))
 
 
 def test_candidate_generation_rejects_malformed_or_over_limit_output(monkeypatch):
