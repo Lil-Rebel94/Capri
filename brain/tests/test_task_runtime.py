@@ -279,3 +279,16 @@ def test_owner_stop_cancels_pending_and_running_tasks(tmp_path):
     attempts = store.list_attempts(running.task_id)
     assert attempts[0]["outcome"] == "cancelled"
     assert attempts[0]["error"] == "Owner powered Capri off."
+
+
+
+def test_invalid_goal_quotas_roll_back_transaction(tmp_path):
+    store = CapriTaskStore(tmp_path / "invalid-goal-quota.db")
+    step = [{"title": "Step one", "prompt": "Reason about a bounded question."}]
+    with pytest.raises(ValueError, match="smaller than this goal plan"):
+        store.enqueue_goal("too-many-steps", "Invalid task quota", step, max_active_tasks=0)
+    with pytest.raises(ValueError, match="goal limit must be positive"):
+        store.enqueue_goal("invalid-goal-cap", "Invalid goal quota", step,
+                           max_active_tasks=2, max_active_goals=0)
+    assert store.list_goals() == []
+    assert store.list_tasks() == []
