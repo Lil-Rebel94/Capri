@@ -84,6 +84,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val initiativeRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var researchInput: EditText
     private lateinit var researchResults: TextView
+    private lateinit var backgroundGoalInput: EditText
+    private lateinit var backgroundGoalStatus: TextView
     private lateinit var usbStatus: TextView
     private var nsdDiscovery: CapriNsdDiscovery? = null
     private lateinit var nsdStatus: TextView
@@ -497,6 +499,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, padding / 2, 0, padding)
         }
         content.addView(researchResults)
+        content.addView(TextView(this).apply {
+            text = "CLOUD BACKGROUND GOALS"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Queue a goal for Capri's cloud worker. The brain creates 1–8 bounded text-reasoning steps; it cannot execute code, access devices, use credentials, or take external actions."
+            textSize = 14f
+        })
+        backgroundGoalInput = EditText(this).apply {
+            hint = "What should Capri work through?"
+            minLines = 2
+            gravity = Gravity.TOP
+        }
+        content.addView(backgroundGoalInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Queue goal for cloud worker"
+            setOnClickListener { submitBackgroundGoal() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Check background goal"
+            setOnClickListener { checkBackgroundGoal() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Cancel background goal"
+            setOnClickListener { cancelBackgroundGoal() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        backgroundGoalStatus = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, padding / 2, 0, padding)
+            text = "No background goal queued from this device yet."
+        }
+        content.addView(backgroundGoalStatus)
         content.addView(Button(this).apply {
             text = "Clear this conversation"
             setOnClickListener {
