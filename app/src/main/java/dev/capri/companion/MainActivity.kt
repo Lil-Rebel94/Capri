@@ -253,7 +253,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(start) else startService(start)
                     runtimeStatusText.text = "Starting Capri's visible background runtime…"
                     refreshCloudWorkerStatus()
-                    refreshCloudWorkerStatus()
                 } catch (_: Exception) {
                     runtimeStatusText.text = "Android did not allow the runtime to start. Open Capri and try again."
                 }
@@ -529,7 +528,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         backgroundGoalStatus = TextView(this).apply {
             textSize = 14f
             setPadding(0, padding / 2, 0, padding)
-            text = "No background goal queued from this device yet."
+            val lastGoalId = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+                .getString(KEY_LAST_BACKGROUND_GOAL_ID, null)
+            text = if (lastGoalId.isNullOrBlank()) {
+                "No background goal queued from this device yet."
+            } else {
+                "Last background goal ID: $lastGoalId. Check its progress or cancel it below."
+            }
         }
         content.addView(backgroundGoalStatus)
         content.addView(Button(this).apply {
