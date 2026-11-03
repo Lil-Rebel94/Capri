@@ -486,7 +486,7 @@ async def _supervise_goals_forever() -> None:
     """Enforce the phone heartbeat lease and evaluate completed goal plans."""
     store = get_task_store()
     cooldowns: dict[str, float] = {}
-    interval = min(5.0, max(1.0, float(os.getenv("CAPRI_SUPERVISOR_INTERVAL", "5"))))
+    interval = min(5.0, max(0.05, float(os.getenv("CAPRI_SUPERVISOR_INTERVAL", "5"))))
     while True:
         if await _expire_unleased_worker():
             return
