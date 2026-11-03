@@ -141,3 +141,19 @@ use the automatic initiative presence gate or its automatic cooldown. The
 background initiative policy remains conservative: automatic suggestions
 require an explicit SPEAKING_TO_CAPRI activity classification. This avoids
 accidentally making the manual button unusable when presence is UNKNOWN.
+### Owner-controlled server worker lifecycle — 2026-11-03
+
+The cloud worker now has two separate controls:
+
+- `CAPRI_WORKER_ENABLED=true` is a server-operator capability ceiling. It allows the authenticated owner to start the worker; it no longer starts work automatically at server boot.
+- `POST /v1/worker/start` explicitly starts the worker after gateway-token authentication.
+- `POST /v1/worker/stop` stops the worker and cancels all pending/running tasks. Completed task evidence remains in the ledger.
+- `/v1/status` distinguishes server-side worker availability from whether the worker is actually enabled/running.
+- Task and goal submission return HTTP 409 while the worker is off, preventing new work from accumulating in a disabled queue.
+- Server shutdown also stops the worker and cancels active queued work.
+
+This is a server-side control surface, not yet an Android integration. The Android runtime does not currently call the start/stop endpoints or send a worker heartbeat. Until that integration and a bounded lease/heartbeat design are complete, powering off the Android runtime cannot be assumed to stop a remote worker. Do not enable server worker capability for unattended use yet.
+
+Task cancellation is cooperative: active async handlers are cancelled by the worker shutdown path; the task ledger marks pending/running work cancelled so late results cannot be recorded as authoritative. External services may still finish an already-issued request after cancellation.
+
+Validation remains pending. No build, test suite, GitHub Actions run, or device installation was started for this change.
