@@ -33,6 +33,7 @@ _task_store_path: str | None = None
 _worker: CapriWorker | None = None
 _worker_task: asyncio.Task | None = None
 _supervisor_task: asyncio.Task | None = None
+_lease_task: asyncio.Task | None = None
 _worker_heartbeat_at: float | None = None
 WORKER_HEARTBEAT_TIMEOUT_SECONDS = 90.0
 _worker_lock = asyncio.Lock()
@@ -476,20 +477,27 @@ async def _expire_unleased_worker() -> bool:
         _worker = None
         _worker_task = None
         _worker_heartbeat_at = None
-        # This function is called by the supervisor itself; do not cancel or
-        # await the current task. Returning lets that supervisor finish cleanly.
-        _supervisor_task = None
+        # This function is called by the lease monitor itself. Let that task
+        # return normally rather than cancelling or awaiting itself.
+        _lease_task = None
         return True
 
 
-async def _supervise_goals_forever() -> None:
-    """Enforce the phone heartbeat lease and evaluate completed goal plans."""
-    store = get_task_store()
-    cooldowns: dict[str, float] = {}
-    interval = min(5.0, max(0.05, float(os.getenv("CAPRI_SUPERVISOR_INTERVAL", "5"))))
+async def _watch_worker_lease_forever() -> None:
+    """Monitor the owner heartbeat independently of slower goal evaluations."""
+    interval = min(5.0, max(0.05, WORKER_HEARTBEAT_TIMEOUT_SECONDS / 3))
     while True:
+        await asyncio.sleep(interval)
         if await _expire_unleased_worker():
             return
+
+
+async def _supervise_goals_forever() -> None:
+    """Evaluate completed goal plans automatically and persist the result."""
+    store = get_task_store()
+    cooldowns: dict[str, float] = {}
+    interval = min(5.0, max(1.0, float(os.getenv("CAPRI_SUPERVISOR_INTERVAL", "5"))))
+    while True:
         now = asyncio.get_running_loop().time()
         for record in store.list_goals():
             goal_id = record["goal_id"]
@@ -508,7 +516,7 @@ async def _supervise_goals_forever() -> None:
 
 
 async def _start_background_worker() -> dict[str, Any]:
-    global _worker, _worker_task, _supervisor_task, _worker_heartbeat_at
+    global _worker, _worker_task, _supervisor_task, _lease_task, _worker_heartbeat_at
     if os.getenv("CAPRI_WORKER_ENABLED", "false").strip().lower() != "true":
         raise HTTPException(status_code=403, detail="Background work is disabled by server configuration.")
     if not all(os.getenv(key, "").strip() for key in
@@ -517,9 +525,10 @@ async def _start_background_worker() -> dict[str, Any]:
     async with _worker_lock:
         if _worker is not None and _worker_task is not None and not _worker_task.done():
             return {"enabled": True, "already_running": True, "heartbeat_lease_seconds": WORKER_HEARTBEAT_TIMEOUT_SECONDS}
-        if _supervisor_task is not None and not _supervisor_task.done():
-            _supervisor_task.cancel()
-            await asyncio.gather(_supervisor_task, return_exceptions=True)
+        for monitor in (_supervisor_task, _lease_task):
+            if monitor is not None and not monitor.done():
+                monitor.cancel()
+                await asyncio.gather(monitor, return_exceptions=True)
         if _worker_task is not None and _worker_task.done():
             await asyncio.gather(_worker_task, return_exceptions=True)
         _worker = CapriWorker(
@@ -528,12 +537,13 @@ async def _start_background_worker() -> dict[str, Any]:
         )
         _worker_task = asyncio.create_task(_worker.run_forever())
         _worker_heartbeat_at = asyncio.get_running_loop().time()
+        _lease_task = asyncio.create_task(_watch_worker_lease_forever())
         _supervisor_task = asyncio.create_task(_supervise_goals_forever())
         return {"enabled": True, "already_running": False, "heartbeat_lease_seconds": WORKER_HEARTBEAT_TIMEOUT_SECONDS}
 
 
 async def _stop_background_worker(*, cancel_pending: bool) -> dict[str, Any]:
-    global _worker, _worker_task, _supervisor_task, _worker_heartbeat_at
+    global _worker, _worker_task, _supervisor_task, _lease_task, _worker_heartbeat_at
     async with _worker_lock:
         cancelled_count = 0
         if cancel_pending:
@@ -541,10 +551,12 @@ async def _stop_background_worker(*, cancel_pending: bool) -> dict[str, Any]:
                 get_task_store().cancel_active_tasks,
                 reason="Background work stopped by owner or server shutdown.",
             )
-        if _supervisor_task is not None:
-            _supervisor_task.cancel()
-            await asyncio.gather(_supervisor_task, return_exceptions=True)
+        for monitor in (_supervisor_task, _lease_task):
+            if monitor is not None:
+                monitor.cancel()
+                await asyncio.gather(monitor, return_exceptions=True)
         _supervisor_task = None
+        _lease_task = None
         if _worker is not None:
             _worker.stop()
         if _worker_task is not None:
