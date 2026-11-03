@@ -64,19 +64,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         override fun onServiceDisconnected(name: ComponentName?) {
             runtimeServiceConfirmedAlive = false
-            runtimeServiceBound = false
             refreshRuntimeStatus()
         }
 
         override fun onBindingDied(name: ComponentName?) {
             runtimeServiceConfirmedAlive = false
-            runtimeServiceBound = false
             refreshRuntimeStatus()
         }
 
         override fun onNullBinding(name: ComponentName?) {
             runtimeServiceConfirmedAlive = false
-            runtimeServiceBound = false
             refreshRuntimeStatus()
         }
     }
