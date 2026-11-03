@@ -145,3 +145,13 @@ biometric digest binds that entire displayed packet. This flow does not mutate
 the gateway proposal state and does not apply source changes; it only places a
 request into the local owner-approval queue. Source integration is complete;
 tests/build/device verification remain outstanding.
+
+## Multi-server direction
+
+The current gateway uses one configured upstream model for chat and research
+planning. That is sufficient for the first validated deployment. The proposed
+long-term direction is one Capri gateway routing to optional role-specific
+providers (primary reasoning, specialist analysis, public research/retrieval),
+with server-side credentials, deterministic routing, bounded timeouts/quotas,
+and owner-approved provider configuration. No extra provider is enabled by
+this architecture note. See `docs/MULTI_SERVER_ARCHITECTURE.md`.
