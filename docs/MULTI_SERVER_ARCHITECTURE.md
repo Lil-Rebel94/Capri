@@ -1,0 +1,177 @@
+# Capri multi-server architecture decision
+
+Status: proposed architecture only. This document does not deploy services,
+add providers, change credentials, or authorize spending.
+
+## Short answer
+
+Capri can use multiple servers and multiple model providers at the same time.
+The recommended design is one trusted Capri gateway/control plane with
+several optional, role-specific upstream services behind it. The Android S10
+remains the owner-facing endpoint and offline fallback.
+
+One reliable inference endpoint is enough for the first working version.
+Multiple servers become useful when they provide a measurable benefit:
+specialist capability, independent research, availability, throughput, or
+privacy-controlled storage. Simply duplicating identical servers does not
+automatically make the model more intelligent.
+
+## Current repository baseline
+
+The gateway currently reads one upstream configuration:
+- CAPRI_UPSTREAM_BASE_URL
+- CAPRI_UPSTREAM_API_KEY
+- CAPRI_UPSTREAM_MODEL
+
+The same configured upstream is used by normal chat and autonomous research
+candidate generation. The gateway also hosts the durable task queue, worker
+lease, research planner, consent records, and improvement-proposal store.
+The Android client talks to the gateway rather than directly to a model
+provider. The current task queue is local SQLite and caps active tasks at 24.
+
+This is a single-upstream design today, not a multi-provider router.
+
+## Recommended topology
+
+```text
+Galaxy S10 / Capri Android
+  - voice, UI, owner controls, notifications
+  - local notes and offline fallback
+             |
+        HTTPS + owner auth
+             |
+      Capri Gateway / Control Plane
+      - identity and policy boundary
+      - request routing and quotas
+      - durable task/goal queues
+      - audit and health state
+      - owner approval gate
+        /       |        \
+       /        |         \
+ Primary LLM  Specialist  Research/search
+ conversation coding      public sources
+ reasoning     analysis   retrieval
+       \        |         /
+        \       |        /
+        approved, bounded results
+             |
+      Capri local memory store
+      (separate role; not automatically
+       exposed to every provider)
+```
+
+The gateway remains the only service the phone needs to know. Provider
+credentials stay server-side. Upstream services do not receive direct device
+permissions, owner approval authority, or arbitrary access to the task store.
+
+## Server roles
+
+1. Primary reasoning/model endpoint
+   - Conversation, personality, planning and synthesis.
+   - One endpoint initially; a second can be a fallback or a separately
+     evaluated alternative model.
+
+2. Specialist model endpoint (optional)
+   - Coding, long-context analysis, structured extraction, or another proven
+     specialty.
+   - Called only for matching task types; the primary model remains the
+     coordinator.
+
+3. Research/retrieval service (optional)
+   - Public web search, document retrieval, indexing and source metadata.
+   - Search results remain unverified evidence until reviewed and synthesized.
+   - It must not receive private credentials or authenticated browsing sessions.
+
+4. Memory service (optional later)
+   - Encrypted, owner-controlled retrieval/indexing.
+   - Separate access policy and retention controls.
+   - Only the minimum relevant memory should be sent to a model for a request.
+   - A dedicated server is not required merely to store the first version's
+     local memory.
+
+5. Health/monitoring endpoint (optional)
+   - Availability, latency, queue depth and error rates.
+   - No conversation contents, secrets or sensitive memory in routine logs.
+
+## Routing strategy
+
+- Start with deterministic task routing: chat -> primary; code analysis ->
+  specialist when configured; public lookup -> research service.
+- Use explicit per-role timeouts, bounded response sizes, and concurrency
+  limits. Return a clear unavailable state rather than silently switching to
+  an unknown service.
+- Use fallback only to a model/provider Raven has explicitly configured and
+  evaluated. A fallback must preserve Capri's system instructions and output
+  contract.
+- Parallel model calls should be opt-in per task. They can improve comparison
+  or verification, but multiply latency, compute use, and data disclosure.
+- Do not use majority voting as a substitute for evidence or owner review.
+- Keep provider adapters replaceable; do not bind Capri's identity or memory
+  format to one vendor.
+
+## Privacy and authority boundaries
+
+- Provider API keys remain in server-side secret storage; never send them to
+  the Android app or include them in prompts, logs, or proposals.
+- Only the gateway may route requests. Each service receives only the data
+  required for its assigned task.
+- No provider gets access to the S10 microphone, camera, files, contacts,
+  accounts, or other devices by virtue of being connected.
+- No model or server can approve its own code changes, change permissions,
+  deploy a new provider, or expand the owner-approved research agenda.
+- Research outputs and specialist suggestions are untrusted data. They cannot
+  issue tool commands or override policy.
+- Every new server requires an owner-approved purpose, endpoint, provider
+  terms/privacy review, authentication method, budget ceiling, data scope,
+  timeout, and removal/rollback plan.
+
+## Costs and trade-offs
+
+More servers can add specialist capacity, redundancy, and throughput. They
+also add operational complexity, failure modes, security boundaries, network
+latency, and possible provider charges. Multiple API endpoints may be more
+useful and cheaper than renting multiple physical machines. A single physical
+server can also host several isolated services if it has sufficient resources.
+
+Do not assume "free" from an API endpoint or server listing. Check inference
+limits, rate limits, storage, egress, uptime, data retention, and whether
+commercial use or background automation is allowed.
+
+## Phased rollout
+
+Phase 0 — current baseline
+- Keep one primary upstream model and the existing gateway.
+- Measure real chat latency, failures, quality, and resource use.
+- Keep S10 local fallback and owner controls intact.
+
+Phase 1 — multi-provider-ready gateway
+- Add a typed provider registry and role-to-provider configuration.
+- Add per-provider health, timeout, response-size and concurrency controls.
+- Add tests for routing, disabled providers, failure, fallback and secret
+  redaction. Do not activate a provider just because configuration exists.
+
+Phase 2 — optional specialist
+- Add one specialist endpoint only after an evaluation demonstrates a real
+  gain on Capri's coding or analysis tasks.
+- Keep it disabled by default until Raven explicitly configures it.
+
+Phase 3 — research and memory services
+- Separate retrieval/indexing from model inference where it materially helps.
+- Keep research sources unverified and memory owner-controlled.
+- Measure whether the added service is better than the current simple setup.
+
+Phase 4 — resilience and parallel verification
+- Add a configured fallback and optional independent review calls.
+- Apply cost ceilings, concurrency limits, cancellation, and visible status.
+- Never parallelize every conversation by default.
+
+## Recommendation
+
+Do not rent or connect several servers just to increase a server count.
+Finish and validate the one-gateway/one-primary-provider path first. Design
+the gateway so a specialist or fallback can be added without changing the
+Android app or Capri's identity. One server is enough to get Capri running;
+a modular multi-server backend is the better long-term architecture when
+measured needs justify it.
+
+No provider, hosting service, model, or paid plan is selected by this document.
