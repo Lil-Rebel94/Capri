@@ -311,3 +311,36 @@ def test_active_research_task_count_comes_from_durable_task_ledger(tmp_path):
     assert store.count_active_research_tasks("missing") == 0
     with pytest.raises(ValueError):
         store.count_active_research_tasks(" ")
+
+
+def test_research_enqueue_is_idempotent_and_enforces_agenda_quota(tmp_path):
+    store = CapriTaskStore(tmp_path / "research-enqueue.db")
+    first, created = store.enqueue_research_task(
+        agenda_id="agenda-a", cycle_id="cycle-one",
+        candidate_key="stable-candidate-key", topic="Capri architecture",
+        query="Capri architecture research", max_active_tasks=4,
+        max_agenda_active_tasks=1,
+    )
+    assert created is True
+    assert first.status == "pending"
+    assert first.payload["research_agenda_id"] == "agenda-a"
+    assert store.count_active_research_tasks("agenda-a") == 1
+
+    restored, created_again = store.enqueue_research_task(
+        agenda_id="agenda-a", cycle_id="cycle-retry",
+        candidate_key="stable-candidate-key", topic="Capri architecture",
+        query="Capri architecture research", max_active_tasks=4,
+        max_agenda_active_tasks=1,
+    )
+    assert created_again is False
+    assert restored.task_id == first.task_id
+    assert len(store.list_tasks()) == 1
+
+    with pytest.raises(ValueError, match="agenda active-task capacity"):
+        store.enqueue_research_task(
+            agenda_id="agenda-a", cycle_id="cycle-two",
+            candidate_key="second-candidate-key", topic="Capri memory",
+            query="Capri memory architecture research", max_active_tasks=4,
+            max_agenda_active_tasks=1,
+        )
+    assert len(store.list_tasks()) == 1
