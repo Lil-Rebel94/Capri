@@ -7,6 +7,7 @@ biometric broker and is intentionally not exposed by this gateway API.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import re
 import sqlite3
@@ -65,7 +66,7 @@ class ImprovementProposalStore:
             fingerprint = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             raise ProposalIntegrityError("Stored proposal content is not valid canonical JSON.") from exc
-        if canonical != raw or not hashlib.compare_digest(fingerprint, row["content_hash"]):
+        if canonical != raw or not hmac.compare_digest(fingerprint, row["content_hash"]):
             raise ProposalIntegrityError("Stored proposal content failed its SHA-256 integrity check.")
         return {
             "proposal_id": row["proposal_id"],
