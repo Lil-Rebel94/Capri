@@ -1008,7 +1008,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun requestInitiativeCandidate() {
         if (!initiativeOptIn.isChecked) { initiativeStatus.text = "Turn on the opt-in first. Nothing was sent."; return }
         if (chatRequestInProgress) { initiativeStatus.text = "Capri is still answering. Try again afterward."; return }
-        if (!initiativeRequestInProgress.compareAndSet(false, true)) { initiativeStatus.text = "Capri is already checking for a conversation starter."; return }
         val now = System.currentTimeMillis()
         val prefs = getPreferences(MODE_PRIVATE)
         val last = prefs.getLong(KEY_LAST_INITIATIVE_AT, -1L).takeIf { it >= 0 }
@@ -1028,6 +1027,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (note.isNotEmpty()) memoryForBrain.put(note.take(1000))
         }
         val payload = JSONObject().put("messages", outgoing).put("capri_memory", memoryForBrain)
+        if (!initiativeRequestInProgress.compareAndSet(false, true)) {
+            initiativeStatus.text = "Capri is already checking for a conversation starter."
+            return
+        }
         initiativeStatus.text = "Asking Capri's brain for one worthwhile conversation starter…"
         Thread {
             var candidate: JSONObject? = null
@@ -1044,35 +1047,63 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val code = connection.responseCode
                 val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 if (code in 200..299) candidate = JSONObject(body).optJSONObject("candidate")
-                else failure = when (code) { 401 -> "The gateway rejected the session token."; 503 -> "The brain provider is not configured."; 504 -> "The brain timed out."; else -> "Initiative request failed (HTTP $code)." }
-            } catch (_: Exception) { failure = "Could not reach Capri's brain." } finally { connection?.disconnect() }
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                val item = candidate
-                if (item == null) { initiativeStatus.text = failure ?: "Capri has nothing she needs to interrupt you with right now."; return@runOnUiThread }
-                val kind = runCatching { CapriInitiativeKind.valueOf(item.optString("kind")) }.getOrNull()
-                val text = item.optString("text").trim(); val topic = item.optString("topic_key").trim()
-                val relevance = item.optDouble("relevance", -1.0); val priority = item.optDouble("priority", -1.0)
-                if (kind == null || text.isBlank() || topic.isBlank()) { initiativeStatus.text = "The brain returned an invalid suggestion. It was discarded."; return@runOnUiThread }
-                val createdAt = System.currentTimeMillis()
-                val proposal = CapriInitiativeCandidate(java.util.UUID.randomUUID().toString(), kind, text.take(500), topic.take(80), relevance, priority, createdAt, createdAt + 5 * 60 * 1000L)
-                val selectedCandidate = initiativeEngine.selectNext(listOf(proposal), CapriInitiativeContext(
-                    optedIn = initiativeOptIn.isChecked, appPresenceActive = !isFinishing && !isDestroyed,
-                    userActivity = CapriUserActivity.UNKNOWN, quietHours = false,
-                    lastInitiativeAtEpochMillis = prefs.getLong(KEY_LAST_INITIATIVE_AT, -1L).takeIf { it >= 0 }, nowEpochMillis = createdAt
-                ))
-                if (selectedCandidate == null) { initiativeStatus.text = "No suitable new suggestion passed Capri's relevance and cooldown checks."; return@runOnUiThread }
-                chatMessages.add(JSONObject().put("role", "assistant").put("content", selectedCandidate.text))
-                while (chatMessages.size > 40) chatMessages.removeAt(0)
-                persistChatHistory(); renderChatHistory(); prefs.edit().putLong(KEY_LAST_INITIATIVE_AT, createdAt).apply()
-                initiativeStatus.text = "Capri shared a " + selectedCandidate.kind.name.lowercase(Locale.getDefault()).replace('_', ' ') + "."
-                if (speechReady) speech?.speak(selectedCandidate.text, TextToSpeech.QUEUE_ADD, null, "capri-initiative-$createdAt")
+                else failure = when (code) {
+                    401 -> "The gateway rejected the session token."
+                    503 -> "The brain provider is not configured."
+                    504 -> "The brain timed out."
+                    else -> "Initiative request failed (HTTP $code)."
+                }
+            } catch (_: Exception) {
+                failure = "Could not reach Capri's brain."
             } finally {
-                initiativeRequestInProgress.set(false)
+                connection?.disconnect()
             }
+            runOnUiThread {
+                try {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val item = candidate
+                    if (item == null) {
+                        initiativeStatus.text = failure ?: "Capri has nothing she needs to interrupt you with right now."
+                        return@runOnUiThread
+                    }
+                    val kind = runCatching { CapriInitiativeKind.valueOf(item.optString("kind")) }.getOrNull()
+                    val text = item.optString("text").trim()
+                    val topic = item.optString("topic_key").trim()
+                    val relevance = item.optDouble("relevance", -1.0)
+                    val priority = item.optDouble("priority", -1.0)
+                    if (kind == null || text.isBlank() || topic.isBlank()) {
+                        initiativeStatus.text = "The brain returned an invalid suggestion. It was discarded."
+                        return@runOnUiThread
+                    }
+                    val createdAt = System.currentTimeMillis()
+                    val proposal = CapriInitiativeCandidate(
+                        java.util.UUID.randomUUID().toString(), kind, text.take(500), topic.take(80),
+                        relevance, priority, createdAt, createdAt + 5 * 60 * 1000L
+                    )
+                    val selectedCandidate = initiativeEngine.selectNext(listOf(proposal), CapriInitiativeContext(
+                        optedIn = initiativeOptIn.isChecked, appPresenceActive = !isFinishing && !isDestroyed,
+                        userActivity = CapriUserActivity.UNKNOWN, quietHours = false,
+                        lastInitiativeAtEpochMillis = prefs.getLong(KEY_LAST_INITIATIVE_AT, -1L).takeIf { it >= 0 },
+                        nowEpochMillis = createdAt
+                    ))
+                    if (selectedCandidate == null) {
+                        initiativeStatus.text = "No suitable new suggestion passed Capri's relevance and cooldown checks."
+                        return@runOnUiThread
+                    }
+                    chatMessages.add(JSONObject().put("role", "assistant").put("content", selectedCandidate.text))
+                    while (chatMessages.size > 40) chatMessages.removeAt(0)
+                    persistChatHistory()
+                    renderChatHistory()
+                    prefs.edit().putLong(KEY_LAST_INITIATIVE_AT, createdAt).apply()
+                    initiativeStatus.text = "Capri shared a " + selectedCandidate.kind.name.lowercase(Locale.getDefault()).replace('_', ' ') + "."
+                    if (speechReady) speech?.speak(selectedCandidate.text, TextToSpeech.QUEUE_ADD, null, "capri-initiative-$createdAt")
+                } finally {
+                    initiativeRequestInProgress.set(false)
+                }
             }
         }.start()
     }
+
     private fun runResearchSearch() {
         if (chatRequestInProgress) {
             researchResults.text = "Capri is still answering. Try again in a moment."
