@@ -41,6 +41,12 @@ class AnarchysClient:
             validate_free_upstream(ANARCHYS_BASE_URL)
         except FreeProviderPolicyError:
             raise ValueError("Anarchys is not enabled under Capri's free-only policy.") from None
+        self._allowed_models = {
+            item.strip() for item in __import__("os").getenv("CAPRI_ANARCHYS_ALLOWED_MODELS", "").split(",")
+            if item.strip()
+        }
+        if not self._allowed_models:
+            raise ValueError("Anarchys has no owner-approved model allowlist.")
         self._timeout = httpx.Timeout(timeout_seconds, connect=10.0)
 
     @staticmethod
@@ -75,6 +81,8 @@ class AnarchysClient:
         temperature: float = 0.8,
     ) -> str:
         model_id = model.strip() if isinstance(model, str) else ""
+        if model_id not in self._allowed_models:
+            raise ValueError("Anarchys model is not on Capri's owner-approved model allowlist.")
         try:
             validate_model_independence(model_id)
         except FreeProviderPolicyError:
