@@ -105,11 +105,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val listeningReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != CapriListeningService.ACTION_TRANSCRIPT) return
+            if (!intent.getBooleanExtra(CapriListeningService.EXTRA_WAKE_DETECTED, false)) return
             val phrase = intent.getStringExtra(CapriListeningService.EXTRA_TRANSCRIPT).orEmpty()
             if (phrase.isNotBlank()) {
                 chatInput.setText(phrase)
                 chatInput.setSelection(chatInput.text.length)
-                chatStatus.text = "Capri heard: \"$phrase\" — review it before sending."
+                chatStatus.text = "Capri's name was detected. Review the recognized request before sending."
+            } else {
+                chatStatus.text = "Capri heard her name. Speak your request; automatic replies are not enabled yet."
             }
         }
     }
