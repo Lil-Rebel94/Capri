@@ -230,7 +230,7 @@ class ResearchPlannerStore:
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             cycle = db.execute("""
-                SELECT cycle.*, agenda.active, agenda.max_daily, agenda.max_active
+                SELECT cycle.*, agenda.active, agenda.max_daily, agenda.max_active, agenda.max_per_cycle
                 FROM research_cycles AS cycle JOIN research_agenda AS agenda
                 ON agenda.agenda_id=cycle.agenda_id
                 WHERE cycle_id=?
@@ -240,11 +240,17 @@ class ResearchPlannerStore:
             ).fetchone()["revision"]:
                 db.rollback()
                 raise ValueError("Cycle is stale or its agenda is paused.")
+            cycle_count = db.execute(
+                "SELECT candidate_count FROM research_cycles WHERE cycle_id=?", (cycle_id,)
+            ).fetchone()["candidate_count"]
             prior = db.execute(
                 "SELECT candidate_id FROM research_candidates WHERE agenda_id=? AND fingerprint=?",
                 (cycle["agenda_id"], fingerprint),
             ).fetchone()
             final_decision, final_reason = decision, clean_reason
+            if cycle_count >= cycle["max_per_cycle"]:
+                db.rollback()
+                raise ValueError("Per-cycle candidate limit reached.")
             if prior:
                 final_decision, final_reason = "rejected", "Duplicate topic already recorded for this agenda."
             elif decision == "accepted":
@@ -284,7 +290,7 @@ class ResearchPlannerStore:
         if changed != 1:
             raise ValueError("Cycle does not exist or is already terminal.")
 
-    def list_recent(self, *, limit: int = 50) -> list[dict[str, Any]]:
+    def list_recent(self, *, limit: int = 50) -> dict[str, list[dict[str, Any]]]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 200:
             raise ValueError("History limit must be between 1 and 200.")
         with closing(self._connect()) as db:
