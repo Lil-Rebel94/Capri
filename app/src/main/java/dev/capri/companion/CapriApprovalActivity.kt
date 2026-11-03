@@ -68,6 +68,20 @@ class CapriApprovalActivity : FragmentActivity() {
                 text = "${request.operation} — ${request.resource}\n\nWhy: ${request.rationale}\n\nExact scope: ${request.scope}\n\nRisk: ${request.riskSummary}\n\nStatus: ${record.state}"
                 textSize = 16f
             })
+            if (request.detailText.isNotEmpty()) {
+                panel.addView(TextView(this).apply {
+                    text = "\\nCOMPLETE REVIEW DETAIL\\n\\n" + request.detailText
+                    textSize = 14f
+                    setTextIsSelectable(true)
+                })
+            }
+            if (request.contentHash.isNotEmpty()) {
+                panel.addView(TextView(this).apply {
+                    text = "\\nProposal SHA-256: " + request.contentHash
+                    textSize = 12f
+                    setTextIsSelectable(true)
+                })
+            }
             if (record.state == CapriOwnerApprovalState.AUTHENTICATION_FAILED) {
                 panel.addView(Button(this).apply {
                     text = "Return to owner decision"
