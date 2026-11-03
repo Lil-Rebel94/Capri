@@ -470,6 +470,10 @@ async def _expire_unleased_worker() -> bool:
             get_task_store().cancel_active_tasks,
             reason="Worker lease expired because Capri stopped sending heartbeats.",
         )
+        if _supervisor_task is not None and not _supervisor_task.done():
+            _supervisor_task.cancel()
+            await asyncio.gather(_supervisor_task, return_exceptions=True)
+        _supervisor_task = None
         if _worker is not None:
             _worker.stop()
         task.cancel()
