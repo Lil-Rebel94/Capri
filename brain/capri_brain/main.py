@@ -653,6 +653,15 @@ async def _run_research_planning_cycle() -> None:
                     )
                     continue
 
+                if task.status in {"failed", "cancelled"}:
+                    planner.record_candidate(
+                        cycle_id=cycle["cycle_id"], topic=candidate["topic"],
+                        decision="rejected",
+                        reason="The idempotent task for this topic is already terminal; automatic retries are not created.",
+                        active_planner_tasks=active_before,
+                    )
+                    continue
+
                 active_for_record = active_before
                 if not created and task.status in {"pending", "running"}:
                     active_for_record = max(0, active_before - 1)
