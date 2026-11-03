@@ -1,0 +1,145 @@
+package dev.capri.companion
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.widget.Toast
+import java.util.Locale
+
+/**
+ * User-started, visible microphone session. No audio is written to disk by Capri.
+ * Android's selected speech-recognition provider may process audio according to its
+ * own privacy policy; this service does not claim offline recognition.
+ */
+class CapriListeningService : Service() {
+    private var recognizer: SpeechRecognizer? = null
+    private var listening = false
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopListening()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startForeground(NOTIFICATION_ID, notification())
+        startRecognition()
+        return START_NOT_STICKY
+    }
+
+    private fun startRecognition() {
+        if (listening) return
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            stopSelf()
+            return
+        }
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { engine ->
+            engine.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: android.os.Bundle?) { listening = true }
+                override fun onBeginningOfSpeech() = Unit
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() { listening = false }
+                override fun onError(error: Int) {
+                    listening = false
+                    if (error != SpeechRecognizer.ERROR_RECOGNIZER_BUSY &&
+                        error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        engine.cancel()
+                        android.os.Handler(mainLooper).postDelayed({
+                            if (recognizer === engine) startRecognition()
+                        }, 700)
+                    }
+                }
+                override fun onResults(results: android.os.Bundle?) {
+                    listening = false
+                    val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()?.trim().orEmpty()
+                    if (phrase.isNotEmpty()) {
+                        sendBroadcast(Intent(ACTION_TRANSCRIPT).setPackage(packageName).putExtra(EXTRA_TRANSCRIPT, phrase))
+                    }
+                    android.os.Handler(mainLooper).postDelayed({
+                        if (recognizer === engine) startRecognition()
+                    }, 250)
+                }
+                override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
+                override fun onEvent(eventType: Int, params: android.os.Bundle?) = Unit
+            })
+            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            engine.startListening(request)
+        }
+    }
+
+    private fun stopListening() {
+        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
+        listening = false
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Capri listening", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Visible status and stop control for Capri's microphone session."
+                }
+            )
+        }
+    }
+
+    private fun notification(): Notification {
+        val stopIntent = PendingIntent.getService(
+            this, 1, Intent(this, CapriListeningService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("Capri is listening")
+            .setContentText("Microphone active. Tap Stop to end this session.")
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Stop listening", stopIntent).build())
+            .build()
+    }
+
+    override fun onDestroy() {
+        stopListening()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_STOP = "dev.capri.companion.STOP_LISTENING"
+        const val ACTION_TRANSCRIPT = "dev.capri.companion.LISTENING_TRANSCRIPT"
+        const val EXTRA_TRANSCRIPT = "transcript"
+        private const val CHANNEL_ID = "capri_listening"
+        private const val NOTIFICATION_ID = 621
+    }
+}
