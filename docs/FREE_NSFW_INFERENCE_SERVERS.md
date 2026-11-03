@@ -109,6 +109,14 @@ and worker capacity can change. Re-check official terms immediately before use.
   generation through a web UI on managed free runtimes may be terminated.
 - Not suitable for Capri's always-on server role.
 
+### Chutes
+
+- Decentralized GPU inference and confidential-compute options, but current
+  public inference is metered per token and private deployments are billed per
+  second. There is no free tier in the published pricing.
+- Not selected under the $0 hard requirement, even though it offers interesting
+  independent compute and privacy features.
+
 ### Trial-credit NSFW APIs
 
 Services that advertise uncensored adult output but provide only a small
