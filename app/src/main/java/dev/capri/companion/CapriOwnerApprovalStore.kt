@@ -155,6 +155,8 @@ class CapriOwnerApprovalStore(context: Context) {
                         put("scope", record.request.scope)
                         put("risk_summary", record.request.riskSummary)
                         put("created_at", record.request.createdAtEpochMillis)
+                        put("detail_text", record.request.detailText)
+                        put("content_hash", record.request.contentHash)
                         put("state", state.name)
                         put("deferred_at", record.deferredAtEpochMillis ?: JSONObject.NULL)
                         put("remind_at", record.remindAtEpochMillis ?: JSONObject.NULL)
@@ -177,7 +179,9 @@ class CapriOwnerApprovalStore(context: Context) {
                             rationale = item.getString("rationale"),
                             scope = item.getString("scope"),
                             riskSummary = item.getString("risk_summary"),
-                            createdAtEpochMillis = item.getLong("created_at")
+                            createdAtEpochMillis = item.getLong("created_at"),
+                            detailText = item.optString("detail_text", ""),
+                            contentHash = item.optString("content_hash", "")
                         )
                         val state = CapriOwnerApprovalState.valueOf(item.getString("state"))
                         val restoredState = when (state) {
