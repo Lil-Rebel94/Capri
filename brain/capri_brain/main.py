@@ -1318,6 +1318,9 @@ async def review_improvement_proposal(
         )
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    except ProposalIntegrityError:
+        logger.exception("Improvement proposal integrity check failed during review-state update")
+        raise HTTPException(status_code=500, detail="Stored proposal integrity check failed.") from None
     if proposal is None:
         raise HTTPException(status_code=404, detail="Improvement proposal not found.")
     return proposal
