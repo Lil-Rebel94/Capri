@@ -21,6 +21,8 @@ from .personality import build_system_prompt
 from .research import search_public_web
 from .task_runtime import CapriTaskStore
 from .worker_runtime import CapriWorker
+from .consent import Reply
+from .consent_store import ConsentStore
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
 _task_store: CapriTaskStore | None = None
@@ -28,6 +30,7 @@ _task_store_path: str | None = None
 _worker: CapriWorker | None = None
 _worker_task: asyncio.Task | None = None
 _supervisor_task: asyncio.Task | None = None
+_consent_store: ConsentStore | None = None
 
 
 def get_task_store() -> CapriTaskStore:
@@ -115,6 +118,73 @@ def _require_gateway_token(authorization: str | None) -> None:
     if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, expected):
         raise HTTPException(status_code=401, detail="Invalid gateway credentials.")
 
+
+class ConsentCreateRequest(BaseModel):
+    request_id: str = Field(min_length=1, max_length=128)
+    action_id: str = Field(min_length=1, max_length=128)
+    target_id: str = Field(min_length=1, max_length=128)
+    capability_id: str = Field(min_length=1, max_length=128)
+    target_present: bool
+    frequently_encountered: bool = False
+    covert_mode: bool = False
+
+class ConsentReplyRequest(BaseModel):
+    answer: Literal["yes", "no", "later"]
+    reminder_after_seconds: int = Field(default=1800, ge=1800, le=3600)
+
+def get_consent_store() -> ConsentStore:
+    global _consent_store
+    if _consent_store is None:
+        _consent_store = ConsentStore()
+    return _consent_store
+
+def _consent_public(request) -> dict[str, Any]:
+    return {
+        "request_id": request.request_id, "action_id": request.action_id,
+        "target_id": request.target_id, "capability_id": request.capability_id,
+        "state": request.state.value, "created_at": request.created_at,
+        "target_present": request.target_present,
+        "frequently_encountered": request.frequently_encountered,
+        "covert_mode": request.covert_mode, "verbal_yes": request.verbal_yes,
+        "remind_at": request.remind_at, "reminder_used": request.reminder_used,
+        "expires_at": request.expires_at,
+    }
+
+@app.post("/v1/consent", status_code=201)
+async def create_consent_request(request: ConsentCreateRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    import time
+    try:
+        saved = get_consent_store().create(
+            request_id=request.request_id, action_id=request.action_id,
+            target_id=request.target_id, capability_id=request.capability_id,
+            now=time.time(), target_present=request.target_present,
+            frequently_encountered=request.frequently_encountered,
+            covert_mode=request.covert_mode,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    return _consent_public(saved)
+
+@app.post("/v1/consent/{request_id}/reply")
+async def answer_consent_request(request_id: str, request: ConsentReplyRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    import time
+    try:
+        saved = get_consent_store().answer(request_id, Reply(request.answer), now=time.time(), reminder_after_seconds=request.reminder_after_seconds)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Consent request not found.")
+    return _consent_public(saved)
+
+@app.get("/v1/consent/{request_id}")
+async def read_consent_request(request_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    saved = get_consent_store().get(request_id)
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Consent request not found.")
+    return _consent_public(saved)
 
 class ResearchRequest(BaseModel):
     query: str = Field(min_length=2, max_length=300)
