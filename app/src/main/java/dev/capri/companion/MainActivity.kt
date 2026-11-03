@@ -255,6 +255,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
+        content.addView(gatewayTokenInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val gatewayPrefs = getPreferences(MODE_PRIVATE)
         rememberGatewayToken = CheckBox(this).apply {
             text = "Remember gateway token encrypted on this device"
@@ -300,7 +301,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 chatStatus.text = "Saved gateway token cleared from this device."
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        content.addView(gatewayTokenInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
             text = "Save brain address"
             setOnClickListener {
@@ -309,7 +309,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     chatStatus.text = "Use an HTTPS address. Capri will not send the token over plain HTTP."
                 } else {
                     getPreferences(MODE_PRIVATE).edit().putString(KEY_GATEWAY_URL, endpoint).apply()
-                    chatStatus.text = "Brain address saved on this device. Enter the token for this session."
+                    chatStatus.text = "Brain address saved on this device. Gateway token storage follows your encrypted-storage choice."
                 }
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
