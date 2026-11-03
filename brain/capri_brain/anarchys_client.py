@@ -5,6 +5,7 @@ Capri's runtime router. The upstream host and model identity are pinned/checked.
 """
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import httpx
@@ -42,7 +43,7 @@ class AnarchysClient:
         except FreeProviderPolicyError:
             raise ValueError("Anarchys is not enabled under Capri's free-only policy.") from None
         self._allowed_models = {
-            item.strip() for item in __import__("os").getenv("CAPRI_ANARCHYS_ALLOWED_MODELS", "").split(",")
+            item.strip() for item in os.getenv("CAPRI_ANARCHYS_ALLOWED_MODELS", "").split(",")
             if item.strip()
         }
         if not self._allowed_models:
