@@ -74,3 +74,30 @@ def test_rejects_unsafe_remote_url_forms(monkeypatch, url):
 def test_rejects_empty_upstream():
     with pytest.raises(FreeProviderPolicyError, match="missing"):
         validate_free_upstream("")
+
+
+
+@pytest.mark.parametrize("model_id", [
+    "gpt-oss",
+    "gptoss",
+    "openai/gpt-4.1",
+    "gpt-5-mini",
+    "whisper-large-v3",
+    "dall-e-3",
+])
+def test_rejects_openai_model_families(model_id):
+    from capri_brain.free_provider_policy import validate_model_independence
+
+    with pytest.raises(FreeProviderPolicyError, match="excluded OpenAI"):
+        validate_model_independence(model_id)
+
+
+@pytest.mark.parametrize("model_id", [
+    "qwen3.8-free",
+    "anarchys-32B",
+    "llama-3.3-70b",
+])
+def test_allows_independent_model_ids(model_id):
+    from capri_brain.free_provider_policy import validate_model_independence
+
+    validate_model_independence(model_id)
