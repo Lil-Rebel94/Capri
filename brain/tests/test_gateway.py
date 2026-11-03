@@ -720,3 +720,48 @@ def test_supervisor_creates_scoped_public_research_task(monkeypatch, tmp_path):
     assert history["cycles"][0]["outcome"] == "completed"
     assert history["candidates"][0]["decision"] == "accepted"
     assert history["candidates"][0]["task_id"] == tasks[0].task_id
+
+
+def test_owner_pause_during_model_planning_prevents_research_enqueue(monkeypatch, tmp_path):
+    import asyncio
+
+    monkeypatch.setenv("CAPRI_RESEARCH_PLANNER_DATABASE", str(tmp_path / "pause-planner.db"))
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "pause-tasks.db"))
+    planner = main.get_research_planner_store()
+    planner.save_agenda(
+        purpose="Research Capri memory architecture",
+        included_topics=["Capri memory"],
+        max_per_cycle=2,
+        max_daily=2,
+        max_active=1,
+        min_interval_seconds=3600,
+    )
+    planner.set_active(True)
+
+    async def fake_candidates(agenda):
+        # Simulate the owner pressing Pause while the model request is in flight.
+        planner.set_active(False)
+        return [{
+            "topic": "Capri memory architecture",
+            "query": "Capri memory architecture public design patterns",
+        }]
+
+    monkeypatch.setattr(main, "generate_research_candidates", fake_candidates)
+
+    async def run_cycle():
+        main._worker = object()
+        main._worker_task = asyncio.current_task()
+        main._worker_heartbeat_at = asyncio.get_running_loop().time()
+        try:
+            await main._run_research_planning_cycle()
+        finally:
+            main._worker = None
+            main._worker_task = None
+            main._worker_heartbeat_at = None
+
+    asyncio.run(run_cycle())
+
+    assert main.get_task_store().list_tasks() == []
+    history = planner.list_recent()
+    assert history["cycles"][0]["outcome"] == "paused"
+    assert history["candidates"] == []
