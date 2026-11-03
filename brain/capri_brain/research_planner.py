@@ -185,6 +185,18 @@ class ResearchPlannerStore:
             row = db.execute("SELECT * FROM research_agenda WHERE agenda_id='owner-research-agenda'").fetchone()
         return self._agenda_public(row)
 
+    def daily_accepted_count(self, agenda_id: str) -> int:
+        """Count accepted planner reservations for the current UTC day."""
+        clean_id = _clean_text(agenda_id, field="Agenda ID", limit=128)
+        day_start = int(self.clock() // 86400) * 86400
+        with closing(self._connect()) as db:
+            count = db.execute(
+                """SELECT COUNT(*) FROM research_candidates
+                   WHERE agenda_id=? AND decision='accepted' AND created_at>=?""",
+                (clean_id, day_start),
+            ).fetchone()[0]
+        return int(count)
+
     def begin_cycle(self, *, worker_lease_valid: bool, runtime_on: bool, cloud_work_enabled: bool) -> dict[str, Any]:
         """Create a cycle only when every independent owner/runtime gate is true."""
         now = self.clock()
