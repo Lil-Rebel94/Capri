@@ -1,6 +1,6 @@
 # Capri Brain Gateway (prototype)
 
-A provider-independent, authenticated API between Capri's Android endpoint and an OpenAI-compatible upstream chat model. This is Capri's **online/server-assisted inference path**: the gateway relays requests and keeps upstream credentials on the server. The Galaxy S10 does not need to run the primary large language model.
+A provider-independent, authenticated API between Capri's Android endpoint and an independent chat-model HTTP endpoint. The gateway currently uses a common chat-completions message schema; that format is only a wire protocol and does not require an OpenAI model, service, account, SDK, or infrastructure. Capri must remain independent of OpenAI. This is Capri's **online/server-assisted inference path**: the gateway relays requests and keeps upstream credentials on the server. The Galaxy S10 does not need to run the primary large language model.
 
 Capri's overall design is hybrid. The Android app retains local UI, explicit local notes, preferences, Android Text-to-Speech, and supported on-device discovery capabilities. Those local features do not depend on the gateway. However, the current chat interface requires a reachable gateway and token; it does not yet switch to local LLM inference or an offline conversational fallback when the server is unavailable.
 
@@ -152,6 +152,16 @@ independent servers: `capri_brain.anarchys_client` and
 owner free-service confirmation, accept public-only context, and are not wired
 into runtime routing. AI Horde uses its native asynchronous chat API; Anarchys
 uses its chat endpoint. Neither is active and no API keys are configured.
+
+AI Horde is one public API/control plane backed by a changing pool of volunteer
+workers, not a set of independently selectable free servers. Anonymous requests
+have lower priority and request limits; no guaranteed unlimited monthly quota or
+throughput is published. Registered request priority is influenced by Kudos and
+available compatible workers. NSFW requests may wait longer because fewer
+workers accept them. Separate self-hosted Horde instances do not share workers
+and each needs its own compute contributors. See
+`docs/FREE_NSFW_INFERENCE_SERVERS.md` for the verified constraints and privacy
+caveats.
 
 ## Free-only provider enforcement
 The independent, free adult-content-capable server research shortlist is in
