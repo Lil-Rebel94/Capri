@@ -30,7 +30,11 @@ behavior, remove it from the allowlist immediately.
 Capri can use multiple servers and multiple model providers at the same time.
 The recommended design is one trusted Capri gateway/control plane with
 several optional, role-specific upstream services behind it. The Android S10
-remains the owner-facing endpoint and offline fallback.
+remains the owner-facing endpoint and offline fallback. For AI Horde specifically,
+Capri should initially use the single public API endpoint: that endpoint already
+dispatches across a changing volunteer worker pool. Running additional private
+Horde instances would require separately supplied workers and would not share
+the public Horde's capacity.
 
 One reliable inference endpoint is enough for the first working version.
 Multiple servers become useful when they provide a measurable benefit:
@@ -56,13 +60,18 @@ This is a single-upstream design today, not a multi-provider router. The upstrea
 ## Independent free-server research
 
 The current shortlist found two plausible remote options that meet the $0 requirement
-and explicitly support less-restricted adult-fiction use: AI Horde (distributed volunteer
-workers; explicit NSFW text support) and Anarchys (free uncensored-model gateway). They
-have materially different privacy and availability trade-offs, and neither is enabled.
-See `docs/FREE_NSFW_INFERENCE_SERVERS.md` for current terms, limits, risks, and source
-links. AI Horde workers may inspect prompts; Anarchys' upstream model hosts receive
-requests and its public legal/privacy terms remain unclear. Neither should receive
-private owner memory, secrets, device data, or personal context.
+and explicitly support less-restricted adult-fiction use: AI Horde (one public API
+dispatching to distributed volunteer workers; explicit NSFW text support) and Anarchys
+(free uncensored-model gateway). They have materially different privacy and availability
+trade-offs, and neither is enabled. See `docs/FREE_NSFW_INFERENCE_SERVERS.md` for
+current terms, limits, risks, and source links. AI Horde does not publish a guaranteed
+unlimited quota: anonymous requests have lower priority and request limits, while
+registered priority depends partly on Kudos and available workers. Its NSFW worker pool
+can be smaller. Separate self-hosted Horde instances do not share workers; each needs
+its own compute contributors. Duplicating Horde URLs is therefore not a capacity plan.
+AI Horde workers may inspect prompts; Anarchys' upstream model hosts receive requests
+and its public legal/privacy terms remain unclear. Neither should receive private owner
+memory, secrets, device data, or personal context.
 
 ## Recommended topology
 
@@ -201,7 +210,12 @@ Phase 4 — resilience and parallel verification
 ## Recommendation
 
 Do not rent or connect several servers just to increase a server count.
-Finish and validate the one-gateway/one-primary-provider path first. Design
+AI Horde is already a distributed worker network behind one public API; its
+published documentation does not promise unlimited requests or throughput.
+Anonymous use has lower priority and request limits, registered priority uses
+Kudos, and actual throughput depends on available compatible workers. A private
+Horde instance is separate and must supply its own workers. Finish and validate
+the one-gateway/one-primary-provider path first. Design
 the gateway so a specialist or fallback can be added without changing the
 Android app or Capri's identity. One server is enough to get Capri running;
 a modular multi-server backend is the better long-term architecture when
