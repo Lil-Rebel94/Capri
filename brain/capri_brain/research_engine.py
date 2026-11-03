@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 
 from .personality import build_system_prompt
+from .free_provider_policy import FreeProviderPolicyError, validate_free_upstream
 
 
 async def generate_research_candidates(agenda: dict[str, Any]) -> list[dict[str, str]]:
@@ -20,6 +21,10 @@ async def generate_research_candidates(agenda: dict[str, Any]) -> list[dict[str,
     model = os.getenv("CAPRI_UPSTREAM_MODEL", "").strip()
     if not base_url or not api_key or not model:
         raise RuntimeError("Brain provider is not configured.")
+    try:
+        validate_free_upstream(base_url)
+    except FreeProviderPolicyError:
+        raise RuntimeError("Configured brain provider does not satisfy Capri's free-only policy.") from None
 
     limit = int(agenda["max_per_cycle"])
     scope = {
