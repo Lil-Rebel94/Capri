@@ -252,6 +252,7 @@ def test_chat_rejects_oversized_memory_note(monkeypatch):
 
 def test_task_submission_and_status_require_auth(monkeypatch, tmp_path):
     configured_env(monkeypatch)
+    monkeypatch.setattr(main, "_require_background_worker", lambda: None)
     monkeypatch.setenv('CAPRI_TASK_DATABASE', str(tmp_path / 'api-tasks.db'))
     main._task_store = None
     main._task_store_path = None
@@ -294,6 +295,7 @@ def test_task_submission_rejects_invalid_kind(monkeypatch):
 def test_goal_submission_queues_ordered_reasoning_steps(monkeypatch, tmp_path):
     import asyncio
     configured_env(monkeypatch)
+    monkeypatch.setattr(main, "_require_background_worker", lambda: None)
     monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "goal-tasks.db"))
     main._task_store = None
     main._task_store_path = None
@@ -326,6 +328,7 @@ def test_goal_submission_queues_ordered_reasoning_steps(monkeypatch, tmp_path):
 
 def test_goal_evaluation_is_persisted_and_scoped_to_recorded_results(monkeypatch, tmp_path):
     configured_env(monkeypatch)
+    monkeypatch.setattr(main, "_require_background_worker", lambda: None)
     monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "goal-evaluation.db"))
     main._task_store = None
     main._task_store_path = None
@@ -381,6 +384,7 @@ def test_goal_evaluation_is_persisted_and_scoped_to_recorded_results(monkeypatch
 
 def test_goal_evaluation_requires_all_steps_completed(monkeypatch, tmp_path):
     configured_env(monkeypatch)
+    monkeypatch.setattr(main, "_require_background_worker", lambda: None)
     monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "goal-evaluation-pending.db"))
     main._task_store = None
     main._task_store_path = None
@@ -417,6 +421,7 @@ def test_goal_submission_rejects_empty_goal(monkeypatch):
 
 def test_goal_progress_and_cancel_endpoints(monkeypatch, tmp_path):
     configured_env(monkeypatch)
+    monkeypatch.setattr(main, "_require_background_worker", lambda: None)
     monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "goal-progress.db"))
     main._task_store = None
     main._task_store_path = None
