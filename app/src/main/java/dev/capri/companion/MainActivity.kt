@@ -125,6 +125,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 )
             )
             if (decision != CapriConversationDecision.ACCEPT_AS_DIRECTED) return
+            // Record only the time of an explicitly directed wake phrase.
+            // No ambient transcript is persisted or forwarded by this signal.
+            getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                .putLong(CapriRuntimeService.KEY_LAST_DIRECTED_INTERACTION_AT, System.currentTimeMillis())
+                .apply()
             if (phrase.isNotBlank()) {
                 chatInput.setText(phrase)
                 chatInput.setSelection(chatInput.text.length)
