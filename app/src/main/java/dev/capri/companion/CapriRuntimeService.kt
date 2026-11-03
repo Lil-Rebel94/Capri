@@ -199,7 +199,7 @@ class CapriRuntimeService : Service() {
             val action = if (cloudWorkerStarted) "heartbeat" else "start"
             val result = CapriGatewayClient.workerAction(saved.endpoint, saved.token, action)
             val code = result.getOrNull()
-            if (code in 200..299) {
+            if (code != null && code in 200..299) {
                 cloudWorkerStarted = true
                 if (action == "start") setWorkerStatus("active; phone renews its 90-second lease")
             } else {
