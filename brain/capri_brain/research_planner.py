@@ -264,7 +264,20 @@ class ResearchPlannerStore:
                 db.rollback()
                 raise ValueError("Per-cycle candidate limit reached.")
             if prior:
-                final_decision, final_reason = "rejected", "Duplicate topic already recorded for this agenda."
+                # The fingerprint is unique within an agenda revision. Record the
+                # duplicate in the cycle count, but do not attempt a second row that
+                # would violate the durable uniqueness constraint.
+                db.execute(
+                    "UPDATE research_cycles SET candidate_count=candidate_count+1 WHERE cycle_id=?",
+                    (cycle_id,),
+                )
+                db.commit()
+                return {
+                    "candidate_id": prior["candidate_id"], "topic": clean_topic,
+                    "decision": "rejected",
+                    "reason": "Duplicate topic already recorded for this agenda.",
+                    "task_id": None,
+                }
             elif decision == "accepted":
                 day_start = int(now // 86400) * 86400
                 daily = db.execute("""
