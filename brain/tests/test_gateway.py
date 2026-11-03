@@ -73,6 +73,34 @@ def test_status_reports_ready_without_leaking_configuration(monkeypatch):
     assert "server-side-secret" not in response.text
 
 
+def test_status_rejects_openai_model_identifier(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_UPSTREAM_MODEL", "gpt-oss")
+    with TestClient(main.app) as client:
+        response = client.get(
+            "/v1/status",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+        )
+    assert response.status_code == 503
+    assert "free-only policy" in response.json()["detail"]
+
+
+def test_chat_rejects_openai_model_identifier_before_network_call(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_UPSTREAM_MODEL", "gpt-oss")
+    FakeAsyncClient.last_request = None
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeAsyncClient)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"messages": [{"role": "user", "content": "Hello"}]},
+        )
+    assert response.status_code == 503
+    assert "free-only policy" in response.json()["detail"]
+    assert FakeAsyncClient.last_request is None
+
+
 def test_status_rejects_provider_that_is_not_free_only(monkeypatch):
     configured_env(monkeypatch)
     monkeypatch.delenv("CAPRI_FREE_PROVIDER_HOSTS", raising=False)
