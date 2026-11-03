@@ -505,6 +505,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, padding / 2, 0, padding)
         }
         content.addView(researchResults)
+        content.addView(TextView(this).apply {
+            text = "Queue only the query you enter. Results remain unverified public-source leads. Power Off Capri cancels all queued/running cloud tasks; individual task cancellation is not yet available."
+            textSize = 14f
+            setPadding(0, padding / 4, 0, padding / 2)
+        })
         content.addView(Button(this).apply {
             text = "Queue public research for background processing"
             setOnClickListener { queueBackgroundResearch() }
