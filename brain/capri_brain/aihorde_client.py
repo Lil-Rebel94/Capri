@@ -1,0 +1,153 @@
+"""Dormant, public-data-only adapter for the free AI Horde community API.
+
+This module is not wired into the gateway router and makes no requests unless
+an explicit caller invokes it. It uses direct HTTP, not a vendor SDK.
+"""
+from __future__ import annotations
+
+import re
+import uuid
+from typing import Any
+
+import httpx
+
+
+AI_HORDE_BASE_URL = "https://aihorde.net/api"
+AI_HORDE_CLIENT_AGENT = "Capri:0.1.0:https://github.com/Lil-Rebel94/Capri"
+ANONYMOUS_API_KEY = "0000000000"
+MAX_MESSAGES = 20
+MAX_MESSAGE_CHARS = 16_000
+MAX_TOTAL_CHARS = 64_000
+MAX_OUTPUT_TOKENS = 4096
+MAX_RESPONSE_BYTES = 1_000_000
+
+
+class AIHordeError(RuntimeError):
+    """AI Horde request failed or returned an invalid response."""
+
+
+class AIHordeClient:
+    """Minimal async chat submit/status/cancel adapter for AI Horde."""
+
+    def __init__(self, api_key: str | None = None, timeout_seconds: float = 30.0):
+        self._api_key = (api_key or ANONYMOUS_API_KEY).strip()
+        if not self._api_key or len(self._api_key) > 256:
+            raise ValueError("AI Horde API key is invalid.")
+        if not 5.0 <= timeout_seconds <= 300.0:
+            raise ValueError("AI Horde timeout must be between 5 and 300 seconds.")
+        self._timeout = httpx.Timeout(timeout_seconds, connect=10.0)
+
+    @staticmethod
+    def _validate_public_messages(messages: list[dict[str, Any]], data_scope: str) -> list[dict[str, str]]:
+        if data_scope != "public":
+            raise ValueError("AI Horde may only receive explicitly public, non-private context.")
+        if not isinstance(messages, list) or not 1 <= len(messages) <= MAX_MESSAGES:
+            raise ValueError("AI Horde messages must contain between 1 and 20 entries.")
+        clean: list[dict[str, str]] = []
+        total = 0
+        for item in messages:
+            if not isinstance(item, dict) or set(item) != {"role", "content"}:
+                raise ValueError("AI Horde accepts only role/content text messages.")
+            role = item["role"]
+            content = item["content"]
+            if role not in {"system", "user", "assistant"} or not isinstance(content, str):
+                raise ValueError("AI Horde message role or content is invalid.")
+            if not content.strip() or len(content) > MAX_MESSAGE_CHARS:
+                raise ValueError("AI Horde message content is empty or too large.")
+            total += len(content)
+            if total > MAX_TOTAL_CHARS:
+                raise ValueError("AI Horde conversation exceeds the public-context size limit.")
+            clean.append({"role": role, "content": content})
+        return clean
+
+    async def submit_chat(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, Any]],
+        data_scope: str,
+        max_tokens: int = 1024,
+        temperature: float | None = None,
+    ) -> dict[str, Any]:
+        model_id = model.strip() if isinstance(model, str) else ""
+        if not model_id or len(model_id) > 200:
+            raise ValueError("AI Horde model identifier is invalid.")
+        if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or not 16 <= max_tokens <= MAX_OUTPUT_TOKENS:
+            raise ValueError("AI Horde output token limit must be between 16 and 4096.")
+        clean_messages = self._validate_public_messages(messages, data_scope)
+        payload: dict[str, Any] = {
+            "model": model_id,
+            "messages": clean_messages,
+            "max_tokens": max_tokens,
+        }
+        if temperature is not None:
+            if not isinstance(temperature, (int, float)) or isinstance(temperature, bool) or not 0 <= temperature <= 2:
+                raise ValueError("AI Horde temperature must be between 0 and 2.")
+            payload["temperature"] = float(temperature)
+
+        async with httpx.AsyncClient(
+            timeout=self._timeout,
+            follow_redirects=False,
+            trust_env=False,
+        ) as client:
+            response = await client.post(
+                f"{AI_HORDE_BASE_URL}/v2/generate/chat/async",
+                headers={
+                    "apikey": self._api_key,
+                    "Client-Agent": AI_HORDE_CLIENT_AGENT,
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+            )
+        return self._read_json_response(response, require_id=True)
+
+    async def get_chat_status(self, request_id: str) -> dict[str, Any]:
+        safe_id = self._validate_request_id(request_id)
+        async with httpx.AsyncClient(
+            timeout=self._timeout,
+            follow_redirects=False,
+            trust_env=False,
+        ) as client:
+            response = await client.get(
+                f"{AI_HORDE_BASE_URL}/v2/generate/chat/status/{safe_id}",
+                headers={"Client-Agent": AI_HORDE_CLIENT_AGENT},
+            )
+        return self._read_json_response(response)
+
+    async def cancel_chat(self, request_id: str) -> dict[str, Any]:
+        safe_id = self._validate_request_id(request_id)
+        async with httpx.AsyncClient(
+            timeout=self._timeout,
+            follow_redirects=False,
+            trust_env=False,
+        ) as client:
+            response = await client.delete(
+                f"{AI_HORDE_BASE_URL}/v2/generate/chat/status/{safe_id}",
+                headers={"Client-Agent": AI_HORDE_CLIENT_AGENT},
+            )
+        return self._read_json_response(response)
+
+    @staticmethod
+    def _validate_request_id(request_id: str) -> str:
+        try:
+            return str(uuid.UUID(request_id))
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError("AI Horde request ID must be a UUID.") from None
+
+    @staticmethod
+    def _read_json_response(response: httpx.Response, require_id: bool = False) -> dict[str, Any]:
+        if len(response.content) > MAX_RESPONSE_BYTES:
+            raise AIHordeError("AI Horde response exceeded the size limit.")
+        if response.status_code < 200 or response.status_code >= 300:
+            raise AIHordeError(f"AI Horde returned HTTP {response.status_code}.")
+        try:
+            payload = response.json()
+        except (ValueError, TypeError):
+            raise AIHordeError("AI Horde returned invalid JSON.") from None
+        if not isinstance(payload, dict):
+            raise AIHordeError("AI Horde returned an unexpected response shape.")
+        if require_id and not isinstance(payload.get("id"), str):
+            raise AIHordeError("AI Horde did not return a request ID.")
+        if require_id:
+            payload["id"] = AIHordeClient._validate_request_id(payload["id"])
+        return payload
