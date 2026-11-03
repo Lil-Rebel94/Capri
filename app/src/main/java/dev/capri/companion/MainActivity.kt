@@ -10,6 +10,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.provider.Settings
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.ViewGroup
@@ -223,6 +224,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         content.addView(chatInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
+            text = "Speak to Capri"
+            setOnClickListener { startVoiceInput() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
             text = "Send to Capri"
             setOnClickListener { sendChatMessage() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -258,7 +263,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 chatStatus.text = "Saved conversation cleared from this device."
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-
         content.addView(TextView(this).apply {
             text = "CAPRI TOOLBOX"; textSize = 20f
             setPadding(0, padding, 0, padding / 2)
@@ -517,8 +521,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val line = "${device.name}\n${device.address}  RSSI ${device.rssi} dBm\n${uuids}"
                     recordSecurityObservation(
                         CapriObservationSource.BLE, CapriObservationKind.DEVICE_SEEN,
-                        "${device.name.ifBlank { "Unnamed BLE device" }} (${device.address})",
-                        "Address ${device.address}; RSSI ${device.rssi} dBm; services: $uuids"
+                        "${device.name.ifBlank { "Unnamed BLE device" }} (${device.address})",                        "Address ${device.address}; RSSI ${device.rssi} dBm; services: $uuids"
                     )
                     val existing = bleResults.text.toString()
                     bleResults.text = if (existing.startsWith("No Bluetooth") ||
@@ -753,6 +756,37 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    private fun startVoiceInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Talk to Capri")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        try {
+            startActivityForResult(intent, REQUEST_VOICE_INPUT)
+        } catch (_: android.content.ActivityNotFoundException) {
+            chatStatus.text = "No speech-recognition service is installed. Text chat is still available."
+        }
+    }
+
+    @Deprecated("Uses the platform speech-recognition activity for compatibility with older Android versions.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_VOICE_INPUT || resultCode != RESULT_OK) return
+        val transcript = data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+            ?.trim()
+        if (transcript.isNullOrBlank()) {
+            chatStatus.text = "No speech was recognized. Try again or type your message."
+            return
+        }
+        chatInput.setText(transcript)
+        chatInput.setSelection(chatInput.text.length)
+        chatStatus.text = "Voice captured. Review the transcript, then send it to Capri."
+    }
+
     private fun sendChatMessage() {
         if (chatRequestInProgress) {
             chatStatus.text = "Capri is still answering. Give her a second."
@@ -777,7 +811,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             chatStatus.text = "That message is too long. Keep it under 32,000 characters."
             return
         }
-
         val userMessage = JSONObject().put("role", "user").put("content", text)
         val outgoing = JSONArray()
         chatMessages.forEach { outgoing.put(JSONObject(it.toString())) }
@@ -1042,6 +1075,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private companion object {
         const val ACTION_USB_PERMISSION = "dev.capri.companion.USB_PERMISSION"
         const val REQUEST_BLE_PERMISSIONS = 4108
+        const val REQUEST_VOICE_INPUT = 4109
         const val KEY_MODE = "selected_acting_mode"
         const val KEY_PROFANITY = "selected_profanity_style"
         const val KEY_GATEWAY_URL = "capri_brain_gateway_url"
