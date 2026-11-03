@@ -25,14 +25,30 @@ class CapriRuntimeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(KEY_DESIRED_ON, false)
+                    .putBoolean(KEY_ACTIVE, false)
+                    .apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ACTION_START, null -> {
+            ACTION_START -> {
                 startForeground(NOTIFICATION_ID, buildNotification())
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, true).apply()
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(KEY_DESIRED_ON, true)
+                    .putBoolean(KEY_ACTIVE, true)
+                    .apply()
+                return START_STICKY
+            }
+            null -> {
+                val state = getSharedPreferences(PREFS, MODE_PRIVATE)
+                if (!state.getBoolean(KEY_DESIRED_ON, false)) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                startForeground(NOTIFICATION_ID, buildNotification())
+                state.edit().putBoolean(KEY_ACTIVE, true).apply()
                 return START_STICKY
             }
             else -> return START_NOT_STICKY
@@ -74,6 +90,7 @@ class CapriRuntimeService : Service() {
     }
 
     override fun onDestroy() {
+        // Preserve the owner's desired-on state so START_STICKY can restore the service.
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
         super.onDestroy()
     }
@@ -85,6 +102,7 @@ class CapriRuntimeService : Service() {
         const val ACTION_STOP = "dev.capri.companion.RUNTIME_STOP"
         const val PREFS = "capri_runtime_state"
         const val KEY_ACTIVE = "runtime_active"
+        const val KEY_DESIRED_ON = "runtime_desired_on"
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 620
     }
