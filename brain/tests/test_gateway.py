@@ -648,6 +648,14 @@ def test_research_scope_filter_rejects_excluded_and_unrelated_topics():
     assert main._research_candidate_scope_decision(
         agenda, {"topic": "Capri memory architecture", "query": "Capri memory architecture"}
     )[0] == "accepted"
+    # A generic brand-name overlap or only half of a multi-word topic must not
+    # authorize unrelated work.
+    assert main._research_candidate_scope_decision(
+        agenda, {"topic": "Capri latest news", "query": "Capri latest news"}
+    )[0] == "out_of_scope"
+    assert main._research_candidate_scope_decision(
+        agenda, {"topic": "Memory products", "query": "memory products"}
+    )[0] == "out_of_scope"
 
 
 def test_research_planner_status_exposes_worker_and_active_task_state(monkeypatch, tmp_path):
@@ -663,6 +671,7 @@ def test_research_planner_status_exposes_worker_and_active_task_state(monkeypatc
     assert response.status_code == 200
     assert response.json()["worker_running"] is False
     assert response.json()["active_research_tasks"] == 0
+    assert response.json()["daily_research_tasks_today"] == 0
 
 
 def test_supervisor_creates_scoped_public_research_task(monkeypatch, tmp_path):
