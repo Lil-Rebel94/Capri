@@ -72,6 +72,21 @@ def test_submit_uses_native_horde_chat_api_and_public_scope(monkeypatch):
     assert payload["max_tokens"] == 512
 
 
+def test_submit_rejects_openai_origin_model_before_network_call(monkeypatch):
+    enable_horde(monkeypatch)
+    FakeAsyncClient.calls = []
+    monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
+    client = aihorde_client.AIHordeClient()
+
+    with pytest.raises(ValueError, match="provider-independence"):
+        asyncio.run(client.submit_chat(
+            model="gptoss",
+            messages=[{"role": "user", "content": "Hello"}],
+            data_scope="public",
+        ))
+    assert FakeAsyncClient.calls == []
+
+
 def test_submit_refuses_private_context_before_network_call(monkeypatch):
     enable_horde(monkeypatch)
     FakeAsyncClient.calls = []
