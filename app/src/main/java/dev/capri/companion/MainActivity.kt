@@ -107,12 +107,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (intent.action != CapriListeningService.ACTION_TRANSCRIPT) return
             if (!intent.getBooleanExtra(CapriListeningService.EXTRA_WAKE_DETECTED, false)) return
             val phrase = intent.getStringExtra(CapriListeningService.EXTRA_TRANSCRIPT).orEmpty()
+            val decision = CapriConversationPresencePolicy().evaluateSpeech(
+                CapriInteractionMode.WAKE_PHRASE,
+                CapriSpeechContext(
+                    transcript = if (phrase.isBlank()) "Capri" else "Capri $phrase",
+                    localRecognition = false,
+                    directednessScore = 1.0,
+                    userActivity = CapriUserActivity.SPEAKING_TO_CAPRI,
+                    capturedAtEpochMillis = System.currentTimeMillis()
+                )
+            )
+            if (decision != CapriConversationDecision.ACCEPT_AS_DIRECTED) return
             if (phrase.isNotBlank()) {
                 chatInput.setText(phrase)
                 chatInput.setSelection(chatInput.text.length)
-                chatStatus.text = "Capri's name was detected. Review the recognized request before sending."
+                chatStatus.text = "Capri heard you. Review the request, then send it."
             } else {
-                chatStatus.text = "Capri heard her name. Speak your request; automatic replies are not enabled yet."
+                chatStatus.text = "Capri heard her name. Go ahead; the current version still needs you to send the request."
             }
         }
     }
