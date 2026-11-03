@@ -27,7 +27,11 @@ data class CapriOwnerApprovalRequest(
     val rationale: String,
     val scope: String,
     val riskSummary: String,
-    val createdAtEpochMillis: Long
+    val createdAtEpochMillis: Long,
+    /** Complete owner-visible diff or action detail; never executable by this approval UI. */
+    val detailText: String = "",
+    /** Optional SHA-256 of the complete proposal record being reviewed. */
+    val contentHash: String = ""
 )
 
 data class CapriOwnerApprovalRecord(
@@ -131,5 +135,7 @@ object CapriOwnerApprovalCoordinator {
             request.rationale.isNotBlank() && request.rationale.length <= 1000 &&
             request.scope.isNotBlank() && request.scope.length <= 1000 &&
             request.riskSummary.isNotBlank() && request.riskSummary.length <= 1000 &&
+            request.detailText.length <= 40_000 &&
+            (request.contentHash.isEmpty() || request.contentHash.matches(Regex("[a-fA-F0-9]{64}"))) &&
             request.createdAtEpochMillis >= 0
 }
