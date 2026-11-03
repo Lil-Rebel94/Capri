@@ -64,7 +64,7 @@ The authenticated task API stores work in SQLite and exposes a task ID immediate
 - `GET /v1/tasks/{task_id}` returns its current state and any recorded result or failure.
 - Both endpoints require the gateway bearer token.
 
-The worker is owner-controlled and opt-in. `CAPRI_WORKER_ENABLED=true` is a server-side permission ceiling; it does not start the worker at process boot. After authenticating with the gateway bearer token, the owner explicitly starts it with `POST /v1/worker/start` and stops it with `POST /v1/worker/stop`. Stopping or shutting down the gateway cancels pending/running tasks while preserving completed evidence. `/v1/status` reports whether worker capability is available and whether the worker is actually running. Task/goal submission is rejected while the worker is off. The queue is transactionally capped at 24 active tasks and 3 active goals. Optional settings are `CAPRI_WORKER_ID` and `CAPRI_TASK_DATABASE` (default `./data/capri_tasks.sqlite3`). Registered handlers are `brain.respond` and `research.search`; both perform bounded text reasoning or public-source search, never shell commands or executable code. Android does not yet control these endpoints or provide a worker heartbeat; do not treat server-side activation as coupled to Capri's phone Power Off until that integration exists.
+The worker is owner-controlled and opt-in. `CAPRI_WORKER_ENABLED=true` is a server-side permission ceiling; it does not start the worker at process boot. After authenticating with the gateway bearer token, the owner explicitly starts it with `POST /v1/worker/start` and stops it with `POST /v1/worker/stop`. Stopping or shutting down the gateway cancels pending/running tasks while preserving completed evidence. `/v1/status` reports whether worker capability is available and whether the worker is actually running. Task/goal submission is rejected while the worker is off. The queue is transactionally capped at 24 active tasks and 3 active goals. Optional settings are `CAPRI_WORKER_ID` and `CAPRI_TASK_DATABASE` (default `./data/capri_tasks.sqlite3`). Registered handlers are `brain.respond` and `research.search`; both perform bounded text reasoning or public-source search, never shell commands or executable code. The Android runtime now controls worker start/heartbeat/stop using its separately opted-in cloud-worker setting and an encrypted saved gateway token. Power Off and opt-out request remote stop; a lost phone heartbeat expires the server lease and cancels active work. This is source-integrated but has not been deployment- or device-verified.
 
 The task ledger supports leases and recovery after worker interruption. This is an initial single-process worker implementation, not yet a multi-node scheduler, external research/tool executor, autonomous code builder, or production deployment. Goal planning is model-backed but bounded to sequential inference tasks. Use persistent storage for the database path; ephemeral container filesystems will lose queued tasks when the container is replaced. The worker has not been deployed or runtime-verified as part of this repository change.
 
@@ -94,3 +94,19 @@ Android now exposes an owner-directed cloud-goal workflow: submit a goal to `POS
 
 
 Android also supports owner-directed asynchronous public research: it queues a `research.search` task through `POST /v1/tasks` and retrieves its status/results through `GET /v1/tasks/{task_id}`. Results are explicitly labeled unverified leads. The Android UI also exposes owner-authenticated cancellation for the last queued research task through `POST /v1/tasks/{task_id}/cancel`; Power Off still cancels all pending/running tasks and stops the cloud worker. Cancellation prevents a worker from recording a later result, but an already-started blocking search thread may finish in the background.
+
+
+### Autonomous public research agenda
+
+The owner can configure the bounded autonomous research planner from the Android app:
+
+- `GET /v1/research-planner` reads the agenda, recent cycle/candidate history, worker-lease status, and active planner-task count.
+- `PUT /v1/research-planner/agenda` saves or revises the purpose, included topics, and excluded topics. Every revision is automatically paused.
+- `POST /v1/research-planner/agenda/activation` explicitly activates or pauses that agenda.
+- The research supervisor starts only with the owner-started worker and checks the agenda every 30 seconds. The agenda's minimum interval (default six hours) controls model calls.
+- The existing configured model proposes up to three candidate public-search questions per cycle by default. The existing public search handler performs the search; results remain unverified leads.
+- Defaults are five accepted tasks per UTC day and two active agenda tasks. Server-side hard ceilings and the global 24-task queue limit remain enforced.
+- The agenda, worker lease, and runtime/cloud opt-ins are independent gates. Saving never activates; activation never starts the worker. Power Off, cloud opt-out, or heartbeat expiry stops new cycles and cancels queued/running tasks.
+- Candidate task enqueue is idempotent using a stable key. The planner and task queue are separate SQLite databases, so this is crash-recoverable deduplication, not a single atomic transaction across both databases.
+
+The Android agenda editor is source-integrated. Tests have been authored but not run; no build, deployment, or phone install has been performed. Model planning and public search use the existing configured provider/search integration and may incur its normal usage costs; no new paid provider is added.
