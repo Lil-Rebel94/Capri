@@ -133,3 +133,11 @@ SPEAKING_TO_CAPRI classification, in addition to opt-in, no quiet hours, and
 the cooldown. This prevents a powered-on runtime or missing presence signal
 from being interpreted as permission to interrupt. Unit-test expectations were
 updated accordingly; tests have not been run.
+
+### Manual request remains distinct — 2026-11-03
+
+The foreground “Ask Capri” button is an explicit owner request. It does not
+use the automatic initiative presence gate or its automatic cooldown. The
+background initiative policy remains conservative: automatic suggestions
+require an explicit SPEAKING_TO_CAPRI activity classification. This avoids
+accidentally making the manual button unusable when presence is UNKNOWN.
