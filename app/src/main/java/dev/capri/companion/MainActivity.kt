@@ -1572,7 +1572,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             (0 until values.length()).mapNotNull { values.optString(it, null) }.joinToString("\n")
                         }.orEmpty()
                         val loadedExcluded = agenda.optJSONArray("excluded_topics")?.let { values ->
-                            (0 until values.length()).mapNotNull { values.optString(it, null) }.joinToString("\\n")
+                            (0 until values.length()).mapNotNull { values.optString(it, null) }.joinToString("\n")
                         }.orEmpty()
                         runOnUiThread {
                             if (!isFinishing && !isDestroyed) {
