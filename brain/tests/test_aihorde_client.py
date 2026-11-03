@@ -160,3 +160,39 @@ def test_submit_rejects_bad_horde_response(monkeypatch):
             messages=[{"role": "user", "content": "Hello"}],
             data_scope="public",
         ))
+
+
+
+def test_submit_can_offer_multiple_owner_approved_models(monkeypatch):
+    enable_horde(monkeypatch)
+    monkeypatch.setenv("CAPRI_AI_HORDE_ALLOWED_MODELS", "example-open-model,example-alt-model")
+    FakeAsyncClient.calls = []
+    FakeAsyncClient.response = FakeResponse({"id": str(uuid.uuid4())})
+    monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
+    client = aihorde_client.AIHordeClient()
+
+    asyncio.run(client.submit_chat(
+        model=["example-open-model", "example-alt-model"],
+        messages=[{"role": "user", "content": "Write a short fictional scene."}],
+        data_scope="public",
+        max_tokens=256,
+    ))
+
+    payload = FakeAsyncClient.calls[0][3]
+    assert payload["models"] == ["example-open-model", "example-alt-model"]
+    assert "model" not in payload
+
+
+def test_multi_model_offer_rejects_any_unapproved_model_before_network_call(monkeypatch):
+    enable_horde(monkeypatch)
+    FakeAsyncClient.calls = []
+    monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
+    client = aihorde_client.AIHordeClient()
+
+    with pytest.raises(ValueError, match="owner-approved"):
+        asyncio.run(client.submit_chat(
+            model=["example-open-model", "not-approved"],
+            messages=[{"role": "user", "content": "Hello"}],
+            data_scope="public",
+        ))
+    assert FakeAsyncClient.calls == []
