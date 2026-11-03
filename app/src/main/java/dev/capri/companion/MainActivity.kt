@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.app.PendingIntent
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
@@ -97,6 +98,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         else -> "USB access was denied. No device data was opened."
                     }
                 }
+            }
+        }
+    }
+    private var listeningReceiverRegistered = false
+    private val listeningReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != CapriListeningService.ACTION_TRANSCRIPT) return
+            val phrase = intent.getStringExtra(CapriListeningService.EXTRA_TRANSCRIPT).orEmpty()
+            if (phrase.isNotBlank()) {
+                chatInput.setText(phrase)
+                chatInput.setSelection(chatInput.text.length)
+                chatStatus.text = "Capri heard: \"$phrase\" — review it before sending."
             }
         }
     }
@@ -226,6 +239,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Speak to Capri"
             setOnClickListener { startVoiceInput() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Start ambient listening"
+            setOnClickListener { requestAmbientListening() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Stop ambient listening"
+            setOnClickListener { stopService(Intent(this@MainActivity, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP)) }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
             text = "Send to Capri"
@@ -757,6 +778,58 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    private fun requestAmbientListening() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
+            return
+        }
+        startAmbientListeningService()
+    }
+
+    private fun startAmbientListeningService() {
+        val serviceIntent = Intent(this, CapriListeningService::class.java)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+            chatStatus.text = "Ambient listening requested. Android's microphone indicator and persistent stop notification remain visible."
+        } catch (_: SecurityException) {
+            chatStatus.text = "Android blocked microphone background access. Open Capri and grant microphone permission first."
+        }
+    }
+
+    @Deprecated("Uses the platform permission callback for compatibility with older Android versions.")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_MICROPHONE) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            startAmbientListeningService()
+        } else {
+            chatStatus.text = "Microphone permission denied. Capri is not listening."
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!listeningReceiverRegistered) {
+            val filter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(listeningReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(listeningReceiver, filter)
+            }
+            listeningReceiverRegistered = true
+        }
+    }
+
+    override fun onPause() {
+        if (listeningReceiverRegistered) {
+            unregisterReceiver(listeningReceiver)
+            listeningReceiverRegistered = false
+        }
+        super.onPause()
+    }
+
     private fun startVoiceInput() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -1077,6 +1150,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val ACTION_USB_PERMISSION = "dev.capri.companion.USB_PERMISSION"
         const val REQUEST_BLE_PERMISSIONS = 4108
         const val REQUEST_VOICE_INPUT = 4109
+        const val REQUEST_MICROPHONE = 4110
         const val KEY_MODE = "selected_acting_mode"
         const val KEY_PROFANITY = "selected_profanity_style"
         const val KEY_GATEWAY_URL = "capri_brain_gateway_url"
