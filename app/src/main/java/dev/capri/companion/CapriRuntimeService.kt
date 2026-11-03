@@ -130,7 +130,14 @@ class CapriRuntimeService : Service() {
         gatewayExecutor.execute {
             val result = CapriGatewayClient.checkStatus(saved.endpoint, saved.token)
             gatewayStatus = result.fold(
-                { code -> if (code in 200..299) "Brain gateway connected" else "Gateway returned HTTP $code" },
+                { code ->
+                    when (code) {
+                        in 200..299 -> "Brain gateway ready"
+                        401 -> "Gateway reachable; saved credentials rejected"
+                        503 -> "Gateway reachable; brain provider not configured"
+                        else -> "Gateway reachable; HTTP $code"
+                    }
+                },
                 { "Brain gateway unavailable" }
             )
             if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_DESIRED_ON, false)) {
