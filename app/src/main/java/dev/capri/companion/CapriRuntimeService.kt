@@ -80,10 +80,6 @@ class CapriRuntimeService : Service() {
                 syncCloudWorker()
                 return START_STICKY
             }
-            ACTION_SYNC_CLOUD_WORKER -> {
-                syncCloudWorker()
-                return START_NOT_STICKY
-            }
             ACTION_STOP_CLOUD_WORKER -> {
                 stopCloudWorker()
                 if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ACTIVE, false)) {
@@ -262,7 +258,6 @@ class CapriRuntimeService : Service() {
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
         const val KEY_CLOUD_WORKER_OPT_IN = "cloud_worker_opt_in"
         const val KEY_LAST_DIRECTED_INTERACTION_AT = "last_directed_interaction_at"
-        const val ACTION_SYNC_CLOUD_WORKER = "dev.capri.companion.RUNTIME_SYNC_CLOUD_WORKER"
         const val ACTION_STOP_CLOUD_WORKER = "dev.capri.companion.RUNTIME_STOP_CLOUD_WORKER"
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 620
