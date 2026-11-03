@@ -83,6 +83,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val initiativeEngine = CapriInitiativeEngine()
     // Persistent initiative scheduling belongs to CapriRuntimeService, not this Activity.
     private val initiativeRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val backgroundGoalRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var researchInput: EditText
     private lateinit var researchResults: TextView
     private lateinit var backgroundGoalInput: EditText
@@ -1392,6 +1393,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             backgroundGoalStatus.text = "Save the HTTPS gateway token with encrypted device storage before queueing cloud work."
             return
         }
+        if (!backgroundGoalRequestInProgress.compareAndSet(false, true)) {
+            backgroundGoalStatus.text = "A background goal request is already in progress."
+            return
+        }
         backgroundGoalStatus.text = "Capri's brain is planning a bounded sequence of reasoning steps…"
         Thread {
             var display = "The background goal could not be queued."
@@ -1421,6 +1426,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             } catch (_: Exception) {
                 display = "Could not reach Capri's brain. Any submitted request may need a status check before retrying."
+            } finally {
+                backgroundGoalRequestInProgress.set(false)
             }
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) backgroundGoalStatus.text = display
