@@ -474,6 +474,11 @@ def test_background_worker_requires_explicit_owner_start_and_stop(monkeypatch, t
         started = client.post("/v1/worker/start", headers=headers)
         assert started.status_code == 200
         assert started.json()["enabled"] is True
+        assert started.json()["heartbeat_lease_seconds"] == main.WORKER_HEARTBEAT_TIMEOUT_SECONDS
+
+        renewed = client.post("/v1/worker/heartbeat", headers=headers)
+        assert renewed.status_code == 200
+        assert renewed.json()["accepted"] is True
 
         active = client.get("/v1/status", headers=headers)
         assert active.json()["background_worker_running"] is True
