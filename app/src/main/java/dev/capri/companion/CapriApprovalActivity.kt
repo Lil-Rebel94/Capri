@@ -70,14 +70,14 @@ class CapriApprovalActivity : FragmentActivity() {
             })
             if (request.detailText.isNotEmpty()) {
                 panel.addView(TextView(this).apply {
-                    text = "\\nCOMPLETE REVIEW DETAIL\\n\\n" + request.detailText
+                    text = "\nCOMPLETE REVIEW DETAIL\n\n" + request.detailText
                     textSize = 14f
                     setTextIsSelectable(true)
                 })
             }
             if (request.contentHash.isNotEmpty()) {
                 panel.addView(TextView(this).apply {
-                    text = "\\nProposal SHA-256: " + request.contentHash
+                    text = "\nProposal SHA-256: " + request.contentHash
                     textSize = 12f
                     setTextIsSelectable(true)
                 })
