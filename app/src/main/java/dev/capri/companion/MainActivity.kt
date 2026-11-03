@@ -42,6 +42,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var profanityStatus: TextView
     private lateinit var gatewayUrlInput: EditText
     private lateinit var gatewayTokenInput: EditText
+    private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
     private lateinit var chatStatus: TextView
@@ -239,7 +240,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, padding, 0, padding / 2)
         })
         content.addView(TextView(this).apply {
-            text = "Connect to your own hosted Capri brain. The server must use HTTPS. The gateway token stays in memory and is not saved by this app."
+            text = "Connect to your own hosted Capri brain over HTTPS. Tokens are never stored unless you explicitly enable encrypted device storage."
             textSize = 14f
         })
         gatewayUrlInput = EditText(this).apply {
@@ -250,10 +251,55 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         content.addView(gatewayUrlInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         gatewayTokenInput = EditText(this).apply {
-            hint = "Gateway access token (not saved)"
+            hint = "Gateway access token"
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
+        val gatewayPrefs = getPreferences(MODE_PRIVATE)
+        rememberGatewayToken = CheckBox(this).apply {
+            text = "Remember gateway token encrypted on this device"
+            isChecked = gatewayPrefs.getBoolean(KEY_REMEMBER_GATEWAY_TOKEN, false)
+            if (isChecked) {
+                val encrypted = gatewayPrefs.getString(KEY_ENCRYPTED_GATEWAY_TOKEN, null)
+                if (!encrypted.isNullOrBlank()) {
+                    gatewayTokenInput.setText(runCatching { CapriChatCipher.decrypt(encrypted, "gateway") }.getOrDefault(""))
+                }
+            }
+            setOnCheckedChangeListener { _, checked ->
+                gatewayPrefs.edit().putBoolean(KEY_REMEMBER_GATEWAY_TOKEN, checked).apply()
+                if (!checked) gatewayPrefs.edit().remove(KEY_ENCRYPTED_GATEWAY_TOKEN).apply()
+            }
+        }
+        content.addView(rememberGatewayToken)
+        content.addView(Button(this).apply {
+            text = "Save encrypted gateway token"
+            setOnClickListener {
+                val token = gatewayTokenInput.text.toString()
+                if (!rememberGatewayToken.isChecked) {
+                    chatStatus.text = "Enable encrypted token storage first. Otherwise the token remains session-only."
+                } else if (token.isBlank()) {
+                    chatStatus.text = "Enter a gateway token before saving."
+                } else {
+                    runCatching {
+                        val encrypted = CapriChatCipher.encrypt(token, "gateway")
+                        gatewayPrefs.edit().putString(KEY_ENCRYPTED_GATEWAY_TOKEN, encrypted).apply()
+                    }.onSuccess {
+                        chatStatus.text = "Gateway token saved encrypted with an Android Keystore-backed key."
+                    }.onFailure {
+                        chatStatus.text = "Could not securely save the token. It remains available for this session only."
+                    }
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Forget saved gateway token"
+            setOnClickListener {
+                gatewayPrefs.edit().remove(KEY_ENCRYPTED_GATEWAY_TOKEN).putBoolean(KEY_REMEMBER_GATEWAY_TOKEN, false).apply()
+                rememberGatewayToken.isChecked = false
+                gatewayTokenInput.text.clear()
+                chatStatus.text = "Saved gateway token cleared from this device."
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(gatewayTokenInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
             text = "Save brain address"
@@ -1328,6 +1374,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_MODE = "selected_acting_mode"
         const val KEY_PROFANITY = "selected_profanity_style"
         const val KEY_GATEWAY_URL = "capri_brain_gateway_url"
+        const val KEY_REMEMBER_GATEWAY_TOKEN = "remember_gateway_token"
+        const val KEY_ENCRYPTED_GATEWAY_TOKEN = "encrypted_gateway_token"
         const val MEMORY_PREFS = "capri_local_memory"
         const val CHAT_PREFS = "capri_local_chat"
         const val KEY_CHAT_HISTORY = "recent_conversation"
