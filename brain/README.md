@@ -150,8 +150,10 @@ Two dormant direct-HTTP adapters have been added for the researched
 independent servers: `capri_brain.anarchys_client` and
 `capri_brain.aihorde_client`. Both require explicit host allowlisting and
 owner free-service confirmation, accept public-only context, and are not wired
-into runtime routing. AI Horde uses its native asynchronous chat API; Anarchys
-uses its chat endpoint. Neither is active and no API keys are configured.
+into runtime routing. AI Horde uses its native asynchronous chat API and can offer up to five
+owner-approved model names in one request, letting its scheduler choose a
+compatible volunteer worker from the shared pool; Anarchys uses its chat
+endpoint. Neither is active and no API keys are configured.
 
 AI Horde is one public API/control plane backed by a changing pool of volunteer
 workers, not a set of independently selectable free servers. Anonymous requests
