@@ -243,10 +243,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Connect to your own hosted Capri brain over HTTPS. Tokens are never stored unless you explicitly enable encrypted device storage."
             textSize = 14f
         })
+        val gatewayPrefs = getSharedPreferences(CapriGatewayCredentials.PREFS, MODE_PRIVATE)
+        val legacyGatewayPrefs = getPreferences(MODE_PRIVATE)
+        if (!gatewayPrefs.contains(CapriGatewayCredentials.KEY_URL)) {
+            legacyGatewayPrefs.getString(KEY_GATEWAY_URL, null)?.takeIf { it.isNotBlank() }?.let {
+                gatewayPrefs.edit().putString(CapriGatewayCredentials.KEY_URL, it).apply()
+            }
+        }
+        if (!gatewayPrefs.contains(CapriGatewayCredentials.KEY_REMEMBER)) {
+            val remembered = legacyGatewayPrefs.getBoolean(CapriGatewayCredentials.KEY_REMEMBER, false)
+            val encrypted = legacyGatewayPrefs.getString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, null)
+            gatewayPrefs.edit().putBoolean(CapriGatewayCredentials.KEY_REMEMBER, remembered).apply()
+            if (remembered && !encrypted.isNullOrBlank()) gatewayPrefs.edit().putString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, encrypted).apply()
+        }
         gatewayUrlInput = EditText(this).apply {
             hint = "https://your-private-brain.example"
             setSingleLine(true)
-            setText(getPreferences(MODE_PRIVATE).getString(KEY_GATEWAY_URL, ""))
+            setText(gatewayPrefs.getString(CapriGatewayCredentials.KEY_URL, ""))
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         content.addView(gatewayUrlInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -256,7 +269,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         content.addView(gatewayTokenInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        val gatewayPrefs = getPreferences(MODE_PRIVATE)
         rememberGatewayToken = CheckBox(this).apply {
             text = "Remember gateway token encrypted on this device"
             isChecked = gatewayPrefs.getBoolean(KEY_REMEMBER_GATEWAY_TOKEN, false)
@@ -308,7 +320,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (!endpoint.startsWith("https://", ignoreCase = true)) {
                     chatStatus.text = "Use an HTTPS address. Capri will not send the token over plain HTTP."
                 } else {
-                    getPreferences(MODE_PRIVATE).edit().putString(KEY_GATEWAY_URL, endpoint).apply()
+                    gatewayPrefs.edit().putString(CapriGatewayCredentials.KEY_URL, endpoint).apply()
                     chatStatus.text = "Brain address saved on this device. Gateway token storage follows your encrypted-storage choice."
                 }
             }
