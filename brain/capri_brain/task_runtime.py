@@ -119,22 +119,31 @@ class CapriTaskStore:
             error=row["error"],
         )
 
-    def enqueue(self, description: str, payload: dict[str, Any] | None = None) -> CapriTask:
+    def enqueue(self, description: str, payload: dict[str, Any] | None = None,
+                *, max_active_tasks: int | None = None) -> CapriTask:
         description = description.strip()
         if not description:
             raise ValueError("Task description cannot be empty.")
         body = payload or {}
-        # Validate serializability before changing persistent state.
         encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         now = self.clock()
         task_id = str(uuid.uuid4())
         with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            if max_active_tasks is not None:
+                if max_active_tasks < 1:
+                    raise ValueError("The active task limit must be positive.")
+                active = db.execute("SELECT COUNT(*) FROM tasks WHERE status IN ('pending','running')").fetchone()[0]
+                if active >= max_active_tasks:
+                    db.rollback()
+                    raise ValueError("Background task capacity is full. Finish or cancel existing work first.")
             db.execute(
                 """INSERT INTO tasks(task_id,description,payload_json,status,created_at,updated_at)
                    VALUES(?,?,?,'pending',?,?)""",
                 (task_id, description, encoded, now, now),
             )
             row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+            db.commit()
         return self._decode(row)
 
     def enqueue_many(self, tasks: list[tuple[str, dict[str, Any]]]) -> list[CapriTask]:
@@ -399,7 +408,9 @@ class CapriTaskStore:
 
 
     def enqueue_goal(self, goal_id: str, goal_text: str,
-                     steps: list[dict[str, str]]) -> list[CapriTask]:
+                     steps: list[dict[str, str]], *,
+                     max_active_tasks: int | None = None,
+                     max_active_goals: int | None = None) -> list[CapriTask]:
         """Persist a goal, its plan, and every reasoning task in one transaction."""
         if not goal_id.strip() or not goal_text.strip() or not 1 <= len(steps) <= 8:
             raise ValueError("A goal ID, goal text, and 1 to 8 steps are required.")
@@ -419,6 +430,28 @@ class CapriTaskStore:
                              now, now))
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
+            if max_active_tasks is not None:
+                if max_active_tasks < len(prepared):
+                    raise ValueError("The active task limit is smaller than this goal plan.")
+                active_tasks = db.execute(
+                    "SELECT COUNT(*) FROM tasks WHERE status IN ('pending','running')"
+                ).fetchone()[0]
+                if active_tasks + len(prepared) > max_active_tasks:
+                    db.rollback()
+                    raise ValueError("Background task capacity is full. Finish or cancel existing work first.")
+            if max_active_goals is not None:
+                if max_active_goals < 1:
+                    raise ValueError("The active goal limit must be positive.")
+                active_goals = db.execute(
+                    """SELECT COUNT(*) FROM goals AS goal WHERE EXISTS (
+                           SELECT 1 FROM tasks AS task
+                           WHERE json_extract(task.payload_json, '$.goal_id')=goal.goal_id
+                             AND task.status IN ('pending','running')
+                       )"""
+                ).fetchone()[0]
+                if active_goals >= max_active_goals:
+                    db.rollback()
+                    raise ValueError("The active goal limit is full. Finish or cancel an existing goal first.")
             db.execute("INSERT INTO goals(goal_id,goal_text,plan_json,created_at) VALUES(?,?,?,?)",
                        (goal_id, goal_text.strip(), plan_json, now))
             db.executemany(
