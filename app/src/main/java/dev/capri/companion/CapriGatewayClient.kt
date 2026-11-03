@@ -39,4 +39,39 @@ internal object CapriGatewayClient {
             connection.disconnect()
         }
     }
+    /**
+     * Calls one owner-authenticated cloud-worker lifecycle endpoint.
+     * Only the three documented actions are accepted; credentials and bodies
+     * are never logged or exposed to the UI.
+     */
+    fun workerAction(endpoint: String, token: String, action: String): Result<Int> = runCatching {
+        require(action in setOf("start", "heartbeat", "stop")) { "Unsupported worker action." }
+        require(token.isNotBlank()) { "A gateway token is required." }
+        val uri = java.net.URI(endpoint.trimEnd('/') + "/v1/worker/" + action)
+        require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
+            "A valid HTTPS gateway address is required."
+        }
+        val connection = (URL(uri.toASCIIString()).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 5_000
+            readTimeout = 5_000
+            doOutput = true
+            instanceFollowRedirects = false
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Length", "0")
+        }
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            stream?.use { input ->
+                val buffer = ByteArray(2048)
+                while (input.read(buffer) >= 0) { /* discard bounded response */ }
+            }
+            code
+        } finally {
+            connection.disconnect()
+        }
+    }
+
 }
