@@ -30,6 +30,7 @@ from .consent import Reply
 from .consent_store import ConsentStore
 from .initiative import request_initiative_candidate
 from .improvement_proposals import ImprovementProposalStore, ProposalIntegrityError
+from .free_provider_policy import FreeProviderPolicyError, validate_free_upstream
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
 MAX_ACTIVE_BACKGROUND_TASKS = 24
@@ -376,11 +377,19 @@ async def gateway_status(authorization: str | None = Header(default=None)) -> di
     )
     if not configured:
         raise HTTPException(status_code=503, detail="Brain provider is not configured.")
+    try:
+        validate_free_upstream(os.getenv("CAPRI_UPSTREAM_BASE_URL", ""))
+    except FreeProviderPolicyError:
+        raise HTTPException(
+            status_code=503,
+            detail="Configured brain provider does not satisfy Capri's free-only policy.",
+        ) from None
     worker_available = os.getenv("CAPRI_WORKER_ENABLED", "false").strip().lower() == "true"
     worker_running = _worker is not None and _worker_task is not None and not _worker_task.done()
     return {
         "status": "ready",
         "provider_configured": True,
+        "free_only_policy": "enforced",
         "background_worker_available": worker_available,
         "background_worker_enabled": worker_running,
         "background_worker_running": worker_running,
@@ -402,6 +411,13 @@ async def chat_completions(
             status_code=503,
             detail="Brain provider is not configured. Set upstream URL, API key, and model on the server.",
         )
+    try:
+        validate_free_upstream(base_url)
+    except FreeProviderPolicyError:
+        raise HTTPException(
+            status_code=503,
+            detail="Configured brain provider does not satisfy Capri's free-only policy.",
+        ) from None
     if request.stream:
         raise HTTPException(status_code=400, detail="Streaming is not supported by this initial gateway version.")
 
