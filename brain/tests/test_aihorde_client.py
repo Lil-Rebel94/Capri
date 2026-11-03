@@ -196,3 +196,23 @@ def test_multi_model_offer_rejects_any_unapproved_model_before_network_call(monk
             data_scope="public",
         ))
     assert FakeAsyncClient.calls == []
+
+
+
+def test_multi_model_offer_is_limited_to_five_models(monkeypatch):
+    enable_horde(monkeypatch)
+    monkeypatch.setenv(
+        "CAPRI_AI_HORDE_ALLOWED_MODELS",
+        "model-a,model-b,model-c,model-d,model-e,model-f",
+    )
+    FakeAsyncClient.calls = []
+    monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
+    client = aihorde_client.AIHordeClient()
+
+    with pytest.raises(ValueError, match="1 to 5"):
+        asyncio.run(client.submit_chat(
+            model=["model-a", "model-b", "model-c", "model-d", "model-e", "model-f"],
+            messages=[{"role": "user", "content": "Hello"}],
+            data_scope="public",
+        ))
+    assert FakeAsyncClient.calls == []
