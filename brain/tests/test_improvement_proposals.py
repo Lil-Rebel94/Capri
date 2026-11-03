@@ -58,3 +58,42 @@ def test_nonapproval_review_states_are_one_way(tmp_path, status):
     assert updated["status"] == status
     with pytest.raises(ValueError, match="pending proposal"):
         store.set_review_state(proposal["proposal_id"], "deferred")
+
+def test_read_detects_content_tampering(tmp_path):
+    import sqlite3
+
+    from capri_brain.improvement_proposals import ProposalIntegrityError
+
+    database = tmp_path / "proposals.db"
+    store = ImprovementProposalStore(database)
+    proposal = store.create(**draft())
+    with sqlite3.connect(database) as db:
+        db.execute(
+            "UPDATE improvement_proposals SET canonical_json=? WHERE proposal_id=?",
+            ('{"title":"tampered"}', proposal["proposal_id"]),
+        )
+    with pytest.raises(ProposalIntegrityError, match="integrity check"):
+        store.get(proposal["proposal_id"])
+
+
+def test_invalid_collection_types_are_rejected(tmp_path):
+    store = ImprovementProposalStore(tmp_path / "proposals.db")
+    with pytest.raises(ValueError, match="must be lists"):
+        store.create(**draft(affected_files="brain/main.py"))
+
+
+def test_list_detects_tampered_record(tmp_path):
+    import sqlite3
+
+    from capri_brain.improvement_proposals import ProposalIntegrityError
+
+    database = tmp_path / "proposals.db"
+    store = ImprovementProposalStore(database)
+    proposal = store.create(**draft())
+    with sqlite3.connect(database) as db:
+        db.execute(
+            "UPDATE improvement_proposals SET content_hash=? WHERE proposal_id=?",
+            ("0" * 64, proposal["proposal_id"]),
+        )
+    with pytest.raises(ProposalIntegrityError, match="integrity check"):
+        store.list_recent()
