@@ -80,7 +80,7 @@ The planner may prepare recommendations or proposals for Capri improvements, but
 2. Add authenticated agenda/status/history APIs; keep planner disabled by default.
 3. Add a single bounded planning-cycle function with strict candidate validation and deduplication.
 4. Integrate one cadence-controlled supervisor tick, gated by worker lease and agenda state.
-5. Add Android agenda controls and status display; preserve existing encrypted-token and heartbeat requirements.
+5. [x] Add Android agenda controls and status display; preserve existing encrypted-token and heartbeat requirements.
 6. Add cancellation, pause/resume, restart-recovery, concurrency, quota, and provider-failure tests.
 7. Only after source review, request permission before any build, test execution, GitHub Actions run, deployment, or S10 installation.
 
@@ -112,8 +112,17 @@ The gateway now contains a bounded planning-cycle generator (`brain/capri_brain/
 
 Research task enqueue now derives active counts from the durable task ledger and uses a stable candidate key so retries do not create duplicate tasks. The queue enforces both the global active-task ceiling and agenda active-task ceiling inside a SQLite write transaction. If planner recording rejects a queued candidate (for example, a duplicate or daily-cap overflow), the task is cancelled rather than left as untracked work. The planner and task ledger still use separate SQLite databases, so this is idempotent recovery rather than a single cross-database atomic transaction; a process crash can leave a task without a planner history record until a later cycle reconciles it. A multi-process race and full crash-recovery path still need dedicated validation.
 
-The research supervisor starts only with the explicit worker start path and is cancelled on worker stop, server shutdown, or heartbeat-lease expiry. Agenda activation remains separate from worker activation. No agenda is silently created or activated. Android agenda controls and status display are still outstanding.
+The research supervisor starts only with the explicit worker start path and is cancelled on worker stop, server shutdown, or heartbeat-lease expiry. Agenda activation remains separate from worker activation. No agenda is silently created or activated. Android now includes an owner-facing agenda editor with purpose, included/excluded topics, save-paused, explicit activate, pause, and refresh/history controls. It requires the existing encrypted gateway token and requires runtime plus cloud-worker opt-in before activation. The refresh view reports agenda revision/state, limits, worker lease, active research tasks, recent cycles, and candidate history.
 
 Tests for task enqueue idempotency and agenda quotas have been authored but not run. No build, test, Actions run, deployment, merge, or phone installation has been performed.
 
 Tests are authored but have not been run. No build, test, Actions run, deployment, or phone installation has been performed.
+
+
+## Remaining work after source integration
+
+- Run the gateway and Android unit suites only after Raven explicitly authorizes validation; do not consume GitHub Actions minutes or run local builds without that permission.
+- Review and strengthen multi-process concurrency and crash reconciliation between the separate planner/task SQLite databases.
+- Add tests for model response validation, scope filtering, worker-stop cancellation during an in-flight planning request, and full supervisor lifecycle.
+- Validate the Android agenda editor against the live gateway, then verify the APK build separately from actual S10 installation.
+- Confirm the deployed gateway has persistent storage, HTTPS, configured model/search dependencies, and the owner-controlled environment flags. No live server is currently claimed.
