@@ -49,7 +49,10 @@ def validate_free_upstream(base_url: str) -> str:
     value = base_url.strip()
     if not value:
         raise FreeProviderPolicyError("Free-only policy: upstream URL is missing.")
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        raise FreeProviderPolicyError("Free-only policy: upstream URL is malformed.") from None
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise FreeProviderPolicyError("Free-only policy: upstream must be an HTTP(S) URL.")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
