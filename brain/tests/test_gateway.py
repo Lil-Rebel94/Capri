@@ -32,6 +32,8 @@ class FakeAsyncClient:
 def configured_env(monkeypatch):
     monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
     monkeypatch.setenv("CAPRI_UPSTREAM_BASE_URL", "https://provider.example/v1")
+    monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "provider.example")
+    monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
     monkeypatch.setenv("CAPRI_UPSTREAM_API_KEY", "server-side-secret")
     monkeypatch.setenv("CAPRI_UPSTREAM_MODEL", "chosen-model")
 
@@ -62,12 +64,41 @@ def test_status_reports_ready_without_leaking_configuration(monkeypatch):
     assert response.json() == {
         "status": "ready",
         "provider_configured": True,
+        "free_only_policy": "enforced",
         "background_worker_available": False,
         "background_worker_enabled": False,
         "background_worker_running": False,
     }
     assert "chosen-model" not in response.text
     assert "server-side-secret" not in response.text
+
+
+def test_status_rejects_provider_that_is_not_free_only(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.delenv("CAPRI_FREE_PROVIDER_HOSTS", raising=False)
+    with TestClient(main.app) as client:
+        response = client.get(
+            "/v1/status",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+        )
+    assert response.status_code == 503
+    assert "free-only policy" in response.json()["detail"]
+
+
+def test_chat_blocks_known_metered_provider_even_if_allowlisted(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_UPSTREAM_BASE_URL", "https://api.openai.com/v1")
+    monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "api.openai.com")
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeAsyncClient)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"messages": [{"role": "user", "content": "Hi"}]},
+        )
+    assert response.status_code == 503
+    assert "free-only policy" in response.json()["detail"]
+    assert FakeAsyncClient.last_request is None
 
 
 def test_status_reports_missing_provider_configuration(monkeypatch):
