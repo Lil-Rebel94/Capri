@@ -32,12 +32,22 @@ includes every displayed field, including the full detail text and fingerprint;
 changing the diff or fingerprint changes the signed digest. The encrypted
 approval store reads older records with empty defaults for the new fields.
 
-This is the cryptographic/display foundation only: proposal retrieval and
-conversion into Android approval requests are not yet wired together. The
-existing approval UI still does not apply patches. A future trusted Android
-workflow must obtain Raven's explicit decision and use the existing OS-mediated
-strong biometric broker. The cryptographic proof must bind to that exact
-proposal hash and be single-use. A normal gateway bearer token, chat response, model output,
+The Android app now has a read-only proposal browser. It uses the saved
+encrypted gateway credential, HTTPS GET requests only, rejects redirects,
+bounds response size, and requires the gateway's integrity/approval/execution
+flags to report a verified inert proposal. It fetches the complete record on
+selection and prepares a local MODIFY owner-review request containing the
+complete patch, rationale, risk, affected paths, evidence references, rollback
+plan, and exact proposal fingerprint. The request is then shown in the existing
+owner approval screen. This flow does not send an approval or review-state
+change to the gateway and does not apply code.
+
+The local request binds all displayed fields and the proposal fingerprint into
+the version-2 biometric digest. If the complete review packet exceeds the
+40,000-character local detail bound, it is rejected rather than truncated.
+The existing approval UI still does not apply patches; a successful biometric
+only creates the one-time local proof for a separately registered broker
+handler. No proposal-application handler is registered by this feature. A normal gateway bearer token, chat response, model output,
 or stored workflow flag is not biometric proof.
 
 Even after a future approval, applying a patch must be a separate guarded
