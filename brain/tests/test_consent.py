@@ -48,6 +48,10 @@ def test_later_reminder_waits_30_to_60_minutes_and_is_one_shot():
     assert reminder_due(request, now=2800, target_present=True)
     reminded = mark_reminded(request, now=2800, target_present=True)
     assert reminded.state is State.AWAITING_FINGERPRINT
+    assert reminded.created_at == 2800
+    approved = verify_fingerprint(reminded, verified=True, now=2801,
+                                   target_present=True)
+    assert approved.state is State.APPROVED
     assert not reminder_due(reminded, now=4000, target_present=True)
 
 
