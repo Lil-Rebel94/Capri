@@ -33,7 +33,6 @@ internal data class CapriImprovementProposal(
  */
 internal object CapriImprovementProposalClient {
     private const val MAX_RESPONSE_BYTES = 512 * 1024
-    private val idPattern = Regex("[0-9a-fA-F-]{36}")
     private val hashPattern = Regex("[0-9a-fA-F]{64}")
 
     fun list(endpoint: String, token: String): Result<List<CapriImprovementProposalSummary>> =
@@ -121,7 +120,7 @@ internal object CapriImprovementProposalClient {
             require(output.size() + count <= limit) { "Proposal response exceeded its size limit." }
             output.write(buffer, 0, count)
         }
-        return output.toString(Charsets.UTF_8.name())
+        return String(output.toByteArray(), Charsets.UTF_8)
     }
 
     private fun requireVerified(item: JSONObject) {
@@ -131,7 +130,8 @@ internal object CapriImprovementProposalClient {
     }
 
     private fun requireId(value: String) {
-        require(idPattern.matches(value)) { "Invalid proposal identifier." }
+        val canonical = runCatching { java.util.UUID.fromString(value).toString() }.getOrNull()
+        require(canonical != null && canonical.equals(value, ignoreCase = true)) { "Invalid proposal identifier." }
     }
 
     private fun requireHash(value: String) {
