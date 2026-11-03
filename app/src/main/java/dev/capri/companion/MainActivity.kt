@@ -48,6 +48,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var chatStatus: TextView
     private lateinit var initiativeOptIn: CheckBox
     private lateinit var initiativeStatus: TextView
+    private lateinit var runtimeStatusText: TextView
     private val initiativeEngine = CapriInitiativeEngine()
     // Persistent initiative scheduling belongs to CapriRuntimeService, not this Activity.
     private val initiativeRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -207,14 +208,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "CAPRI RUNTIME"; textSize = 20f
             setPadding(0, padding, 0, padding / 2)
         })
-        val runtimeStatus = TextView(this).apply {
-            textSize = 14f
-            text = if (getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
-                .getBoolean(CapriRuntimeService.KEY_ACTIVE, false)) {
-                "Capri runtime is marked active. Reconnect to confirm its live service state."
-            } else "Capri runtime is off."
-        }
-        content.addView(runtimeStatus)
+        runtimeStatusText = TextView(this).apply { textSize = 14f }
+        refreshRuntimeStatus()
+        content.addView(runtimeStatusText)
         content.addView(Button(this).apply {
             text = "Power On Capri"
             setOnClickListener {
@@ -222,9 +218,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .setAction(CapriRuntimeService.ACTION_START)
                 try {
                     if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(start) else startService(start)
-                    runtimeStatus.text = "Starting Capri's visible background runtime…"
+                    runtimeStatusText.text = "Starting Capri's visible background runtime…"
                 } catch (_: Exception) {
-                    runtimeStatus.text = "Android did not allow the runtime to start. Open Capri and try again."
+                    runtimeStatusText.text = "Android did not allow the runtime to start. Open Capri and try again."
                 }
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -233,7 +229,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener {
                 startService(Intent(this@MainActivity, CapriRuntimeService::class.java)
                     .setAction(CapriRuntimeService.ACTION_STOP))
-                runtimeStatus.text = "Capri runtime shutdown requested."
+                runtimeStatusText.text = "Capri runtime shutdown requested."
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
@@ -951,8 +947,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun refreshRuntimeStatus() {
+        val state = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+        val desiredOn = state.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+        val lastRecordedActive = state.getBoolean(CapriRuntimeService.KEY_ACTIVE, false)
+        runtimeStatusText.text = when {
+            !desiredOn -> "Capri runtime is set to off."
+            lastRecordedActive -> "Capri runtime was last recorded active. Android service liveness is not yet verified."
+            else -> "Capri runtime is set to on, but is not currently recorded active."
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        refreshRuntimeStatus()
         if (!listeningReceiverRegistered) {
             val filter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
             if (android.os.Build.VERSION.SDK_INT >= 33) {
