@@ -86,6 +86,9 @@ class CapriRuntimeService : Service() {
             }
             ACTION_STOP_CLOUD_WORKER -> {
                 stopCloudWorker()
+                if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ACTIVE, false)) {
+                    stopSelf()
+                }
                 return START_NOT_STICKY
             }
             else -> return START_NOT_STICKY
