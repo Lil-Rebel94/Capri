@@ -250,6 +250,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(start) else startService(start)
                     runtimeStatusText.text = "Starting Capri's visible background runtime…"
                     refreshCloudWorkerStatus()
+                    refreshCloudWorkerStatus()
                 } catch (_: Exception) {
                     runtimeStatusText.text = "Android did not allow the runtime to start. Open Capri and try again."
                 }
@@ -266,7 +267,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
         cloudWorkerOptIn = CheckBox(this).apply {
-            text = "Allow cloud background work while Capri runtime is on"
+            text = "Allow Capri's cloud task worker while runtime is on"
             isChecked = runtimePrefs.getBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, false)
             setOnCheckedChangeListener { _, checked ->
                 runtimePrefs.edit().putBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, checked).apply()
@@ -1038,7 +1039,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             !cloudWorkerOptIn.isChecked -> "Cloud worker is off. This is separate from conversation-starter preferences."
             !hasSavedCredentials -> "Cloud work is opted in but waiting for a saved encrypted HTTPS gateway token."
             !runtimeOn -> "Cloud work is opted in and will start when Capri's phone runtime is powered on."
-            else -> "Cloud work is opted in. When the phone runtime is alive, it requests and renews a 90-second server lease; lost heartbeats stop remote work."
+            else -> "Cloud worker is opted in and its 90-second lease is renewed by the phone. It can process supported queued tasks; automatic task planning/queueing from Android is not connected yet."
         }
     }
 
