@@ -62,6 +62,17 @@ class ImprovementProposalStore:
         raw = row["canonical_json"]
         try:
             body = json.loads(raw)
+            expected_keys = {
+                "title", "summary", "rationale", "patch", "affected_files",
+                "evidence", "risk", "rollback",
+            }
+            if not isinstance(body, dict) or set(body) != expected_keys:
+                raise ValueError("Stored proposal schema is invalid.")
+            if (any(not isinstance(body[key], str) for key in
+                    ("title", "summary", "rationale", "patch", "risk", "rollback"))
+                    or not isinstance(body["affected_files"], list)
+                    or not isinstance(body["evidence"], list)):
+                raise ValueError("Stored proposal field types are invalid.")
             canonical = ImprovementProposalStore._canonical(body)
             fingerprint = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
