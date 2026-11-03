@@ -56,6 +56,9 @@ and worker capacity can change. Re-check official terms immediately before use.
 - Price: advertises free access, no card, no paid tier, best-effort shared hardware.
 - Current catalogue observed during research: qwen3.8-free, gptoss,
   anarchys-32B, anarchys-35B. The catalogue and available slots change.
+- Explicit exclusion: do not select `gptoss` / GPT-OSS. It is an OpenAI-origin
+  model family and violates Capri's provider-independence requirement. The
+  gateway code now rejects common OpenAI model identifiers.
 - Adult-content tolerance: the gateway says it has both censored and uncensored
   models, adds no prompt/output filter of its own, and forwards messages as
   submitted. The selected model's own alignment determines responses.
