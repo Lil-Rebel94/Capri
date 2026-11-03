@@ -337,6 +337,11 @@ async def chat_completions(
     return JSONResponse(content=response_data)
 
 
+def _require_background_worker() -> None:
+    if _worker is None or _worker_task is None or _worker_task.done():
+        raise HTTPException(status_code=409, detail="Background worker is off. Explicitly start it before queueing work.")
+
+
 class TaskSubmission(BaseModel):
     description: str = Field(min_length=1, max_length=500)
     kind: str = Field(min_length=1, max_length=80, pattern=r'^[a-z][a-z0-9_.-]*$')
@@ -376,6 +381,7 @@ async def submit_task(
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     _require_gateway_token(authorization)
+    _require_background_worker()
     task = get_task_store().enqueue(
         request.description,
         {'kind': request.kind, 'input': request.input},
@@ -605,6 +611,7 @@ async def submit_goal(
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     _require_gateway_token(authorization)
+    _require_background_worker()
     steps = await _make_goal_plan(request.goal.strip())
     store = get_task_store()
     goal_id = __import__("uuid").uuid4().hex
