@@ -243,3 +243,37 @@ def test_goal_index_survives_store_restart(tmp_path):
     assert goals[0]["goal"] == "Inspect the authorized device inventory"
     assert goals[0]["evaluation"] is None
     assert len(second.list_goal_tasks("goal-index")) == 1
+
+def test_active_task_quota_is_enforced_transactionally(tmp_path):
+    store = CapriTaskStore(tmp_path / "task-quota.db")
+    first = store.enqueue("First task", max_active_tasks=1)
+    assert first.status == "pending"
+    with pytest.raises(ValueError, match="capacity is full"):
+        store.enqueue("Second task", max_active_tasks=1)
+    assert len(store.list_tasks()) == 1
+
+
+def test_goal_task_and_goal_quotas_are_enforced(tmp_path):
+    store = CapriTaskStore(tmp_path / "goal-quota.db")
+    store.enqueue_goal("goal-one", "First goal", [
+        {"title": "Step one", "prompt": "Reason about the first step."},
+    ], max_active_tasks=2, max_active_goals=1)
+    with pytest.raises(ValueError, match="active goal limit"):
+        store.enqueue_goal("goal-two", "Second goal", [
+            {"title": "Step one", "prompt": "Reason about the second step."},
+        ], max_active_tasks=2, max_active_goals=1)
+    assert len(store.list_goals()) == 1
+
+
+def test_owner_stop_cancels_pending_and_running_tasks(tmp_path):
+    store = CapriTaskStore(tmp_path / "owner-stop.db")
+    pending = store.enqueue("Pending work")
+    running = store.enqueue("Running work")
+    store.claim_next("worker-a")
+    cancelled_count = store.cancel_active_tasks(reason="Owner powered Capri off.")
+    assert cancelled_count == 2
+    assert store.get(pending.task_id).status == "cancelled"
+    assert store.get(running.task_id).status == "cancelled"
+    attempts = store.list_attempts(running.task_id)
+    assert attempts[0]["outcome"] == "cancelled"
+    assert attempts[0]["error"] == "Owner powered Capri off."
