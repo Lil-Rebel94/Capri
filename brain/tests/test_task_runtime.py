@@ -228,6 +228,10 @@ def test_cancelled_running_task_closes_attempt_history(tmp_path):
     attempt = store.list_attempts(task.task_id)[0]
     assert attempt["outcome"] == "cancelled"
     assert attempt["finished_at"] is not None
+    # A late worker response must not overwrite the owner's terminal cancellation.
+    with pytest.raises(ValueError, match="not actively leased"):
+        store.complete(task.task_id, "worker-a", {"late_result": True})
+    assert store.get(task.task_id).status == "cancelled"
 
 
 def test_goal_index_survives_store_restart(tmp_path):
