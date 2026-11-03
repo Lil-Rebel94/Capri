@@ -64,6 +64,16 @@ def test_candidate_generation_validates_and_deduplicates_model_output(monkeypatc
     ]
 
 
+def test_candidate_generation_refuses_openai_model_identifier(monkeypatch):
+    monkeypatch.setenv("CAPRI_UPSTREAM_BASE_URL", "http://127.0.0.1:8000/v1")
+    monkeypatch.setenv("CAPRI_UPSTREAM_API_KEY", "local-no-key-required")
+    monkeypatch.setenv("CAPRI_UPSTREAM_MODEL", "gpt-oss")
+    monkeypatch.setattr(research_engine.httpx, "AsyncClient", FakeAsyncClient)
+
+    with pytest.raises(RuntimeError, match="free-only policy"):
+        asyncio.run(research_engine.generate_research_candidates(agenda()))
+
+
 def test_candidate_generation_refuses_non_free_provider(monkeypatch):
     monkeypatch.setenv("CAPRI_UPSTREAM_BASE_URL", "https://api.openai.com/v1")
     monkeypatch.setenv("CAPRI_UPSTREAM_API_KEY", "test-key")
