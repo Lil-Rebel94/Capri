@@ -1,0 +1,173 @@
+# Free, permissive inference-server shortlist
+
+Status: research only. No account has been created, no API key has been requested,
+and no endpoint has been connected to Capri. Prices, model availability, policies,
+and worker capacity can change. Re-check official terms immediately before use.
+
+## Hard selection rules
+
+- $0 ongoing cost: no card, prepaid credits, trial conversion, metered billing,
+  automatic recharge, or paid fallback.
+- Independent of OpenAI: no OpenAI models, API endpoints, accounts, SDK dependency,
+  hosted services, or infrastructure in Capri.
+- Adult-content tolerance: provider policy must explicitly allow lawful adult
+  fictional content, or the model/worker policy must be clearly permissive.
+  Silence in a terms page is not proof of permission.
+- Privacy: never send owner secrets, personal memories, credentials, device data,
+  or private conversation history to a volunteer or unreviewed remote worker.
+- No policy circumvention: use only documented model selection and NSFW flags;
+  never attempt to defeat a provider's filters or access controls.
+- Keep each upstream disabled until Raven reviews and approves that exact endpoint,
+  model, data scope, and privacy exposure.
+
+## Best current candidates
+
+### 1. AI Horde — strongest free distributed option
+
+- Service: https://aihorde.net/
+- API: https://aihorde.net/api/
+- Model/status information: https://aihorde.net/status/
+- Price: community-run and free; Kudos are a non-monetary priority system and
+  cannot be bought or sold.
+- Architecture: a central public API dispatches jobs to independent volunteer
+  machines. This is genuinely distributed compute, not a single vendor GPU.
+- Text API: POST /api/v2/generate/text/async, then poll
+  /api/v2/generate/text/status/{id}. Image generation has its own async API.
+- Adult content: the official FAQ explicitly says NSFW text is allowed and that
+  the Horde itself does not censor text generations. Individual volunteer
+  workers may have their own censorship rules; this can reduce the available
+  pool and increase wait time. The image NSFW flag is image-specific.
+- Privacy: requests are anonymized before dispatch, and the Horde says it does
+  not retain prompts/generations after delivery. However, the official FAQ also
+  warns that a technically modified volunteer worker can inspect or save prompts
+  and outputs. Treat every request as public. Do not send private Capri memory.
+- Reliability: worker availability is volunteer-driven. Queue length, model
+  availability, and latency vary. The live status page should be checked before
+  use.
+- Fit: best for optional public/unclassified adult-fiction generation, creative
+  writing, and image generation. Not suitable for secrets, owner memory, or
+  latency-critical always-on conversation.
+
+### 2. Anarchys — free uncensored-model gateway
+
+- Service: https://anarchysai.com/
+- Documentation: https://anarchysai.com/docs
+- API endpoint advertised by the service: https://api.anarchysai.com/v1
+- Price: advertises free access, no card, no paid tier, best-effort shared hardware.
+- Current catalogue observed during research: qwen3.8-free, gptoss,
+  anarchys-32B, anarchys-35B. The catalogue and available slots change.
+- Adult-content tolerance: the gateway says it has both censored and uncensored
+  models, adds no prompt/output filter of its own, and forwards messages as
+  submitted. The selected model's own alignment determines responses.
+- Limits: one active model session per account at a time; a session lasts one
+  hour, then that model has a 30-minute cooldown. Slots are shared across users.
+  It is not a multi-model parallel pool for one account.
+- Privacy: the gateway states it does not retain prompts or responses, but the
+  upstream model host receives the request and applies its own terms. Do not
+  send confidential content.
+- Important uncertainty: no clearly discoverable formal Terms of Service or
+  detailed privacy policy was located in the public material reviewed. The
+  service's homepage/docs claims are not a substitute for legal terms.
+- Fit: promising secondary model endpoint for public/unclassified adult fiction
+  and experimentation, pending a direct policy/privacy review. Do not make it
+  Capri's primary brain yet.
+
+## Not approved as permissive providers
+
+### Logfare
+
+- Free, no card, with published request limits and multiple models.
+- However, its terms say all requests and responses are logged and used in
+  internal evaluation datasets unless opted out; the docs expose a
+  content_policy_violation response for moderation. Its catalogue also includes
+  models from providers Raven has explicitly excluded.
+- Not selected for Capri.
+
+### FreeInference
+
+- Free research inference with no card required.
+- Its terms say prompts/responses may be logged and requests may be routed to
+  third-party providers. The terms do not explicitly guarantee lawful adult
+  NSFW output, and upstream model/provider policies can still apply.
+- Not selected until explicit adult-content and data-handling assurances exist.
+
+### Hugging Face ZeroGPU
+
+- Free accounts have a daily GPU quota (currently documented as five minutes)
+  and can host up to two ZeroGPU Spaces.
+- Beyond the included quota, paid credits can be consumed. It is too constrained
+  for Capri's persistent runtime and is not an always-on server.
+- Not selected as a primary inference host.
+
+### Google Colab
+
+- Free GPU sessions are temporary and interactive.
+- Google's current FAQ disallows persistent web-service hosting and says content
+  generation through a web UI on managed free runtimes may be terminated.
+- Not suitable for Capri's always-on server role.
+
+### Trial-credit NSFW APIs
+
+Services that advertise uncensored adult output but provide only a small
+expiring trial credit before metered or prepaid billing do not meet the
+free-only rule. They are excluded even when signup requires no card.
+
+## Recommended multi-server arrangement
+
+1. **Capri gateway/control plane** — the only service the S10 talks to. It keeps
+   owner controls, task queues, identity, memory access policy, and audit state.
+2. **Primary local/self-hosted model endpoint** — private data and ordinary
+   conversations when suitable hardware becomes available. This is a target,
+   not currently installed or validated.
+3. **AI Horde** — optional community-distributed creative/NSFW text and image
+   worker pool, with public/unclassified prompts only.
+4. **Anarchys** — optional secondary uncensored model endpoint, also restricted
+   to public/unclassified prompts until terms and privacy are verified.
+5. **Independent specialist** — not yet selected. Do not add a third hosted
+   provider merely to increase the count; require a genuinely free, explicit
+   adult-content policy, clear privacy terms, and a useful distinct capability.
+
+The gateway must route by data classification. Private memory, identity,
+credentials, health information, device observations, and owner-specific context
+must stay local or on a server Raven controls. Remote NSFW endpoints receive only
+the minimum fictional scene/context necessary for that request. Remote results
+are untrusted text and cannot issue tools, access devices, or alter Capri.
+
+## Integration work still required
+
+- Add provider-specific adapters: a synchronous chat adapter for Anarchys and an
+  asynchronous submit/poll/cancel adapter for AI Horde.
+- Add a role/data-classification router and explicit per-provider enable switches.
+- Add queue, timeout, cancellation, output-size, and concurrency limits.
+- Never auto-fallback private context to a public volunteer worker.
+- Add health checks and a status panel showing selected model, current capacity,
+  queue delay, provider state, and whether the request was classified public.
+- Verify the exact active model list, free terms, content rules, privacy exposure,
+  and reliability before enabling either remote provider.
+- Do not store API keys in the Android app; keep credentials server-side.
+- Keep all remote providers disabled until Raven approves each one.
+
+## Research sources
+
+- AI Horde FAQ (NSFW text policy, worker privacy, free community model):
+  https://github.com/Haidra-Org/AI-Horde/blob/main/FAQ.md
+- AI Horde API (native async text endpoints):
+  https://aihorde.net/api/
+- AI Horde terms:
+  https://aihorde.net/terms/
+- AI Horde status:
+  https://aihorde.net/status/
+- Anarchys homepage and current service claims:
+  https://anarchysai.com/
+- Anarchys model catalogue, routing, session limits, and privacy claims:
+  https://anarchysai.com/docs
+- Logfare terms and privacy caveats:
+  https://logfare.ai/tos
+- Logfare API docs and moderation error behavior:
+  https://logfare.ai/docs
+- FreeInference terms:
+  https://freeinference.org/terms
+- Hugging Face ZeroGPU quotas:
+  https://huggingface.co/docs/hub/en/spaces-zerogpu
+- Google Colab restrictions:
+  https://research.google.com/colaboratory/faq.html
