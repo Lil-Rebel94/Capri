@@ -53,3 +53,13 @@ this service.
 
 Source and tests are authored. They have not been run. No APK build, GitHub
 Actions run, deployment, merge, or S10 installation has been performed.
+
+## Integrity handling
+
+The store re-canonicalizes and recomputes SHA-256 whenever a proposal is read
+or a non-approval review state is changed. A mismatch or non-canonical stored
+record raises an integrity error; the API fails closed with HTTP 500 rather
+than returning the record as valid. A successful read includes
+`integrity_verified: true`. This detects accidental or unauthorized database
+content changes relative to the stored fingerprint; it is not a signature from
+a trusted external authority and does not replace secure database hosting.
