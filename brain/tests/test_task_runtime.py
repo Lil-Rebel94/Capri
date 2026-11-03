@@ -356,3 +356,28 @@ def test_research_enqueue_is_idempotent_and_enforces_agenda_quota(tmp_path):
             max_agenda_active_tasks=1, max_daily_tasks=1,
         )
     assert len(store.list_tasks()) == 1
+
+
+def test_research_daily_quota_resets_at_utc_day_boundary(tmp_path):
+    now = [86_399.0]
+    store = CapriTaskStore(tmp_path / "research-daily-boundary.db", clock=lambda: now[0])
+    first, created = store.enqueue_research_task(
+        agenda_id="agenda-a", cycle_id="cycle-one",
+        candidate_key="candidate-one", topic="Capri memory",
+        query="Capri memory architecture", max_active_tasks=4,
+        max_agenda_active_tasks=2, max_daily_tasks=1,
+    )
+    assert created is True
+    assert store.count_daily_research_tasks("agenda-a") == 1
+
+    now[0] = 86_400.0
+    assert store.count_daily_research_tasks("agenda-a") == 0
+    second, created_second = store.enqueue_research_task(
+        agenda_id="agenda-a", cycle_id="cycle-two",
+        candidate_key="candidate-two", topic="Capri runtime",
+        query="Capri runtime architecture", max_active_tasks=4,
+        max_agenda_active_tasks=2, max_daily_tasks=1,
+    )
+    assert created_second is True
+    assert second.task_id != first.task_id
+    assert store.count_daily_research_tasks("agenda-a") == 1
