@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 
-from .free_provider_policy import FreeProviderPolicyError, validate_free_upstream
+from .free_provider_policy import FreeProviderPolicyError, validate_free_upstream, validate_model_independence
 
 
 AI_HORDE_BASE_URL = "https://aihorde.net/api"
@@ -77,6 +77,10 @@ class AIHordeClient:
         model_id = model.strip() if isinstance(model, str) else ""
         if not model_id or len(model_id) > 200:
             raise ValueError("AI Horde model identifier is invalid.")
+        try:
+            validate_model_independence(model_id)
+        except FreeProviderPolicyError:
+            raise ValueError("AI Horde model is excluded by Capri's provider-independence policy.") from None
         if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or not 16 <= max_tokens <= MAX_OUTPUT_TOKENS:
             raise ValueError("AI Horde output token limit must be between 16 and 4096.")
         clean_messages = self._validate_public_messages(messages, data_scope)
