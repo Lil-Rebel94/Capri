@@ -1669,7 +1669,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         path: String,
         payload: JSONObject? = null
     ): Pair<Int, String> {
-        val uri = java.net.URI(saved.endpoint.trimEnd('/') + path)
+        val uri = java.net.URI(CapriGatewayUrl.base(saved.endpoint) + path)
         require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank())
         val connection = (URL(uri.toASCIIString()).openConnection() as HttpURLConnection).apply {
             requestMethod = method
