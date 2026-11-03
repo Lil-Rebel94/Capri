@@ -22,6 +22,14 @@ class CapriGatewayUrlTest {
     }
 
     @Test
+    fun proposalRouteNormalizesToBase() {
+        assertEquals(
+            "https://brain.example",
+            CapriGatewayUrl.base("https://brain.example/v1/improvement-proposals")
+        )
+    }
+
+    @Test
     fun workerAndTaskRoutesNormalizeToBase() {
         assertEquals(
             "https://brain.example",
