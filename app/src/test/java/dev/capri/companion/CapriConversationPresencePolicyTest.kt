@@ -41,9 +41,11 @@ class CapriConversationPresencePolicyTest {
 
     @Test fun initiativeHonorsOptInQuietHoursAndCooldown() {
         val now = 2_000_000L
-        fun context(opted: Boolean = true, quiet: Boolean = false, last: Long? = null) =
-            CapriInitiativeContext(opted, true, CapriUserActivity.UNKNOWN, quiet, last, now)
-        assertTrue(policy.mayInitiate(context()))
+        fun context(opted: Boolean = true, quiet: Boolean = false, last: Long? = null,
+            activity: CapriUserActivity = CapriUserActivity.UNKNOWN) =
+            CapriInitiativeContext(opted, true, activity, quiet, last, now)
+        assertFalse(policy.mayInitiate(context()))
+        assertTrue(policy.mayInitiate(context(activity = CapriUserActivity.SPEAKING_TO_CAPRI)))
         assertFalse(policy.mayInitiate(context(opted = false)))
         assertFalse(policy.mayInitiate(context(quiet = true)))
         assertFalse(policy.mayInitiate(context(last = now - 1_000L)))
@@ -52,11 +54,12 @@ class CapriConversationPresencePolicyTest {
     @Test fun defaultInitiativeCooldownIsThirtyMinutes() {
         val now = 5_000_000L
         val context = CapriInitiativeContext(
-            optedIn = true, appPresenceActive = true, userActivity = CapriUserActivity.UNKNOWN,
+            optedIn = true, appPresenceActive = true, userActivity = CapriUserActivity.SPEAKING_TO_CAPRI,
             quietHours = false, lastInitiativeAtEpochMillis = now - 30 * 60 * 1000L,
             nowEpochMillis = now
         )
         assertTrue(policy.mayInitiate(context))
+        assertFalse(policy.mayInitiate(context.copy(userActivity = CapriUserActivity.UNKNOWN)))
         assertFalse(policy.mayInitiate(context.copy(lastInitiativeAtEpochMillis = now - 30 * 60 * 1000L + 1)))
     }
 
