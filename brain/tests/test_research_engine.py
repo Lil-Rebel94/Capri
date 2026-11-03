@@ -78,6 +78,8 @@ def test_candidate_generation_refuses_non_free_provider(monkeypatch):
 
 def test_candidate_generation_rejects_malformed_or_over_limit_output(monkeypatch):
     monkeypatch.setenv("CAPRI_UPSTREAM_BASE_URL", "https://brain.example/v1")
+    monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "brain.example")
+    monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
     monkeypatch.setenv("CAPRI_UPSTREAM_API_KEY", "test-key")
     monkeypatch.setenv("CAPRI_UPSTREAM_MODEL", "test-model")
     FakeAsyncClient.response_content = {
