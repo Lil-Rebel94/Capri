@@ -59,12 +59,14 @@ class CapriListeningService : Service() {
                 override fun onEndOfSpeech() { listening = false }
                 override fun onError(error: Int) {
                     listening = false
-                    if (error != SpeechRecognizer.ERROR_RECOGNIZER_BUSY &&
-                        error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                        engine.cancel()
-                        android.os.Handler(mainLooper).postDelayed({
-                            if (recognizer === engine) startRecognition()
-                        }, 700)
+                    if (recognizer === engine) {
+                        engine.destroy()
+                        recognizer = null
+                        if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                            android.os.Handler(mainLooper).postDelayed({ startRecognition() }, 900)
+                        } else {
+                            stopSelf()
+                        }
                     }
                 }
                 override fun onResults(results: android.os.Bundle?) {
@@ -74,9 +76,11 @@ class CapriListeningService : Service() {
                     if (phrase.isNotEmpty()) {
                         sendBroadcast(Intent(ACTION_TRANSCRIPT).setPackage(packageName).putExtra(EXTRA_TRANSCRIPT, phrase))
                     }
-                    android.os.Handler(mainLooper).postDelayed({
-                        if (recognizer === engine) startRecognition()
-                    }, 250)
+                    if (recognizer === engine) {
+                        engine.destroy()
+                        recognizer = null
+                        android.os.Handler(mainLooper).postDelayed({ startRecognition() }, 300)
+                    }
                 }
                 override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
                 override fun onEvent(eventType: Int, params: android.os.Bundle?) = Unit
