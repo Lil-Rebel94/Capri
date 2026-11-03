@@ -78,8 +78,10 @@ class ImprovementProposalStore:
             raise ValueError("Proposal patch, risk, or rollback exceeds its limit.")
         if not 1 <= len(affected_files) <= 20 or len(evidence) > 20:
             raise ValueError("Proposal must list 1–20 affected files and at most 20 evidence references.")
+        safe_path = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\\Z")
         if any(not isinstance(p, str) or not p.strip() or len(p) > 240
-               or p.startswith("/") or ".." in Path(p).parts
+               or not safe_path.fullmatch(p)
+               or any(part in {".", ".."} for part in p.split("/"))
                for p in affected_files):
             raise ValueError("Affected file paths must be safe repository-relative paths.")
         if len(set(affected_files)) != len(affected_files):
