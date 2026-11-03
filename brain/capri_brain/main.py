@@ -611,6 +611,7 @@ async def _run_research_planning_cycle() -> None:
 
         outcome = "completed"
         task_store = get_task_store()
+        inflight_created_task_id: str | None = None
         try:
             candidates = await generate_research_candidates(cycle["agenda"])
             for candidate in candidates:
@@ -639,6 +640,8 @@ async def _run_research_planning_cycle() -> None:
                         max_active_tasks=MAX_ACTIVE_BACKGROUND_TASKS,
                         max_agenda_active_tasks=cycle["agenda"]["max_active"],
                     )
+                    if created:
+                        inflight_created_task_id = task.task_id
                 except ValueError as exc:
                     planner.record_candidate(
                         cycle_id=cycle["cycle_id"], topic=candidate["topic"],
@@ -650,22 +653,39 @@ async def _run_research_planning_cycle() -> None:
                 active_for_record = active_before
                 if not created and task.status in {"pending", "running"}:
                     active_for_record = max(0, active_before - 1)
-                recorded = planner.record_candidate(
-                    cycle_id=cycle["cycle_id"], topic=candidate["topic"],
-                    decision="accepted", reason=reason, task_id=task.task_id,
-                    active_planner_tasks=active_for_record,
-                )
-                if recorded["decision"] != "accepted" and task.status in {"pending", "running"}:
+                try:
+                    recorded = planner.record_candidate(
+                        cycle_id=cycle["cycle_id"], topic=candidate["topic"],
+                        decision="accepted", reason=reason, task_id=task.task_id,
+                        active_planner_tasks=active_for_record,
+                    )
+                except Exception:
+                    if created and task.status in {"pending", "running"}:
+                        await asyncio.to_thread(task_store.cancel, task.task_id)
+                    inflight_created_task_id = None
+                    raise
+                if recorded["decision"] != "accepted" and created and task.status in {"pending", "running"}:
                     # Rejected duplicate or exhausted daily quota: never leave an
                     # untracked planner-created task in the execution queue.
                     await asyncio.to_thread(task_store.cancel, task.task_id)
+                inflight_created_task_id = None
 
         except asyncio.CancelledError:
             outcome = "interrupted"
+            if inflight_created_task_id is not None:
+                try:
+                    await asyncio.to_thread(task_store.cancel, inflight_created_task_id)
+                except ValueError:
+                    pass
             planner.finish_cycle(cycle["cycle_id"], outcome)
             raise
         except Exception:
             outcome = "failed"
+            if inflight_created_task_id is not None:
+                try:
+                    await asyncio.to_thread(task_store.cancel, inflight_created_task_id)
+                except ValueError:
+                    pass
             logger.exception("Capri autonomous research cycle failed")
         finally:
             if outcome != "interrupted":
