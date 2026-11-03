@@ -150,6 +150,7 @@ The cloud worker now has two separate controls:
 - `POST /v1/worker/stop` stops the worker and cancels all pending/running tasks. Completed task evidence remains in the ledger.
 - `/v1/status` distinguishes server-side worker availability from whether the worker is actually enabled/running.
 - Task and goal submission return HTTP 409 while the worker is off, preventing new work from accumulating in a disabled queue.
+- The durable queue enforces a transactional ceiling of 24 active tasks and 3 active goals; only the two registered text-only task kinds can be submitted.
 - Server shutdown also stops the worker and cancels active queued work.
 
 This is a server-side control surface, not yet an Android integration. The Android runtime does not currently call the start/stop endpoints or send a worker heartbeat. Until that integration and a bounded lease/heartbeat design are complete, powering off the Android runtime cannot be assumed to stop a remote worker. Do not enable server worker capability for unattended use yet.
