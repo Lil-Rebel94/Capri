@@ -272,7 +272,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 runtimePrefs.edit().putBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, checked).apply()
                 val runtimeOn = runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
                 if (runtimeOn) {
-                    val action = if (checked) CapriRuntimeService.ACTION_SYNC_CLOUD_WORKER
+                    val action = if (checked) CapriRuntimeService.ACTION_START
                         else CapriRuntimeService.ACTION_STOP_CLOUD_WORKER
                     startService(Intent(this@MainActivity, CapriRuntimeService::class.java).setAction(action))
                 }
@@ -356,8 +356,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         chatStatus.text = "Gateway token saved encrypted with an Android Keystore-backed key."
                     if (runtimePrefs.getBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, false) &&
                         runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)) {
-                        startService(Intent(this@MainActivity, CapriRuntimeService::class.java)
-                            .setAction(CapriRuntimeService.ACTION_SYNC_CLOUD_WORKER))
+                        startForegroundService(Intent(this@MainActivity, CapriRuntimeService::class.java)
+                            .setAction(CapriRuntimeService.ACTION_START))
                     }
                     refreshCloudWorkerStatus()
                     }.onFailure {
@@ -387,8 +387,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     chatStatus.text = "Brain address saved on this device. Gateway token storage follows your encrypted-storage choice."
                     if (runtimePrefs.getBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, false) &&
                         runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)) {
-                        startService(Intent(this@MainActivity, CapriRuntimeService::class.java)
-                            .setAction(CapriRuntimeService.ACTION_SYNC_CLOUD_WORKER))
+                        startForegroundService(Intent(this@MainActivity, CapriRuntimeService::class.java)
+                            .setAction(CapriRuntimeService.ACTION_START))
                     }
                     refreshCloudWorkerStatus()
                 }
