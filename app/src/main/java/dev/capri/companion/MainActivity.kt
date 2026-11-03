@@ -86,6 +86,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val backgroundGoalRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var researchInput: EditText
     private lateinit var researchResults: TextView
+    private lateinit var backgroundResearchStatus: TextView
     private lateinit var backgroundGoalInput: EditText
     private lateinit var backgroundGoalStatus: TextView
     private lateinit var usbStatus: TextView
@@ -504,6 +505,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, padding / 2, 0, padding)
         }
         content.addView(researchResults)
+        content.addView(Button(this).apply {
+            text = "Queue public research for background processing"
+            setOnClickListener { queueBackgroundResearch() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Check queued research"
+            setOnClickListener { checkBackgroundResearch() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        backgroundResearchStatus = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, padding / 4, 0, padding)
+            val taskId = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+                .getString(KEY_LAST_BACKGROUND_RESEARCH_TASK_ID, null)
+            text = if (taskId.isNullOrBlank()) {
+                "No background research task queued from this device yet."
+            } else {
+                "Last research task ID: $taskId. Use Check queued research to inspect it."
+            }
+        }
+        content.addView(backgroundResearchStatus)
         content.addView(TextView(this).apply {
             text = "CLOUD BACKGROUND GOALS"; textSize = 20f
             setPadding(0, padding, 0, padding / 2)
@@ -1758,6 +1779,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
         const val KEY_LAST_BACKGROUND_GOAL_ID = "last_background_goal_id"
+        const val KEY_LAST_BACKGROUND_RESEARCH_TASK_ID = "last_background_research_task_id"
         const val KEY_MEMORIES = "explicit_notes"
         const val MAX_MEMORIES = 50
     }
