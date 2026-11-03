@@ -128,6 +128,7 @@ class CapriImprovementProposalActivity : Activity() {
 
     private fun prepareOwnerReview(proposal: CapriImprovementProposal) {
         val detail = buildString {
+            append("REVIEW ONLY: biometric authentication signs this exact review packet. It does not apply the patch or approve it on the gateway.\n\n")
             append("PROPOSAL TITLE\n").append(proposal.title)
             append("\n\nSUMMARY\n").append(proposal.summary)
             append("\n\nCOMPLETE RATIONALE\n").append(proposal.rationale)
