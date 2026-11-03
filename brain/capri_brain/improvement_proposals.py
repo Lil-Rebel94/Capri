@@ -77,6 +77,7 @@ class ImprovementProposalStore:
             **body,
             "approval": "not_granted",
             "execution": "not_available",
+            "integrity_verified": True,
         }
 
     def create(self, *, title: str, summary: str, rationale: str,
