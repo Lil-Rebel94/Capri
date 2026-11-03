@@ -36,9 +36,9 @@ def test_no_drops_request_unless_frequent_device_is_away():
 def test_frequent_device_only_reopens_on_same_device_reencounter():
     request = reply(make_request(target_present=False, frequently_encountered=True),
                     Reply.NO, now=1001)
-    assert on_reencounter(request, target_id="other", target_present=True) == request
+    assert on_reencounter(request, target_id="other", target_present=True, now=2000) == request
     assert on_reencounter(request, target_id="device-1",
-                          target_present=True).state is State.AWAITING_FINGERPRINT
+                          target_present=True, now=2000).state is State.AWAITING_FINGERPRINT
 
 
 def test_later_reminder_waits_30_to_60_minutes_and_is_one_shot():
@@ -73,11 +73,12 @@ def test_fingerprint_without_normal_mode_yes_does_not_approve():
 
 def test_expired_fingerprint_window_is_rejected():
     request = reply(make_request(), Reply.YES, now=1001)
-    assert verify_fingerprint(request, verified=True, now=1121,
-                              target_present=True).state is State.APPROVED
-    assert verify_fingerprint(request, verified=True, now=1122,
-                              target_present=True).state is State.APPROVED
-    assert verify_fingerprint(request, verified=True, now=1123,
-                              target_present=True).state is State.APPROVED
+    approved = verify_fingerprint(request, verified=True, now=1121,
+                                  target_present=True)
+    assert approved.state is State.APPROVED
+    assert not can_execute(approved, now=1242, target_id="device-1",
+                           action_id="inspect", capability_id="device.read",
+                           target_present=True, target_authenticated=True,
+                           capability_granted=True, target_owner_authorized=True)
     assert verify_fingerprint(request, verified=True, now=1121.1,
                               target_present=False).state is State.EXPIRED
