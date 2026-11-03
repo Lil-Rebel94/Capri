@@ -31,6 +31,30 @@ class CapriProposalIntegrityTest {
         )
     }
 
+    @Test fun matchesPythonHashForUnicodeAndControlCharacters() {
+        val proposal = JSONObject()
+            .put("proposal_id", "5f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f")
+            .put("content_hash", "c0d278b4cfe8a75d01fb9427fe8434f1e99b76f3fe0d64e14b42b9483d739a08")
+            .put("status", "pending_owner_review")
+            .put("created_at", 1000.0)
+            .put("updated_at", 1000.0)
+            .put("approval", "not_granted")
+            .put("execution", "not_available")
+            .put("integrity_verified", true)
+            .put("title", "安全 🔧")
+            .put("summary", "Résumé")
+            .put("rationale", "Line one\nline two\tend")
+            .put("patch", "diff\\n+emoji 🚀")
+            .put("affected_files", org.json.JSONArray().put("src/安全.kt"))
+            .put("evidence", org.json.JSONArray())
+            .put("risk", "Low")
+            .put("rollback", "Undo")
+        assertEquals(
+            "c0d278b4cfe8a75d01fb9427fe8434f1e99b76f3fe0d64e14b42b9483d739a08",
+            CapriProposalIntegrity.verify(proposal)
+        )
+    }
+
     @Test fun rejectsChangedPatchEvenWhenGatewayFlagClaimsVerified() {
         val changed = validProposal().put("patch", "diff --git a/A.kt b/A.kt\n+different")
         assertThrows(IllegalArgumentException::class.java) {
