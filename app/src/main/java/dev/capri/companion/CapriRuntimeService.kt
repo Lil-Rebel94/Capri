@@ -1,0 +1,91 @@
+package dev.capri.companion
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+
+/**
+ * Visible, user-started runtime process for Capri's non-microphone core.
+ *
+ * This is the first runtime foundation: it keeps a foreground service alive
+ * independently of the Activity and exposes an explicit owner shutdown action.
+ * It does not yet run inference, poll the network, capture sensors, or listen.
+ */
+class CapriRuntimeService : Service() {
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_START, null -> {
+                startForeground(NOTIFICATION_ID, buildNotification())
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, true).apply()
+                return START_STICKY
+            }
+            else -> return START_NOT_STICKY
+        }
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Capri runtime", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Visible status and owner power-off control for Capri's runtime."
+                }
+            )
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val open = PendingIntent.getActivity(
+            this, 6210, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val powerOff = PendingIntent.getService(
+            this, 6211, Intent(this, CapriRuntimeService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Capri runtime is on")
+            .setContentText("Capri's core runtime is active. Microphone access is separate.")
+            .setContentIntent(open)
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
+            .build()
+    }
+
+    override fun onDestroy() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_START = "dev.capri.companion.RUNTIME_START"
+        const val ACTION_STOP = "dev.capri.companion.RUNTIME_STOP"
+        const val PREFS = "capri_runtime_state"
+        const val KEY_ACTIVE = "runtime_active"
+        private const val CHANNEL_ID = "capri_runtime"
+        private const val NOTIFICATION_ID = 620
+    }
+}
