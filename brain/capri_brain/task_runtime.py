@@ -348,6 +348,19 @@ class CapriTaskStore:
             db.commit()
         return self._decode(updated)
 
+    def count_active_research_tasks(self, agenda_id: str) -> int:
+        """Count active tasks tied to one research agenda from the durable ledger."""
+        clean_id = agenda_id.strip()
+        if not clean_id or len(clean_id) > 128:
+            raise ValueError("A valid research agenda ID is required.")
+        with closing(self._connect()) as db:
+            row = db.execute(
+                """SELECT COUNT(*) FROM tasks
+                   WHERE json_extract(payload_json, '$.research_agenda_id')=?
+                   AND status IN ('pending','running')""",
+                (clean_id,),
+            ).fetchone()
+        return int(row[0])
     def cancel(self, task_id: str) -> CapriTask:
         now = self.clock()
         with closing(self._connect()) as db:
