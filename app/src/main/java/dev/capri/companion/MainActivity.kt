@@ -1024,7 +1024,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
-    /** User-triggered only: no scheduler or microphone path invokes this. */
+    /** Manual and opt-in foreground scheduler entry point; never invoked by microphone callbacks. */
     private fun requestInitiativeCandidate() {
         if (!initiativeOptIn.isChecked) { initiativeStatus.text = "Turn on the opt-in first. Nothing was sent."; return }
         if (chatRequestInProgress) { initiativeStatus.text = "Capri is still answering. Try again afterward."; return }
@@ -1080,7 +1080,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             runOnUiThread {
                 try {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (!activityResumed || isFinishing || isDestroyed) return@runOnUiThread
                     val item = candidate
                     if (item == null) {
                         initiativeStatus.text = failure ?: "Capri has nothing she needs to interrupt you with right now."
