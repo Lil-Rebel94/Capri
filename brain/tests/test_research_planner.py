@@ -58,3 +58,31 @@ def test_agenda_survives_restart_and_expiration_pauses_it(tmp_path):
     with pytest.raises(ValueError, match="expired"):
         restored.begin_cycle(worker_lease_valid=True, runtime_on=True, cloud_work_enabled=True)
     assert not restored.get_agenda()["active"]
+
+
+def test_daily_usage_and_cycle_cadence_are_durable(tmp_path):
+    now = [100_000.0]
+    store = ResearchPlannerStore(tmp_path / "planner-cadence.db", clock=lambda: now[0])
+    store.save_agenda(
+        purpose="Study Capri memory", included_topics=["Capri memory"],
+        max_daily=1, min_interval_seconds=3600,
+    )
+    store.set_active(True)
+    first_cycle = store.begin_cycle(
+        worker_lease_valid=True, runtime_on=True, cloud_work_enabled=True
+    )
+    store.record_candidate(
+        cycle_id=first_cycle["cycle_id"], topic="Capri memory architecture",
+        decision="accepted", reason="In scope", task_id="task-a",
+    )
+    assert store.daily_accepted_count("owner-research-agenda") == 1
+    with pytest.raises(ValueError, match="Minimum interval"):
+        store.begin_cycle(worker_lease_valid=True, runtime_on=True, cloud_work_enabled=True)
+
+    now[0] += 3601
+    second_cycle = store.begin_cycle(
+        worker_lease_valid=True, runtime_on=True, cloud_work_enabled=True
+    )
+    assert second_cycle["cycle_id"] != first_cycle["cycle_id"]
+    now[0] = (int(now[0] // 86400) + 1) * 86400
+    assert store.daily_accepted_count("owner-research-agenda") == 0
