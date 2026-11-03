@@ -178,6 +178,27 @@ async def answer_consent_request(request_id: str, request: ConsentReplyRequest, 
         raise HTTPException(status_code=404, detail="Consent request not found.")
     return _consent_public(saved)
 
+class ConsentPresenceRequest(BaseModel):
+    target_id: str = Field(min_length=1, max_length=128)
+    target_present: bool
+
+@app.post("/v1/consent/{request_id}/remind")
+async def remind_consent_request(request_id: str, request: ConsentPresenceRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    import time
+    saved = get_consent_store().remind(request_id, now=time.time(), target_present=request.target_present)
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Consent request not found.")
+    return _consent_public(saved)
+
+@app.post("/v1/consent/{request_id}/reencounter")
+async def reencounter_consent_request(request_id: str, request: ConsentPresenceRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_gateway_token(authorization)
+    import time
+    saved = get_consent_store().reencounter(request_id, target_id=request.target_id, target_present=request.target_present, now=time.time())
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Consent request not found.")
+    return _consent_public(saved)
 @app.get("/v1/consent/{request_id}")
 async def read_consent_request(request_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     _require_gateway_token(authorization)
