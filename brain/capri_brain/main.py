@@ -463,7 +463,19 @@ async def _expire_unleased_worker() -> bool:
     loop = asyncio.get_running_loop()
     async with _worker_lock:
         task = _worker_task
-        if (task is None or task.done() or _worker_heartbeat_at is None
+        if task is None:
+            return False
+        if task.done():
+            if _supervisor_task is not None and not _supervisor_task.done():
+                _supervisor_task.cancel()
+                await asyncio.gather(_supervisor_task, return_exceptions=True)
+            _worker = None
+            _worker_task = None
+            _supervisor_task = None
+            _worker_heartbeat_at = None
+            _lease_task = None
+            return True
+        if (_worker_heartbeat_at is None
                 or loop.time() - _worker_heartbeat_at < WORKER_HEARTBEAT_TIMEOUT_SECONDS):
             return False
         await asyncio.to_thread(
