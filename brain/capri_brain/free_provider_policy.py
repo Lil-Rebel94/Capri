@@ -59,12 +59,10 @@ def validate_free_upstream(base_url: str) -> str:
         raise FreeProviderPolicyError("Free-only policy: this metered provider endpoint is blocked.")
     local = _is_private_or_loopback(host)
     if local:
-        if parsed.scheme != "https" and not (
-            host == "localhost" or host.endswith(".localhost") or host.endswith(".local")
-            or ipaddress.ip_address(host).is_loopback
-            if _is_ip_address(host) else True
-        ):
-            raise FreeProviderPolicyError("Free-only policy: remote/private network endpoints must use HTTPS.")
+        loopback_name = host == "localhost" or host.endswith(".localhost") or host.endswith(".local")
+        loopback_ip = _is_ip_address(host) and ipaddress.ip_address(host).is_loopback
+        if parsed.scheme != "https" and not (loopback_name or loopback_ip):
+            raise FreeProviderPolicyError("Free-only policy: private network endpoints must use HTTPS.")
         return "local"
 
     if parsed.scheme != "https":
