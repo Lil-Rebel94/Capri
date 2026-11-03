@@ -348,6 +348,68 @@ class CapriTaskStore:
             db.commit()
         return self._decode(updated)
 
+    def enqueue_research_task(
+        self, *, agenda_id: str, cycle_id: str, candidate_key: str,
+        topic: str, query: str, max_active_tasks: int,
+        max_agenda_active_tasks: int,
+    ) -> tuple[CapriTask, bool]:
+        """Idempotently enqueue one planner candidate under durable task quotas.
+
+        The stable candidate key makes a retry after a process crash return the
+        existing task instead of creating duplicate public research work.
+        """
+        values = (agenda_id, cycle_id, candidate_key, topic, query)
+        if any(not isinstance(value, str) or not value.strip() for value in values):
+            raise ValueError("Research task metadata and query are required.")
+        if len(query.strip()) > 300 or len(topic.strip()) > 300:
+            raise ValueError("Research task topic or query is too long.")
+        if max_active_tasks < 1 or max_agenda_active_tasks < 1:
+            raise ValueError("Research task limits must be positive.")
+        now = self.clock()
+        payload = {
+            "kind": "research.search",
+            "input": {"query": query.strip(), "max_results": 5},
+            "research_agenda_id": agenda_id,
+            "research_cycle_id": cycle_id,
+            "research_candidate_key": candidate_key,
+        }
+        encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                """SELECT * FROM tasks
+                   WHERE json_extract(payload_json, '$.research_candidate_key')=?
+                   LIMIT 1""",
+                (candidate_key,),
+            ).fetchone()
+            if existing is not None:
+                db.commit()
+                return self._decode(existing), False
+            global_active = db.execute(
+                "SELECT COUNT(*) FROM tasks WHERE status IN ('pending','running')"
+            ).fetchone()[0]
+            agenda_active = db.execute(
+                """SELECT COUNT(*) FROM tasks
+                   WHERE json_extract(payload_json, '$.research_agenda_id')=?
+                     AND status IN ('pending','running')""",
+                (agenda_id,),
+            ).fetchone()[0]
+            if global_active >= max_active_tasks:
+                db.rollback()
+                raise ValueError("Global background task capacity is full.")
+            if agenda_active >= max_agenda_active_tasks:
+                db.rollback()
+                raise ValueError("Research agenda active-task capacity is full.")
+            task_id = str(uuid.uuid4())
+            db.execute(
+                """INSERT INTO tasks(task_id,description,payload_json,status,created_at,updated_at)
+                   VALUES(?,?,?,'pending',?,?)""",
+                (task_id, f"Public research: {topic.strip()}", encoded, now, now),
+            )
+            row = db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+            db.commit()
+        return self._decode(row), True
+
     def count_active_research_tasks(self, agenda_id: str) -> int:
         """Count active tasks tied to one research agenda from the durable ledger."""
         clean_id = agenda_id.strip()
