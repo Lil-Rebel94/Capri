@@ -10,6 +10,8 @@ from typing import Any
 
 import httpx
 
+from .free_provider_policy import FreeProviderPolicyError, validate_free_upstream
+
 
 AI_HORDE_BASE_URL = "https://aihorde.net/api"
 AI_HORDE_CLIENT_AGENT = "Capri:0.1.0:https://github.com/Lil-Rebel94/Capri"
@@ -29,6 +31,10 @@ class AIHordeClient:
     """Minimal async chat submit/status/cancel adapter for AI Horde."""
 
     def __init__(self, api_key: str | None = None, timeout_seconds: float = 30.0):
+        try:
+            validate_free_upstream(AI_HORDE_BASE_URL)
+        except FreeProviderPolicyError:
+            raise ValueError("AI Horde is not enabled under Capri's free-only policy.") from None
         self._api_key = (api_key or ANONYMOUS_API_KEY).strip()
         if not self._api_key or len(self._api_key) > 256:
             raise ValueError("AI Horde API key is invalid.")
