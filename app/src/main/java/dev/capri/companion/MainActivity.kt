@@ -1532,6 +1532,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                                 append("\nLimits: ").append(agenda.optInt("max_per_cycle")).append(" candidates/cycle, ")
                                     .append(agenda.optInt("max_daily")).append(" accepted/day, ")
                                     .append(agenda.optInt("max_active")).append(" active tasks")
+                                append("\nCloud worker lease: ").append(if (response.optBoolean("worker_running")) "active" else "off")
+                                append("\nActive planner research tasks: ").append(response.optInt("active_research_tasks"))
                                 append("\nRecent cycles: ").append(cycles.length())
                                 if (cycles.length() > 0) {
                                     val latest = cycles.optJSONObject(0)
