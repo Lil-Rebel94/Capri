@@ -541,6 +541,10 @@ async def _start_background_worker() -> dict[str, Any]:
         raise HTTPException(status_code=503, detail="Brain provider is not configured.")
     async with _worker_lock:
         if _worker is not None and _worker_task is not None and not _worker_task.done():
+            # A phone runtime restart may reconnect to an already-running worker.
+            # Treat authenticated start as proof of current owner presence and renew
+            # the lease immediately, avoiding a watchdog race before first heartbeat.
+            _worker_heartbeat_at = asyncio.get_running_loop().time()
             return {"enabled": True, "already_running": True, "heartbeat_lease_seconds": WORKER_HEARTBEAT_TIMEOUT_SECONDS}
         for monitor in (_supervisor_task, _lease_task):
             if monitor is not None and not monitor.done():
