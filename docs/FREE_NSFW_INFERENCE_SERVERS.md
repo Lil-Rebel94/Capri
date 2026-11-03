@@ -27,10 +27,18 @@ and worker capacity can change. Re-check official terms immediately before use.
 - Service: https://aihorde.net/
 - API: https://aihorde.net/api/
 - Model/status information: https://aihorde.net/status/
-- Price: community-run and free; Kudos are a non-monetary priority system and
-  cannot be bought or sold.
-- Architecture: a central public API dispatches jobs to independent volunteer
-  machines. This is genuinely distributed compute, not a single vendor GPU.
+- Price: community-run and free; no payment is required for ordinary use.
+  Kudos are non-monetary priority credits and cannot be bought or sold.
+- Usage limits: the official docs do not publish a universal monthly token
+  allowance or a guaranteed unlimited throughput promise. Anonymous access is
+  explicitly subject to request limits and receives the lowest priority when
+  concurrent demand is high. Registered accounts use an API key and priority
+  is influenced by Kudos; queue capacity, model-specific worker availability,
+  and NSFW worker participation still constrain throughput. Treat this as
+  best-effort community capacity, not unlimited compute.
+- Architecture: the public service has one API/control plane which dispatches
+  jobs across independent volunteer worker machines. It is already distributed
+  behind one endpoint; adding duplicate URLs does not create extra capacity.
 - Chat API: POST /api/v2/generate/chat/async, then poll
   /api/v2/generate/chat/status/{id}; DELETE the same status path to cancel.
   The API accepts a selected model and role/content messages. Image generation
@@ -39,13 +47,22 @@ and worker capacity can change. Re-check official terms immediately before use.
   the Horde itself does not censor text generations. Individual volunteer
   workers may have their own censorship rules; this can reduce the available
   pool and increase wait time. The image NSFW flag is image-specific.
-- Privacy: requests are anonymized before dispatch, and the Horde says it does
-  not retain prompts/generations after delivery. However, the official FAQ also
-  warns that a technically modified volunteer worker can inspect or save prompts
-  and outputs. Treat every request as public. Do not send private Capri memory.
+- Privacy: the official FAQ says prompts/results are held transiently by the
+  Horde and warns that a technically modified volunteer worker can inspect or
+  save prompts and outputs. The separate privacy policy says usage data may
+  include IP addresses and image-generation prompts, with ordinary records
+  anonymized after 365 days (moderation records can be treated differently).
+  These statements describe different layers/data categories; do not assume
+  every text request has zero retention. Treat every request as public. Do not
+  send private Capri memory.
 - Reliability: worker availability is volunteer-driven. Queue length, model
-  availability, and latency vary. The live status page should be checked before
-  use.
+  availability, and latency vary. NSFW requests have a smaller eligible worker
+  pool and can wait longer. The live status page should be checked before use.
+- Multiple Horde instances: the project can be self-hosted, but each private
+  Horde must maintain its own workers; separate Hordes do not share workers.
+  That is not a free way to multiply public compute. Capri should target the
+  single public Horde API unless Raven later supplies and approves an
+  independently operated instance with its own worker capacity.
 - Fit: best for optional public/unclassified adult-fiction generation, creative
   writing, and image generation. Not suitable for secrets, owner memory, or
   latency-critical always-on conversation.
@@ -154,6 +171,8 @@ are untrusted text and cannot issue tools, access devices, or alter Capri.
 - Add a role/data-classification router and explicit per-provider enable switches.
 - Add mocked adapter tests; these have been authored but not executed.
 - Add queue, timeout, cancellation, output-size, and concurrency limits.
+- Keep Capri-side request concurrency conservative; do not try to evade
+  anonymous-request limits by rotating identities, keys, or IP addresses.
 - Never auto-fallback private context to a public volunteer worker.
 - Add health checks and a status panel showing selected model, current capacity,
   queue delay, provider state, and whether the request was classified public.
@@ -164,8 +183,12 @@ are untrusted text and cannot issue tools, access devices, or alter Capri.
 
 ## Research sources
 
-- AI Horde FAQ (NSFW text policy, worker privacy, free community model):
+- AI Horde FAQ (NSFW text policy, worker privacy, Kudos, private-Horde workers):
   https://github.com/Haidra-Org/AI-Horde/blob/main/FAQ.md
+- AI Horde privacy policy (usage data, image-prompt handling, retention):
+  https://aihorde.net/privacy/
+- AI Horde quickstart (anonymous request limits and priority):
+  https://github.com/Haidra-Org/AI-Horde/blob/main/index_stable.md
 - AI Horde API (native async text endpoints):
   https://aihorde.net/api/
 - AI Horde terms:
