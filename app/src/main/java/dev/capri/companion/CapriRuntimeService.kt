@@ -38,6 +38,7 @@ class CapriRuntimeService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
+                expireStaleDirectedPresence()
                 startForeground(NOTIFICATION_ID, buildNotification())
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putBoolean(KEY_DESIRED_ON, true)
@@ -52,12 +53,23 @@ class CapriRuntimeService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
+                expireStaleDirectedPresence()
                 startForeground(NOTIFICATION_ID, buildNotification())
                 state.edit().putBoolean(KEY_ACTIVE, true).apply()
                 checkSavedGateway()
                 return START_STICKY
             }
             else -> return START_NOT_STICKY
+        }
+    }
+
+    /** A wake phrase is only a brief presence hint; never carry stale hints across runtime restarts. */
+    private fun expireStaleDirectedPresence() {
+        val state = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val lastDirectedAt = state.getLong(KEY_LAST_DIRECTED_INTERACTION_AT, 0L)
+        if (!CapriConversationPresencePolicy.isDirectedPresenceFresh(
+                lastDirectedAt, System.currentTimeMillis())) {
+            state.edit().remove(KEY_LAST_DIRECTED_INTERACTION_AT).apply()
         }
     }
 
