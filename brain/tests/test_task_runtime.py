@@ -266,8 +266,10 @@ def test_goal_task_and_goal_quotas_are_enforced(tmp_path):
 
 
 def test_owner_stop_cancels_pending_and_running_tasks(tmp_path):
-    store = CapriTaskStore(tmp_path / "owner-stop.db")
+    now = [1000.0]
+    store = CapriTaskStore(tmp_path / "owner-stop.db", clock=lambda: now[0])
     running = store.enqueue("Running work")
+    now[0] += 1
     pending = store.enqueue("Pending work")
     store.claim_next("worker-a")
     cancelled_count = store.cancel_active_tasks(reason="Owner powered Capri off.")
