@@ -76,6 +76,21 @@ class CapriConversationPresencePolicy(
     }
 
     companion object {
+        const val DIRECTED_PRESENCE_TTL_MILLIS = 3 * 60 * 1000L
+
+        /** A wake phrase is a short-lived presence hint, never standing permission. */
+        fun isDirectedPresenceFresh(
+            lastDirectedInteractionAtEpochMillis: Long,
+            nowEpochMillis: Long,
+            ttlMillis: Long = DIRECTED_PRESENCE_TTL_MILLIS
+        ): Boolean {
+            if (lastDirectedInteractionAtEpochMillis <= 0L || nowEpochMillis < 0L || ttlMillis < 0L) {
+                return false
+            }
+            if (nowEpochMillis < lastDirectedInteractionAtEpochMillis) return false
+            return nowEpochMillis - lastDirectedInteractionAtEpochMillis <= ttlMillis
+        }
+
         const val DEFAULT_DIRECTEDNESS_THRESHOLD = 0.82
         const val DEFAULT_INITIATIVE_COOLDOWN_MILLIS = 30 * 60 * 1000L
     }
