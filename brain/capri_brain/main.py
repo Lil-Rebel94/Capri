@@ -260,14 +260,20 @@ async def read_research_planner(authorization: str | None = Header(default=None)
         and loop.time() - _worker_heartbeat_at < WORKER_HEARTBEAT_TIMEOUT_SECONDS
     )
     agenda = store.get_agenda()
+    task_store = get_task_store()
     active_tasks = (
-        get_task_store().count_active_research_tasks(agenda["agenda_id"])
+        task_store.count_active_research_tasks(agenda["agenda_id"])
+        if agenda is not None else 0
+    )
+    daily_tasks = (
+        task_store.count_daily_research_tasks(agenda["agenda_id"])
         if agenda is not None else 0
     )
     return {
         "agenda": agenda, "history": store.list_recent(limit=50),
         "worker_running": bool(lease_valid),
         "active_research_tasks": active_tasks,
+        "daily_research_tasks_today": daily_tasks,
     }
 
 
@@ -568,25 +574,33 @@ async def _brain_respond(task_input: dict[str, Any]) -> dict[str, Any]:
 
 
 def _research_candidate_scope_decision(agenda: dict[str, Any], candidate: dict[str, str]) -> tuple[str, str]:
-    combined = (candidate["topic"] + " " + candidate["query"]).casefold()
+    combined = " ".join((candidate["topic"], candidate["query"]).casefold().split())
+    candidate_tokens = set(re.findall(r"[a-z0-9][a-z0-9+#.-]{1,}", combined))
+    stop_words = {
+        "about", "after", "also", "and", "are", "for", "from", "into", "learn",
+        "more", "only", "public", "research", "should", "that", "their", "them",
+        "this", "with", "within", "what", "when", "where", "which", "will",
+    }
+
+    def scope_terms(value: str) -> set[str]:
+        return {
+            token for token in re.findall(r"[a-z0-9][a-z0-9+#.-]{1,}", value.casefold())
+            if token not in stop_words
+        }
+
     for excluded in agenda["excluded_topics"]:
-        if excluded.casefold() in combined:
+        excluded_terms = scope_terms(excluded)
+        if excluded_terms and excluded_terms.issubset(candidate_tokens):
             return "out_of_scope", f"Candidate matched excluded topic: {excluded}"
-    stop_words = {"about", "after", "also", "and", "are", "for", "from", "into", "learn",
-                  "more", "only", "public", "research", "should", "that", "their", "them",
-                  "this", "with", "within", "what", "when", "where", "which", "will"}
-    included_tokens = {
-        token for item in agenda["included_topics"]
-        for token in re.findall(r"[a-z0-9][a-z0-9+#.-]{1,}", item.casefold())
-        if token not in stop_words
-    }
-    candidate_tokens = {
-        token for token in re.findall(r"[a-z0-9][a-z0-9+#.-]{1,}", combined)
-        if token not in stop_words
-    }
-    if not included_tokens.intersection(candidate_tokens):
-        return "out_of_scope", "Candidate did not contain a verifiable scope term from the owner agenda."
-    return "accepted", "Candidate passed the local agenda-scope check."
+
+    # Require every meaningful word in at least one owner-included topic.
+    # A generic overlap such as "Capri" alone must not authorize unrelated work
+    # when the owner specified a more precise multi-word subject.
+    included_topics = [scope_terms(item) for item in agenda["included_topics"]]
+    included_topics = [terms for terms in included_topics if terms]
+    if not any(terms.issubset(candidate_tokens) for terms in included_topics):
+        return "out_of_scope", "Candidate did not match a complete owner-included topic."
+    return "accepted", "Candidate matched a complete owner-included topic."
 
 
 async def _run_research_planning_cycle() -> None:
@@ -617,7 +631,7 @@ async def _run_research_planning_cycle() -> None:
             for candidate in candidates:
                 decision, reason = _research_candidate_scope_decision(cycle["agenda"], candidate)
                 active_before = task_store.count_active_research_tasks(cycle["agenda"]["agenda_id"])
-                if decision == "accepted" and planner.daily_accepted_count(cycle["agenda"]["agenda_id"]) >= cycle["agenda"]["max_daily"]:
+                if decision == "accepted" and task_store.count_daily_research_tasks(cycle["agenda"]["agenda_id"]) >= cycle["agenda"]["max_daily"]:
                     decision = "capacity_limited"
                     reason = "Daily accepted-task limit reached; candidate was not queued."
                 if decision != "accepted":
@@ -642,6 +656,7 @@ async def _run_research_planning_cycle() -> None:
                         query=candidate["query"],
                         max_active_tasks=MAX_ACTIVE_BACKGROUND_TASKS,
                         max_agenda_active_tasks=cycle["agenda"]["max_active"],
+                        max_daily_tasks=cycle["agenda"]["max_daily"],
                     )
                     if created:
                         inflight_created_task_id = task.task_id
