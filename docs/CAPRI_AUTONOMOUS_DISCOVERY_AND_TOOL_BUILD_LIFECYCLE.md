@@ -138,3 +138,23 @@ Never claim that Capri accessed a device, authenticated, bypassed a control, ins
 ## Implementation status
 
 This document is a design specification only. It does not implement discovery, authentication, remote execution, autonomous code generation, or tool verification. Those capabilities must be implemented and tested separately before they can be listed as operational.
+
+
+## Current source boundary: self-improvement proposals
+
+The repository now contains an initial inert proposal store and authenticated
+gateway endpoints. Capri can have a proposal recorded with its exact patch
+text, affected paths, rationale, evidence references, risk, rollback plan, and
+SHA-256 content fingerprint. The API can list and read proposals and record
+decline, defer, or withdraw outcomes.
+
+This is not yet an autonomous code builder. The proposal API does not generate
+patches from research, write repository files, execute code, run tests, build an
+APK, or apply a proposal. It intentionally has no approval endpoint. A future
+trusted Android review flow must bind strong-biometric proof to the exact
+proposal fingerprint before any separately implemented guarded application
+step can be considered. Until that integration exists, every proposal remains
+unapproved and inert. See
+`CAPRI_SELF_IMPROVEMENT_PROPOSALS.md`.
+
+The store and gateway regression tests have been authored but not executed.
