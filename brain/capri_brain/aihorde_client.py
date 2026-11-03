@@ -35,6 +35,12 @@ class AIHordeClient:
             validate_free_upstream(AI_HORDE_BASE_URL)
         except FreeProviderPolicyError:
             raise ValueError("AI Horde is not enabled under Capri's free-only policy.") from None
+        self._allowed_models = {
+            item.strip() for item in __import__("os").getenv("CAPRI_AI_HORDE_ALLOWED_MODELS", "").split(",")
+            if item.strip()
+        }
+        if not self._allowed_models:
+            raise ValueError("AI Horde has no owner-approved model allowlist.")
         self._api_key = (api_key or ANONYMOUS_API_KEY).strip()
         if not self._api_key or len(self._api_key) > 256:
             raise ValueError("AI Horde API key is invalid.")
@@ -77,6 +83,8 @@ class AIHordeClient:
         model_id = model.strip() if isinstance(model, str) else ""
         if not model_id or len(model_id) > 200:
             raise ValueError("AI Horde model identifier is invalid.")
+        if model_id not in self._allowed_models:
+            raise ValueError("AI Horde model is not on Capri's owner-approved model allowlist.")
         try:
             validate_model_independence(model_id)
         except FreeProviderPolicyError:
