@@ -460,6 +460,32 @@ def test_goal_progress_and_cancel_endpoints(monkeypatch, tmp_path):
         missing = client.get("/v1/goals/missing", headers=headers)
         assert missing.status_code == 404
 
+def test_individual_task_cancellation_requires_auth_and_cancels_active_task(monkeypatch, tmp_path):
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "individual-cancel.db"))
+    main._task_store = None
+    main._task_store_path = None
+    headers = {"Authorization": "Bearer test-gateway-secret"}
+    with TestClient(main.app) as client:
+        unauthorized = client.post("/v1/tasks/" + "a" * 32 + "/cancel")
+        assert unauthorized.status_code == 401
+
+        task = main.get_task_store().enqueue(
+            "Owner-directed research",
+            {"kind": "research.search", "input": {"query": "Capri"}},
+        )
+        cancelled = client.post(f"/v1/tasks/{task.task_id}/cancel", headers=headers)
+        assert cancelled.status_code == 200
+        assert cancelled.json()["status"] == "cancelled"
+
+        repeated = client.post(f"/v1/tasks/{task.task_id}/cancel", headers=headers)
+        assert repeated.status_code == 409
+
+        missing_id = "b" * 32
+        missing = client.post(f"/v1/tasks/{missing_id}/cancel", headers=headers)
+        assert missing.status_code == 404
+
+
 def test_background_worker_requires_explicit_owner_start_and_stop(monkeypatch, tmp_path):
     configured_env(monkeypatch)
     monkeypatch.setenv("CAPRI_WORKER_ENABLED", "true")
