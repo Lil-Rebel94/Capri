@@ -52,13 +52,20 @@ def test_status_requires_gateway_token(monkeypatch):
 
 def test_status_reports_ready_without_leaking_configuration(monkeypatch):
     configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_WORKER_ENABLED", "false")
     with TestClient(main.app) as client:
         response = client.get(
             "/v1/status",
             headers={"Authorization": "Bearer test-gateway-secret"},
         )
     assert response.status_code == 200
-    assert response.json() == {"status": "ready", "provider_configured": True}
+    assert response.json() == {
+        "status": "ready",
+        "provider_configured": True,
+        "background_worker_available": False,
+        "background_worker_enabled": False,
+        "background_worker_running": False,
+    }
     assert "chosen-model" not in response.text
     assert "server-side-secret" not in response.text
 
@@ -447,3 +454,45 @@ def test_goal_progress_and_cancel_endpoints(monkeypatch, tmp_path):
         assert stopped.json()["cancelled"] == 0
         missing = client.get("/v1/goals/missing", headers=headers)
         assert missing.status_code == 404
+
+def test_background_worker_requires_explicit_owner_start_and_stop(monkeypatch, tmp_path):
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_WORKER_ENABLED", "true")
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "worker-control.db"))
+    headers = {"Authorization": "Bearer test-gateway-secret"}
+    with TestClient(main.app) as client:
+        before = client.get("/v1/status", headers=headers)
+        assert before.status_code == 200
+        assert before.json()["background_worker_available"] is True
+        assert before.json()["background_worker_running"] is False
+
+        started = client.post("/v1/worker/start", headers=headers)
+        assert started.status_code == 200
+        assert started.json()["enabled"] is True
+
+        active = client.get("/v1/status", headers=headers)
+        assert active.json()["background_worker_running"] is True
+
+        stopped = client.post("/v1/worker/stop", headers=headers)
+        assert stopped.status_code == 200
+        assert stopped.json()["enabled"] is False
+
+        inactive = client.get("/v1/status", headers=headers)
+        assert inactive.json()["background_worker_running"] is False
+
+
+def test_background_task_submission_rejected_when_worker_is_off(monkeypatch, tmp_path):
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_WORKER_ENABLED", "true")
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "worker-off.db"))
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/tasks",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={
+                "description": "Research only when explicitly enabled",
+                "kind": "research.search",
+                "input": {"query": "Capri project architecture"},
+            },
+        )
+    assert response.status_code == 409
