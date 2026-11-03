@@ -6,8 +6,13 @@ package dev.capri.companion
  */
 internal object CapriGatewayUrl {
     private val knownSuffixes = listOf(
+        "/v1/worker/heartbeat",
+        "/v1/worker/start",
+        "/v1/worker/stop",
         "/v1/chat/completions",
         "/v1/status",
+        "/v1/goals",
+        "/v1/tasks",
         "/health"
     )
 
