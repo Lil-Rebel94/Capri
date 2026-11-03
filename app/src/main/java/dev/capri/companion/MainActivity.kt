@@ -16,6 +16,7 @@ import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -44,6 +45,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
     private lateinit var chatStatus: TextView
+    private lateinit var initiativeOptIn: CheckBox
+    private lateinit var initiativeStatus: TextView
+    private val initiativeEngine = CapriInitiativeEngine()
     private lateinit var researchInput: EditText
     private lateinit var researchResults: TextView
     private lateinit var usbStatus: TextView
@@ -265,6 +269,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Send to Capri"
             setOnClickListener { sendChatMessage() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        initiativeOptIn = CheckBox(this).apply {
+            text = "Allow Capri to offer occasional conversation starters"
+            isChecked = getPreferences(MODE_PRIVATE).getBoolean(KEY_INITIATIVE_OPT_IN, false)
+            setOnCheckedChangeListener { _, checked ->
+                getPreferences(MODE_PRIVATE).edit().putBoolean(KEY_INITIATIVE_OPT_IN, checked).apply()
+                initiativeStatus.text = if (checked) "Initiative is enabled. Capri only checks when you ask her to." else "Initiative is off."
+            }
+        }
+        content.addView(initiativeOptIn)
+        initiativeStatus = TextView(this).apply {
+            text = if (initiativeOptIn.isChecked) "Initiative is enabled. Capri only checks when you ask her to." else "Initiative is off."
+            textSize = 14f
+        }
+        content.addView(initiativeStatus)
+        content.addView(Button(this).apply {
+            text = "Ask Capri if she has something to share"
+            setOnClickListener { requestInitiativeCandidate() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(TextView(this).apply {
             text = "PUBLIC RESEARCH"; textSize = 20f
@@ -979,6 +1002,71 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    /** User-triggered only: no scheduler or microphone path invokes this. */
+    private fun requestInitiativeCandidate() {
+        if (!initiativeOptIn.isChecked) { initiativeStatus.text = "Turn on the opt-in first. Nothing was sent."; return }
+        if (chatRequestInProgress) { initiativeStatus.text = "Capri is still answering. Try again afterward."; return }
+        val now = System.currentTimeMillis()
+        val prefs = getPreferences(MODE_PRIVATE)
+        val last = prefs.getLong(KEY_LAST_INITIATIVE_AT, -1L).takeIf { it >= 0 }
+        val policy = CapriConversationPresencePolicy()
+        val context = CapriInitiativeContext(true, true, CapriUserActivity.UNKNOWN, false, last, now)
+        if (!policy.mayInitiate(context)) { initiativeStatus.text = "Capri is observing the 30-minute conversation-starter cooldown."; return }
+        val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
+        val token = gatewayTokenInput.text.toString()
+        if (!endpoint.startsWith("https://", ignoreCase = true) || token.isBlank()) { initiativeStatus.text = "Connect the HTTPS brain gateway and enter its session token first."; return }
+        val outgoing = JSONArray()
+        chatMessages.takeLast(12).forEach { outgoing.put(JSONObject(it.toString())) }
+        val savedMemory = readMemories()
+        if (savedMemory == null) { initiativeStatus.text = "Saved memories could not be decrypted. Nothing was sent."; return }
+        val memoryForBrain = JSONArray()
+        for (index in 0 until savedMemory.length()) {
+            val note = savedMemory.optJSONObject(index)?.optString("text").orEmpty().trim()
+            if (note.isNotEmpty()) memoryForBrain.put(note.take(1000))
+        }
+        val payload = JSONObject().put("messages", outgoing).put("capri_memory", memoryForBrain)
+        initiativeStatus.text = "Asking Capri's brain for one worthwhile conversation starter…"
+        Thread {
+            var candidate: JSONObject? = null
+            var failure: String? = null
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("$endpoint/v1/initiative-candidate").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 10000; readTimeout = 50000; doOutput = true
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json")
+                }
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (code in 200..299) candidate = JSONObject(body).optJSONObject("candidate")
+                else failure = when (code) { 401 -> "The gateway rejected the session token."; 503 -> "The brain provider is not configured."; 504 -> "The brain timed out."; else -> "Initiative request failed (HTTP $code)." }
+            } catch (_: Exception) { failure = "Could not reach Capri's brain." } finally { connection?.disconnect() }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val item = candidate
+                if (item == null) { initiativeStatus.text = failure ?: "Capri has nothing she needs to interrupt you with right now."; return@runOnUiThread }
+                val kind = runCatching { CapriInitiativeKind.valueOf(item.optString("kind")) }.getOrNull()
+                val text = item.optString("text").trim(); val topic = item.optString("topic_key").trim()
+                val relevance = item.optDouble("relevance", -1.0); val priority = item.optDouble("priority", -1.0)
+                if (kind == null || text.isBlank() || topic.isBlank()) { initiativeStatus.text = "The brain returned an invalid suggestion. It was discarded."; return@runOnUiThread }
+                val createdAt = System.currentTimeMillis()
+                val proposal = CapriInitiativeCandidate(java.util.UUID.randomUUID().toString(), kind, text.take(500), topic.take(80), relevance, priority, createdAt, createdAt + 5 * 60 * 1000L)
+                val selectedCandidate = initiativeEngine.selectNext(listOf(proposal), CapriInitiativeContext(
+                    optedIn = initiativeOptIn.isChecked, appPresenceActive = !isFinishing && !isDestroyed,
+                    userActivity = CapriUserActivity.UNKNOWN, quietHours = false,
+                    lastInitiativeAtEpochMillis = prefs.getLong(KEY_LAST_INITIATIVE_AT, -1L).takeIf { it >= 0 }, nowEpochMillis = createdAt
+                ))
+                if (selectedCandidate == null) { initiativeStatus.text = "No suitable new suggestion passed Capri's relevance and cooldown checks."; return@runOnUiThread }
+                chatMessages.add(JSONObject().put("role", "assistant").put("content", selectedCandidate.text))
+                while (chatMessages.size > 40) chatMessages.removeAt(0)
+                persistChatHistory(); renderChatHistory(); prefs.edit().putLong(KEY_LAST_INITIATIVE_AT, createdAt).apply()
+                initiativeStatus.text = "Capri shared a " + selectedCandidate.kind.name.lowercase(Locale.getDefault()).replace('_', ' ') + "."
+                if (speechReady) speech?.speak(selectedCandidate.text, TextToSpeech.QUEUE_ADD, null, "capri-initiative-$createdAt")
+            }
+        }.start()
+    }
     private fun runResearchSearch() {
         if (chatRequestInProgress) {
             researchResults.text = "Capri is still answering. Try again in a moment."
@@ -1171,6 +1259,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val MEMORY_PREFS = "capri_local_memory"
         const val CHAT_PREFS = "capri_local_chat"
         const val KEY_CHAT_HISTORY = "recent_conversation"
+        const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
+        const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
         const val KEY_MEMORIES = "explicit_notes"
         const val MAX_MEMORIES = 50
     }
