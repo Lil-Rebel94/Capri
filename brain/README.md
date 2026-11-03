@@ -110,3 +110,18 @@ The owner can configure the bounded autonomous research planner from the Android
 - Candidate task enqueue is idempotent using a stable key. The planner and task queue are separate SQLite databases, so this is crash-recoverable deduplication, not a single atomic transaction across both databases.
 
 The Android agenda editor is source-integrated. It restores saved agenda values, displays worker lease/active/daily task counts, lists recent candidate decisions and task IDs, and supports individual task cancellation. Tests have been authored but not run; no build, deployment, or phone install has been performed. Model planning and public search use the existing configured provider/search integration and may incur its normal usage costs; no new paid provider is added.
+
+
+### Owner-gated self-improvement proposals
+
+Capri's research/design work now has a separate inert proposal record at
+`/v1/improvement-proposals`. A proposal stores the exact patch text, affected
+repository-relative paths, rationale, evidence references, risk, rollback plan,
+and a SHA-256 fingerprint. The gateway can create, list, read, decline, defer,
+or withdraw proposals. It has no approval or patch-application endpoint.
+Approval must later be bound to the exact proposal hash through the trusted
+Android strong-biometric broker; a bearer token or model response is not
+approval. No self-modification, patch execution, or build runner is implemented
+by this pipeline. See
+`docs/CAPRI_SELF_IMPROVEMENT_PROPOSALS.md`. Source and tests are authored but
+remain unverified until an explicitly authorized validation run.
