@@ -765,3 +765,65 @@ def test_owner_pause_during_model_planning_prevents_research_enqueue(monkeypatch
     history = planner.list_recent()
     assert history["cycles"][0]["outcome"] == "paused"
     assert history["candidates"] == []
+
+
+def test_research_enqueue_is_reconciled_when_supervisor_is_cancelled(monkeypatch, tmp_path):
+    import asyncio
+    import threading
+
+    monkeypatch.setenv("CAPRI_RESEARCH_PLANNER_DATABASE", str(tmp_path / "cancel-enqueue-planner.db"))
+    monkeypatch.setenv("CAPRI_TASK_DATABASE", str(tmp_path / "cancel-enqueue-tasks.db"))
+    planner = main.get_research_planner_store()
+    planner.save_agenda(
+        purpose="Research Capri memory architecture",
+        included_topics=["Capri memory"],
+        max_per_cycle=1,
+        max_daily=1,
+        max_active=1,
+        min_interval_seconds=3600,
+    )
+    planner.set_active(True)
+    task_store = main.get_task_store()
+    entered = threading.Event()
+    release = threading.Event()
+    original_enqueue = task_store.enqueue_research_task
+
+    def blocking_enqueue(**kwargs):
+        entered.set()
+        assert release.wait(timeout=3)
+        return original_enqueue(**kwargs)
+
+    monkeypatch.setattr(task_store, "enqueue_research_task", blocking_enqueue)
+
+    async def fake_candidates(agenda):
+        return [{
+            "topic": "Capri memory architecture",
+            "query": "Capri memory architecture public design patterns",
+        }]
+
+    monkeypatch.setattr(main, "generate_research_candidates", fake_candidates)
+
+    async def run_and_cancel():
+        main._worker = object()
+        main._worker_task = asyncio.current_task()
+        main._worker_heartbeat_at = asyncio.get_running_loop().time()
+        cycle_task = asyncio.create_task(main._run_research_planning_cycle())
+        try:
+            assert await asyncio.to_thread(entered.wait, 2)
+            cycle_task.cancel()
+            release.set()
+            try:
+                await cycle_task
+            except asyncio.CancelledError:
+                pass
+        finally:
+            main._worker = None
+            main._worker_task = None
+            main._worker_heartbeat_at = None
+
+    asyncio.run(run_and_cancel())
+
+    tasks = task_store.list_tasks()
+    assert len(tasks) == 1
+    assert tasks[0].status == "cancelled"
+    assert planner.list_recent()["cycles"][0]["outcome"] == "interrupted"
