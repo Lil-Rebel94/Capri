@@ -100,7 +100,7 @@ class CapriRuntimeService : Service() {
         }
         return builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Capri runtime is on")
-            .setContentText("Capri core is active. $gatewayStatus. Microphone access is separate.")
+            .setContentText("Capri runtime service is running. $gatewayStatus. Background reasoning is not active yet; microphone access is separate.")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
