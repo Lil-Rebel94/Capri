@@ -18,7 +18,8 @@ import java.util.concurrent.TimeUnit
  *
  * This is the first runtime foundation: it keeps a foreground service alive
  * independently of the Activity and exposes an explicit owner shutdown action.
- * It does not yet run inference, poll the network, capture sensors, or listen.
+ * It renews an owner-opted-in cloud-worker lease while the foreground runtime is alive.
+ * Inference remains server-side; microphone capture belongs to a separate service.
  */
 class CapriRuntimeService : Service() {
     inner class RuntimeBinder : Binder() {
