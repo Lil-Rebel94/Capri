@@ -164,6 +164,9 @@ class ImprovementProposalStore:
             if row is None:
                 db.rollback()
                 return None
+            # Do not mutate even a non-approval status if stored proposal bytes
+            # no longer match the fingerprint Raven would be reviewing.
+            self._public(row)
             if row["status"] != "pending_owner_review":
                 db.rollback()
                 raise ValueError("Only a pending proposal can change review state.")
