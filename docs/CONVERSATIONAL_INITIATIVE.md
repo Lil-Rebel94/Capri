@@ -158,3 +158,8 @@ This is a server-side control surface, not yet an Android integration. The Andro
 Task cancellation is cooperative: active async handlers are cancelled by the worker shutdown path; the task ledger marks pending/running work cancelled so late results cannot be recorded as authoritative. External services may still finish an already-issued request after cancellation.
 
 Validation remains pending. No build, test suite, GitHub Actions run, or device installation was started for this change.
+
+
+### Cloud worker lease follow-up — 2026-11-03
+
+The server now grants a 90-second lease when the owner explicitly starts the cloud worker. The Android runtime must renew the lease through authenticated `POST /v1/worker/heartbeat`. A dedicated monitor runs independently of goal evaluation; when the lease expires, it cancels pending/running tasks, stops the worker, and stops the goal supervisor. The Android app does not yet call the heartbeat endpoint, so manual worker activation expires after 90 seconds. Phone Power Off is not yet wired to remote shutdown. No build, tests, Actions run, deployment, or S10 installation has been performed.
