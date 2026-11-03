@@ -466,6 +466,7 @@ async def _expire_unleased_worker() -> bool:
         if task is None:
             return False
         if task.done():
+            await asyncio.gather(task, return_exceptions=True)
             if _supervisor_task is not None and not _supervisor_task.done():
                 _supervisor_task.cancel()
                 await asyncio.gather(_supervisor_task, return_exceptions=True)
