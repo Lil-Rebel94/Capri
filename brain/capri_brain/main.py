@@ -617,6 +617,9 @@ async def _run_research_planning_cycle() -> None:
             for candidate in candidates:
                 decision, reason = _research_candidate_scope_decision(cycle["agenda"], candidate)
                 active_before = task_store.count_active_research_tasks(cycle["agenda"]["agenda_id"])
+                if decision == "accepted" and planner.daily_accepted_count(cycle["agenda"]["agenda_id"]) >= cycle["agenda"]["max_daily"]:
+                    decision = "capacity_limited"
+                    reason = "Daily accepted-task limit reached; candidate was not queued."
                 if decision != "accepted":
                     planner.record_candidate(
                         cycle_id=cycle["cycle_id"], topic=candidate["topic"],
