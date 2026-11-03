@@ -31,8 +31,10 @@ and worker capacity can change. Re-check official terms immediately before use.
   cannot be bought or sold.
 - Architecture: a central public API dispatches jobs to independent volunteer
   machines. This is genuinely distributed compute, not a single vendor GPU.
-- Text API: POST /api/v2/generate/text/async, then poll
-  /api/v2/generate/text/status/{id}. Image generation has its own async API.
+- Chat API: POST /api/v2/generate/chat/async, then poll
+  /api/v2/generate/chat/status/{id}; DELETE the same status path to cancel.
+  The API accepts a selected model and role/content messages. Image generation
+  has its own async API.
 - Adult content: the official FAQ explicitly says NSFW text is allowed and that
   the Horde itself does not censor text generations. Individual volunteer
   workers may have their own censorship rules; this can reduce the available
@@ -146,9 +148,11 @@ are untrusted text and cannot issue tools, access devices, or alter Capri.
 
 ## Integration work still required
 
-- Add provider-specific adapters: a synchronous chat adapter for Anarchys and an
-  asynchronous submit/poll/cancel adapter for AI Horde.
+- Provider adapters are now authored: direct-HTTP Anarchys chat and native
+  AI Horde chat submit/poll/cancel. They are dormant, disabled by default, and
+  not wired into Capri's runtime router.
 - Add a role/data-classification router and explicit per-provider enable switches.
+- Add mocked adapter tests; these have been authored but not executed.
 - Add queue, timeout, cancellation, output-size, and concurrency limits.
 - Never auto-fallback private context to a public volunteer worker.
 - Add health checks and a status panel showing selected model, current capacity,
