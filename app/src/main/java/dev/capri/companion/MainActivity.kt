@@ -518,6 +518,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Check queued research"
             setOnClickListener { checkBackgroundResearch() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Cancel queued research"
+            setOnClickListener { cancelBackgroundResearch() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         backgroundResearchStatus = TextView(this).apply {
             textSize = 14f
             setPadding(0, padding / 4, 0, padding)
@@ -1514,6 +1518,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             } catch (_: Exception) {
                 display = "Could not reach Capri's brain to check research status."
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) backgroundResearchStatus.text = display
+            }
+        }.start()
+    }
+
+    private fun cancelBackgroundResearch() {
+        val taskId = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+            .getString(KEY_LAST_BACKGROUND_RESEARCH_TASK_ID, null).orEmpty()
+        if (!taskId.matches(Regex("[a-f0-9]{32}"))) {
+            backgroundResearchStatus.text = "No valid background research task ID is saved on this device."
+            return
+        }
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved == null) {
+            backgroundResearchStatus.text = "Save the HTTPS gateway token with encrypted device storage to cancel cloud research."
+            return
+        }
+        backgroundResearchStatus.text = "Requesting research cancellation…"
+        Thread {
+            val display = try {
+                val (code, body) = goalApiRequest(saved, "POST", "/v1/tasks/$taskId/cancel")
+                if (code in 200..299) {
+                    "Research cancellation recorded. Status: ${JSONObject(body).optString("status")}."
+                } else {
+                    when (code) {
+                        401 -> "The saved gateway token was rejected."
+                        404 -> "That background research task was not found."
+                        409 -> "That task is already complete, failed, or cancelled."
+                        else -> "Research cancellation failed (HTTP $code)."
+                    }
+                }
+            } catch (_: Exception) {
+                "Could not reach Capri's brain to cancel research."
             }
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) backgroundResearchStatus.text = display
