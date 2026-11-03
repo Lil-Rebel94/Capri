@@ -508,7 +508,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, padding, 0, padding / 2)
         })
         content.addView(TextView(this).apply {
-            text = "Queue a goal for Capri's cloud worker. The brain creates 1–8 bounded text-reasoning steps; it cannot execute code, access devices, use credentials, or take external actions."
+            text = "Queue a goal for Capri's cloud worker. The brain creates 1–8 bounded text-reasoning steps; it cannot execute code, access devices, use credentials, or take external actions. It uses your existing configured model endpoint; no provider is selected automatically."
             textSize = 14f
         })
         backgroundGoalInput = EditText(this).apply {
