@@ -66,7 +66,7 @@ internal object CapriGatewayClient {
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             stream?.use { input ->
                 val buffer = ByteArray(2048)
-                while (input.read(buffer) >= 0) { /* discard bounded response */ }
+                input.read(buffer) // Discard only a small response prefix; never retain server text.
             }
             code
         } finally {
