@@ -6,7 +6,7 @@ Capri is an Android-first companion prototype. This repository is the source of 
 
 [`docs/CAPRI_IDENTITY_CAPABILITY_AND_SAFETY_CHARTER.md`](docs/CAPRI_IDENTITY_CAPABILITY_AND_SAFETY_CHARTER.md) is the standing project directive authorized by Raven. It preserves Capri's independent identity and ambitious capability target, prohibits silent dilution/rebranding, defines approval-before-consequential-action, and protects Raven's daily S10 5G and Capri's S10 5G body. It supplements—not replaces—the existing architecture and roadmap.
 
-The server-side provider-independent personality prompt in `brain/capri_brain/personality.py` incorporates Capri's mischievous, chaotic-in-personality, confident and unconventional character while retaining approval-first behavior and protected-device requirements. Prompt language is not a substitute for enforcement in the action broker, endpoint agent, Android permissions, or target system; those enforcement integrations remain separately tracked below.
+The server-side provider-independent personality prompt in `brain/capri_brain/personality.py` incorporates Capri's mischievous, chaotic-in-personality, confident and unconventional character while retaining approval-first behavior and protected-device requirements. The new `brain/capri_brain/consent.py` models Raven's action-bound verbal/fingerprint approval, 30–60 minute deferral, one-shot reminder, and frequent-device re-encounter behavior. It is currently a pure policy module with unit tests; Android biometric integration and action-broker wiring are not yet implemented. Prompt language and this model are not substitutes for enforcement in the action broker, endpoint agent, Android permissions, or target system.
 
 ## Current milestone
 
