@@ -556,3 +556,76 @@ def test_worker_stops_after_heartbeat_lease_expires(monkeypatch, tmp_path):
         status = client.get("/v1/status", headers=headers)
         assert status.status_code == 200
         assert status.json()["background_worker_running"] is False
+
+
+def test_research_planner_read_requires_gateway_token(monkeypatch, tmp_path):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_RESEARCH_PLANNER_DATABASE", str(tmp_path / "planner.db"))
+    with TestClient(main.app) as client:
+        response = client.get("/v1/research-planner")
+    assert response.status_code == 401
+
+
+def test_research_planner_agenda_save_and_explicit_activation(monkeypatch, tmp_path):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_RESEARCH_PLANNER_DATABASE", str(tmp_path / "planner.db"))
+    headers = {"Authorization": "Bearer test-gateway-secret"}
+    agenda = {
+        "purpose": "Study public AI architecture information",
+        "included_topics": ["AI architecture", "privacy engineering"],
+        "excluded_topics": ["private accounts"],
+    }
+    with TestClient(main.app) as client:
+        saved = client.put("/v1/research-planner/agenda", headers=headers, json=agenda)
+        assert saved.status_code == 200
+        assert saved.json()["agenda"]["active"] is False
+        assert saved.json()["requires_explicit_activation"] is True
+
+        activated = client.post(
+            "/v1/research-planner/agenda/activation",
+            headers=headers,
+            json={"active": True},
+        )
+        assert activated.status_code == 200
+        assert activated.json()["agenda"]["active"] is True
+        assert activated.json()["planner_cycle_started"] is False
+
+        revised = client.put(
+            "/v1/research-planner/agenda",
+            headers=headers,
+            json={**agenda, "purpose": "Revised owner-approved scope"},
+        )
+        assert revised.status_code == 200
+        assert revised.json()["agenda"]["revision"] == 2
+        assert revised.json()["agenda"]["active"] is False
+
+
+def test_research_planner_rejects_limits_above_hard_ceiling(monkeypatch, tmp_path):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_RESEARCH_PLANNER_DATABASE", str(tmp_path / "planner.db"))
+    headers = {"Authorization": "Bearer test-gateway-secret"}
+    payload = {
+        "purpose": "Bounded public research",
+        "included_topics": ["AI architecture"],
+        "max_per_cycle": 6,
+    }
+    with TestClient(main.app) as client:
+        response = client.put("/v1/research-planner/agenda", headers=headers, json=payload)
+    assert response.status_code == 422
+
+
+def test_research_planner_status_returns_saved_agenda_and_history(monkeypatch, tmp_path):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_RESEARCH_PLANNER_DATABASE", str(tmp_path / "planner.db"))
+    headers = {"Authorization": "Bearer test-gateway-secret"}
+    payload = {
+        "purpose": "Bounded public research",
+        "included_topics": ["AI architecture"],
+    }
+    with TestClient(main.app) as client:
+        saved = client.put("/v1/research-planner/agenda", headers=headers, json=payload)
+        assert saved.status_code == 200
+        response = client.get("/v1/research-planner", headers=headers)
+    assert response.status_code == 200
+    assert response.json()["agenda"]["purpose"] == "Bounded public research"
+    assert response.json()["history"] == {"cycles": [], "candidates": []}
