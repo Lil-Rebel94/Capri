@@ -90,3 +90,17 @@ Important limits at this checkpoint:
 - Android can still stop or restrict a service because of force-stop, OS policy, resource pressure, permission changes, shutdown, or battery exhaustion. The app cannot promise literal uninterrupted 24/7 operation.
 - Android 14+ special-use foreground service eligibility and distribution-policy compliance must be checked before release. The notification remains visible; no stealth or OS-control evasion is intended.
 - Build, unit tests, device install, task-removal behavior, and process-recreation behavior have not been verified. No GitHub Actions run was started.
+
+
+### Runtime lifecycle follow-up
+
+The runtime service now also persists a separate owner-desired-power state:
+
+- Explicit Power On records both desired-on and active state.
+- Explicit Power Off clears desired-on before stopping the service.
+- If Android recreates a sticky service after process death, a null restart intent checks the saved desired-on flag before resuming.
+- A boot receiver requests restoration only when the owner had left Capri powered on.
+- Boot restoration catches Android background-start and permission denials; it does not retry, hide itself, or bypass platform restrictions.
+- Service destruction clears the live-active indicator but preserves desired-on, allowing a system recreation to restore the service.
+
+This remains unverified on-device. Some Android/OEM configurations may deny boot restoration or special-use foreground service eligibility. The user-visible notification and explicit owner power-off remain mandatory.
