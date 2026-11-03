@@ -45,6 +45,7 @@ def test_proposal_create_read_list_and_decline(monkeypatch, tmp_path):
         assert body["status"] == "pending_owner_review"
         assert body["approval"] == "not_granted"
         assert body["execution"] == "not_available"
+        assert body["integrity_verified"] is True
         assert len(body["content_hash"]) == 64
 
         fetched = client.get(
