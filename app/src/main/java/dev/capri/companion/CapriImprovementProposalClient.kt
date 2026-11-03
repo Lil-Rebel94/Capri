@@ -65,6 +65,8 @@ internal object CapriImprovementProposalClient {
             val item = JSONObject(body)
             requireVerified(item)
             val verifiedHash = CapriProposalIntegrity.verify(item)
+            val returnedId = item.getString("proposal_id").also(::requireId)
+            require(returnedId.equals(proposalId, ignoreCase = true)) { "Gateway returned a different proposal." }
             val files = item.getJSONArray("affected_files").toStringList(20, 240)
             val evidence = item.getJSONArray("evidence").toStringList(20, 1000)
             val patch = item.getString("patch")
