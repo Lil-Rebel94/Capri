@@ -5,7 +5,6 @@ an explicit caller invokes it. It uses direct HTTP, not a vendor SDK.
 """
 from __future__ import annotations
 
-import re
 import uuid
 from typing import Any
 
@@ -50,7 +49,7 @@ class AIHordeClient:
                 raise ValueError("AI Horde accepts only role/content text messages.")
             role = item["role"]
             content = item["content"]
-            if role not in {"system", "user", "assistant"} or not isinstance(content, str):
+            if not isinstance(role, str) or role not in {"system", "user", "assistant"} or not isinstance(content, str):
                 raise ValueError("AI Horde message role or content is invalid.")
             if not content.strip() or len(content) > MAX_MESSAGE_CHARS:
                 raise ValueError("AI Horde message content is empty or too large.")
