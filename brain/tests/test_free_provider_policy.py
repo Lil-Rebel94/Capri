@@ -21,6 +21,7 @@ def test_allows_private_lan_self_hosted_endpoint_over_https():
     "http://192.168.1.20:8000/v1",
     "http://capri-host.local:8000/v1",
     "https://free.example:invalid/v1",
+    "https://[invalid-ipv6/v1",
 ])
 def test_rejects_non_loopback_http_and_invalid_ports(monkeypatch, url):
     monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "free.example")
