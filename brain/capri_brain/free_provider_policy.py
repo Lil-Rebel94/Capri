@@ -92,3 +92,28 @@ def _is_ip_address(host: str) -> bool:
         return True
     except ValueError:
         return False
+
+
+# Explicitly exclude model families/products originating from OpenAI. This is a
+# denylist for known identifiers, not a substitute for checking model lineage.
+_BLOCKED_MODEL_MARKERS = (
+    "openai/",
+    "gpt-oss",
+    "gptoss",
+    "gpt-4",
+    "gpt-5",
+    "chatgpt",
+    "whisper",
+    "dall-e",
+)
+
+
+def validate_model_independence(model_id: str) -> None:
+    """Reject known OpenAI model identifiers; unknown lineage needs manual review."""
+    normalized = model_id.strip().lower()
+    if not normalized:
+        raise FreeProviderPolicyError("Provider independence: model identifier is missing.")
+    if any(marker in normalized for marker in _BLOCKED_MODEL_MARKERS):
+        raise FreeProviderPolicyError(
+            "Provider independence: this model identifier belongs to an excluded OpenAI model family."
+        )
