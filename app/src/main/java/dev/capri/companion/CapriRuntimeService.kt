@@ -10,6 +10,8 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Binder
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * Visible, user-started runtime process for Capri's non-microphone core.
@@ -29,7 +31,11 @@ class CapriRuntimeService : Service() {
     override fun onBind(intent: Intent?): IBinder = runtimeBinder
 
     private val gatewayExecutor = Executors.newSingleThreadExecutor()
+    private val workerControlExecutor = Executors.newSingleThreadScheduledExecutor()
+    @Volatile private var workerControlFuture: ScheduledFuture<*>? = null
+    @Volatile private var cloudWorkerStarted = false
     @Volatile private var gatewayStatus = "Gateway check pending"
+    @Volatile private var workerStatus = "off (separate owner opt-in required)"
     override fun onCreate() {
         super.onCreate()
         isRuntimeAlive = true
@@ -44,6 +50,7 @@ class CapriRuntimeService : Service() {
                     .putBoolean(KEY_ACTIVE, false)
                     .remove(KEY_LAST_DIRECTED_INTERACTION_AT)
                     .apply()
+                stopCloudWorker()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -56,6 +63,7 @@ class CapriRuntimeService : Service() {
                     .putBoolean(KEY_ACTIVE, true)
                     .apply()
                 checkSavedGateway()
+                syncCloudWorker()
                 return START_STICKY
             }
             null -> {
@@ -68,7 +76,16 @@ class CapriRuntimeService : Service() {
                 startForeground(NOTIFICATION_ID, buildNotification())
                 state.edit().putBoolean(KEY_ACTIVE, true).apply()
                 checkSavedGateway()
+                syncCloudWorker()
                 return START_STICKY
+            }
+            ACTION_SYNC_CLOUD_WORKER -> {
+                syncCloudWorker()
+                return START_NOT_STICKY
+            }
+            ACTION_STOP_CLOUD_WORKER -> {
+                stopCloudWorker()
+                return START_NOT_STICKY
             }
             else -> return START_NOT_STICKY
         }
@@ -111,7 +128,7 @@ class CapriRuntimeService : Service() {
         }
         return builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Capri runtime is on")
-            .setContentText("Capri runtime service is running. $gatewayStatus. Background reasoning is not active yet; microphone access is separate.")
+            .setContentText("Capri runtime is active. $gatewayStatus. Cloud worker: $workerStatus. Microphone access is separate.")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
@@ -146,8 +163,86 @@ class CapriRuntimeService : Service() {
         }
     }
 
+    /**
+     * Cloud background work is a separate owner opt-in. The gateway only
+     * remains active while this phone runtime renews its 90-second lease.
+     */
+    private fun syncCloudWorker() {
+        val state = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (!state.getBoolean(KEY_DESIRED_ON, false) ||
+            !state.getBoolean(KEY_CLOUD_WORKER_OPT_IN, false)) {
+            stopCloudWorker()
+            return
+        }
+        val current = workerControlFuture
+        if (current != null && !current.isCancelled && !current.isDone) return
+        workerControlFuture = workerControlExecutor.scheduleWithFixedDelay({
+            val liveState = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val runtimeOn = liveState.getBoolean(KEY_DESIRED_ON, false)
+            val optedIn = liveState.getBoolean(KEY_CLOUD_WORKER_OPT_IN, false)
+            if (!runtimeOn || !optedIn) {
+                val saved = CapriGatewayCredentials.readSaved(this)
+                if (saved != null) CapriGatewayClient.workerAction(saved.endpoint, saved.token, "stop")
+                cloudWorkerStarted = false
+                setWorkerStatus("off")
+                workerControlFuture?.cancel(false)
+                workerControlFuture = null
+                return@scheduleWithFixedDelay
+            }
+            val saved = CapriGatewayCredentials.readSaved(this)
+            if (saved == null) {
+                cloudWorkerStarted = false
+                setWorkerStatus("waiting for an encrypted saved gateway token")
+                return@scheduleWithFixedDelay
+            }
+            val action = if (cloudWorkerStarted) "heartbeat" else "start"
+            val result = CapriGatewayClient.workerAction(saved.endpoint, saved.token, action)
+            val code = result.getOrNull()
+            if (code in 200..299) {
+                cloudWorkerStarted = true
+                if (action == "start") setWorkerStatus("active; phone renews its 90-second lease")
+            } else {
+                cloudWorkerStarted = false
+                val message = when (code) {
+                    401 -> "gateway rejected saved credentials"
+                    409 -> "worker is restarting after a lease response"
+                    503 -> "server worker is not enabled or brain provider is unavailable"
+                    null -> "gateway unreachable; lease will expire if connection stays lost"
+                    else -> "gateway returned HTTP $code"
+                }
+                setWorkerStatus(message)
+            }
+        }, 0, 30, TimeUnit.SECONDS)
+    }
+
+    /** Explicit Power Off/opt-out requests a remote stop; a killed process relies on lease expiry. */
+    private fun stopCloudWorker() {
+        workerControlFuture?.cancel(false)
+        workerControlFuture = null
+        cloudWorkerStarted = false
+        setWorkerStatus("off")
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved != null) {
+            workerControlExecutor.execute {
+                CapriGatewayClient.workerAction(saved.endpoint, saved.token, "stop")
+            }
+        }
+    }
+
+    private fun setWorkerStatus(value: String) {
+        if (workerStatus == value) return
+        workerStatus = value
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_DESIRED_ON, false)) {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+        }
+    }
+
     override fun onDestroy() {
         isRuntimeAlive = false
+        workerControlFuture?.cancel(false)
+        workerControlFuture = null
+        // Graceful shutdown lets an already-queued explicit remote stop finish.
+        workerControlExecutor.shutdown()
         gatewayExecutor.shutdownNow()
         // Preserve the owner's desired-on state so START_STICKY can restore the service.
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
@@ -161,7 +256,10 @@ class CapriRuntimeService : Service() {
         const val KEY_ACTIVE = "runtime_active"
         const val KEY_DESIRED_ON = "runtime_desired_on"
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
+        const val KEY_CLOUD_WORKER_OPT_IN = "cloud_worker_opt_in"
         const val KEY_LAST_DIRECTED_INTERACTION_AT = "last_directed_interaction_at"
+        const val ACTION_SYNC_CLOUD_WORKER = "dev.capri.companion.RUNTIME_SYNC_CLOUD_WORKER"
+        const val ACTION_STOP_CLOUD_WORKER = "dev.capri.companion.RUNTIME_STOP_CLOUD_WORKER"
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 620
     }
