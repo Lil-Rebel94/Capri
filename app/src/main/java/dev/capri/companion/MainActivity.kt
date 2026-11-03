@@ -91,6 +91,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var researchAgendaIncluded: EditText
     private lateinit var researchAgendaExcluded: EditText
     private lateinit var researchAgendaStatus: TextView
+    private lateinit var researchCancelTaskInput: EditText
     private val researchPlannerRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var backgroundGoalInput: EditText
     private lateinit var backgroundGoalStatus: TextView
@@ -587,6 +588,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "No agenda loaded. Saving and activating an agenda are separate owner actions."
         }
         content.addView(researchAgendaStatus)
+        researchCancelTaskInput = EditText(this).apply {
+            hint = "Planner research task ID to cancel"
+            setSingleLine(true)
+        }
+        content.addView(researchCancelTaskInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Cancel selected planner research task"
+            setOnClickListener { cancelPlannerResearchTask() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(TextView(this).apply {
             text = "CLOUD BACKGROUND GOALS"; textSize = 20f
             setPadding(0, padding, 0, padding / 2)
@@ -1459,6 +1469,46 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    private fun cancelPlannerResearchTask() {
+        val taskId = researchCancelTaskInput.text.toString().trim()
+        if (!taskId.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))) {
+            researchAgendaStatus.text = "Enter a valid planner task ID from the recent candidate history."
+            return
+        }
+        val saved = CapriGatewayCredentials.readSaved(this)
+        if (saved == null) {
+            researchAgendaStatus.text = "Save the HTTPS gateway token with encrypted device storage before cancelling a planner task."
+            return
+        }
+        if (!researchPlannerRequestInProgress.compareAndSet(false, true)) {
+            researchAgendaStatus.text = "A research agenda request is already in progress."
+            return
+        }
+        researchAgendaStatus.text = "Requesting cancellation for planner task " + taskId + "…"
+        Thread {
+            val display = try {
+                val (code, body) = goalApiRequest(saved, "POST", "/v1/tasks/" + taskId + "/cancel")
+                if (code in 200..299) {
+                    "Planner research task cancellation recorded. Status: " + JSONObject(body).optString("status") + "."
+                } else {
+                    when (code) {
+                        401 -> "The saved gateway token was rejected."
+                        404 -> "That planner task was not found."
+                        409 -> "That planner task is already complete, failed, or cancelled."
+                        else -> "Planner task cancellation failed (HTTP " + code + ")."
+                    }
+                }
+            } catch (_: Exception) {
+                "Could not reach Capri's brain to cancel the planner task."
+            } finally {
+                researchPlannerRequestInProgress.set(false)
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) researchAgendaStatus.text = display
+            }
+        }.start()
+    }
+
     private fun manageResearchAgenda(action: String) {
         val saved = CapriGatewayCredentials.readSaved(this)
         if (saved == null) {
@@ -1540,6 +1590,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                                     append("\nLatest cycle: ").append(latest?.optString("outcome") ?: "unknown")
                                 }
                                 append("\nRecent candidate records: ").append(candidates.length())
+                                for (index in 0 until minOf(candidates.length(), 5)) {
+                                    val item = candidates.optJSONObject(index) ?: continue
+                                    append("\n\n").append(item.optString("topic").take(160))
+                                        .append(" — ").append(item.optString("decision"))
+                                    val taskId = item.optString("task_id", "")
+                                    if (taskId.isNotBlank() && taskId != "null") {
+                                        append("\nTask ID: ").append(taskId)
+                                    }
+                                }
                                 append("\nModel and public-search calls use your existing provider configuration.")
                             }
                         }
