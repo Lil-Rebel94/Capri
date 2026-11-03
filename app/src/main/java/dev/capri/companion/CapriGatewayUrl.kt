@@ -13,6 +13,7 @@ internal object CapriGatewayUrl {
         "/v1/status",
         "/v1/goals",
         "/v1/tasks",
+        "/v1/improvement-proposals",
         "/health"
     )
 
