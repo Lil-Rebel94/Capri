@@ -42,6 +42,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
     private lateinit var chatStatus: TextView
+    private lateinit var researchInput: EditText
+    private lateinit var researchResults: TextView
     private lateinit var usbStatus: TextView
     private var nsdDiscovery: CapriNsdDiscovery? = null
     private lateinit var nsdStatus: TextView
@@ -224,6 +226,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Send to Capri"
             setOnClickListener { sendChatMessage() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(TextView(this).apply {
+            text = "PUBLIC RESEARCH"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Ask Capri to search public sources. Search results are leads, not verified facts."
+            textSize = 14f
+        })
+        researchInput = EditText(this).apply {
+            hint = "What should Capri research?"
+            setSingleLine(false)
+            minLines = 2
+        }
+        content.addView(researchInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Research public sources"
+            setOnClickListener { runResearchSearch() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        researchResults = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, padding / 2, 0, padding)
+        }
+        content.addView(researchResults)
         content.addView(Button(this).apply {
             text = "Clear this conversation"
             setOnClickListener {
@@ -829,6 +854,71 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 } else {
                     chatStatus.text = failure ?: "Unknown brain error."
                 }
+            }
+        }.start()
+    }
+
+    private fun runResearchSearch() {
+        if (chatRequestInProgress) {
+            researchResults.text = "Capri is still answering. Try again in a moment."
+            return
+        }
+        val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
+        val token = gatewayTokenInput.text.toString()
+        val query = researchInput.text.toString().trim()
+        if (!endpoint.startsWith("https://", ignoreCase = true) || token.isBlank()) {
+            researchResults.text = "Connect Capri's HTTPS brain gateway and enter its session token first."
+            return
+        }
+        if (query.length !in 2..300) {
+            researchResults.text = "Enter a research query between 2 and 300 characters."
+            return
+        }
+        researchResults.text = "Searching public sources…"
+        Thread {
+            var display = "Public research failed. Check the gateway connection and try again."
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("$endpoint/v1/research").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 10000
+                    readTimeout = 30000
+                    doOutput = true
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json")
+                }
+                val payload = JSONObject().put("query", query).put("max_results", 5)
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                if (code in 200..299) {
+                    val data = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                    val sources = data.optJSONArray("sources") ?: JSONArray()
+                    val lines = mutableListOf<String>()
+                    lines += "Found ${sources.length()} public source(s) for: $query"
+                    lines += "UNVERIFIED LEADS — check the original sources before relying on claims."
+                    for (index in 0 until sources.length()) {
+                        val source = sources.optJSONObject(index) ?: continue
+                        lines += ""
+                        lines += "${index + 1}. ${source.optString("title")}"
+                        lines += source.optString("snippet")
+                        lines += source.optString("url")
+                    }
+                    display = lines.joinToString("\n")
+                } else {
+                    display = when (code) {
+                        401 -> "Gateway rejected the token. Check the session token."
+                        503 -> "Public research is not installed or the search provider is unavailable."
+                        else -> "Research request failed (HTTP $code)."
+                    }
+                }
+            } catch (_: Exception) {
+                // Do not expose gateway URLs, tokens, or raw upstream diagnostics in the UI.
+            } finally {
+                connection?.disconnect()
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) researchResults.text = display
             }
         }.start()
     }
