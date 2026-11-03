@@ -74,3 +74,10 @@ The gateway implementation should use a small internal provider-adapter interfac
 and direct HTTP clients, not vendor SDKs. Provider-specific request formats belong
 inside adapters. Do not describe a generic compatible protocol as a dependency
 on the company whose format it resembles.
+
+
+Known OpenAI-origin model identifiers (including GPT-OSS, GPT-4/5, ChatGPT,
+Whisper, and DALL-E families) are explicitly excluded in the gateway. This is a
+known-name denylist, not proof of model lineage; check model cards and upstream
+metadata before approving any new model. The Anarchys catalogue entry `gptoss`
+is excluded even though the surrounding gateway is independent.
