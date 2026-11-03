@@ -104,3 +104,23 @@ The runtime service now also persists a separate owner-desired-power state:
 - Service destruction clears the live-active indicator but preserves desired-on, allowing a system recreation to restore the service.
 
 This remains unverified on-device. Some Android/OEM configurations may deny boot restoration or special-use foreground service eligibility. The user-visible notification and explicit owner power-off remain mandatory.
+
+
+### Gateway handoff checkpoint — 2026-11-03
+
+The Android app now stores gateway URL and the opt-in encrypted bearer token in a
+shared app-private preference file so the foreground runtime can read them
+without depending on the Activity. Existing Activity-scoped values are migrated
+when the UI opens. Session-only tokens remain unavailable to the service after
+the Activity/process ends, by design.
+
+The runtime performs one bounded authenticated HTTPS request to
+`/v1/status` when it starts or is recreated. It disables redirects, uses
+bounded connect/read timeouts, and reports the HTTP outcome in its ongoing
+notification. The status endpoint only confirms gateway/provider readiness;
+it does not run chat inference or an initiative loop.
+
+Outstanding: validate the full chat path from the service, add an owner-controlled
+background initiative scheduler, improve actual runtime-state reporting, and
+verify lifecycle behavior on supported Android versions. No build, tests,
+Actions run, or device installation has been performed for this checkpoint.
