@@ -74,7 +74,6 @@ def test_submit_uses_native_horde_chat_api_and_public_scope(monkeypatch):
 
 def test_submit_refuses_private_context_before_network_call(monkeypatch):
     enable_horde(monkeypatch)
-    enable_horde(monkeypatch)
     FakeAsyncClient.calls = []
     monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
     client = aihorde_client.AIHordeClient()
@@ -90,6 +89,7 @@ def test_submit_refuses_private_context_before_network_call(monkeypatch):
 
 
 def test_submit_rejects_tool_messages_and_oversized_context(monkeypatch):
+    enable_horde(monkeypatch)
     FakeAsyncClient.calls = []
     monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
     client = aihorde_client.AIHordeClient()
