@@ -73,8 +73,18 @@ class CapriListeningService : Service() {
                     listening = false
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
-                    if (phrase.isNotEmpty()) {
-                        sendBroadcast(Intent(ACTION_TRANSCRIPT).setPackage(packageName).putExtra(EXTRA_TRANSCRIPT, phrase))
+                    // Treat the spoken name as an explicit conversational trigger.
+                    // Android's speech provider still performs recognition; this is not
+                    // a private/offline acoustic wake-word engine.
+                    val wakePattern = Regex("""^\\s*capri[,.!?;:]?\\s*(.*)$""", RegexOption.IGNORE_CASE)
+                    val wakeMatch = wakePattern.matchEntire(phrase)
+                    val command = wakeMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                    if (wakeMatch != null) {
+                        sendBroadcast(
+                            Intent(ACTION_TRANSCRIPT).setPackage(packageName)
+                                .putExtra(EXTRA_TRANSCRIPT, command)
+                                .putExtra(EXTRA_WAKE_DETECTED, true)
+                        )
                     }
                     if (recognizer === engine) {
                         engine.destroy()
@@ -143,6 +153,7 @@ class CapriListeningService : Service() {
         const val ACTION_STOP = "dev.capri.companion.STOP_LISTENING"
         const val ACTION_TRANSCRIPT = "dev.capri.companion.LISTENING_TRANSCRIPT"
         const val EXTRA_TRANSCRIPT = "transcript"
+        const val EXTRA_WAKE_DETECTED = "wake_detected"
         private const val CHANNEL_ID = "capri_listening"
         private const val NOTIFICATION_ID = 621
     }
