@@ -75,26 +75,35 @@ class AIHordeClient:
     async def submit_chat(
         self,
         *,
-        model: str,
+        model: str | list[str],
         messages: list[dict[str, Any]],
         data_scope: str,
         max_tokens: int = 1024,
         temperature: float | None = None,
     ) -> dict[str, Any]:
-        model_id = model.strip() if isinstance(model, str) else ""
-        if not model_id or len(model_id) > 200:
-            raise ValueError("AI Horde model identifier is invalid.")
-        if model_id not in self._allowed_models:
-            raise ValueError("AI Horde model is not on Capri's owner-approved model allowlist.")
+        if isinstance(model, str):
+            model_ids = [model.strip()]
+            model_field = "model"
+        elif isinstance(model, list) and 1 <= len(model) <= 5:
+            model_ids = [item.strip() if isinstance(item, str) else "" for item in model]
+            model_field = "model" if len(model_ids) == 1 else "models"
+        else:
+            raise ValueError("AI Horde requires one model or a list of 1 to 5 models.")
+        if (any(not item or len(item) > 200 for item in model_ids)
+                or len(set(model_ids)) != len(model_ids)):
+            raise ValueError("AI Horde model identifiers are invalid or duplicated.")
+        if any(item not in self._allowed_models for item in model_ids):
+            raise ValueError("Every AI Horde model must be on Capri's owner-approved model allowlist.")
         try:
-            validate_model_independence(model_id)
+            for item in model_ids:
+                validate_model_independence(item)
         except FreeProviderPolicyError:
             raise ValueError("AI Horde model is excluded by Capri's provider-independence policy.") from None
         if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or not 16 <= max_tokens <= MAX_OUTPUT_TOKENS:
             raise ValueError("AI Horde output token limit must be between 16 and 4096.")
         clean_messages = self._validate_public_messages(messages, data_scope)
         payload: dict[str, Any] = {
-            "model": model_id,
+            model_field: model_ids[0] if model_field == "model" else model_ids,
             "messages": clean_messages,
             "max_tokens": max_tokens,
         }
