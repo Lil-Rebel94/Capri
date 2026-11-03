@@ -24,10 +24,20 @@ exact reviewed artifact; editing any field creates a different proposal.
 
 The proposal store intentionally has no `approved` state, approval endpoint,
 patch-application endpoint, shell, build runner, or repository-write capability.
-A future trusted Android workflow must show the exact hash and complete scope,
-obtain Raven's explicit decision, and use the existing OS-mediated strong
-biometric broker. The cryptographic proof must bind to that exact proposal hash
-and be single-use. A normal gateway bearer token, chat response, model output,
+The Android owner-approval request now supports a bounded complete review
+payload (`detailText`, up to 40,000 characters) and an optional 64-character
+SHA-256 proposal fingerprint. The approval screen displays both before the
+owner decision. The biometric digest format was advanced to version 2 and
+includes every displayed field, including the full detail text and fingerprint;
+changing the diff or fingerprint changes the signed digest. The encrypted
+approval store reads older records with empty defaults for the new fields.
+
+This is the cryptographic/display foundation only: proposal retrieval and
+conversion into Android approval requests are not yet wired together. The
+existing approval UI still does not apply patches. A future trusted Android
+workflow must obtain Raven's explicit decision and use the existing OS-mediated
+strong biometric broker. The cryptographic proof must bind to that exact
+proposal hash and be single-use. A normal gateway bearer token, chat response, model output,
 or stored workflow flag is not biometric proof.
 
 Even after a future approval, applying a patch must be a separate guarded
