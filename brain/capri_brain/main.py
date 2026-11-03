@@ -477,10 +477,6 @@ async def _supervise_goals_forever() -> None:
         await asyncio.sleep(interval)
 
 
-async def _background_worker_running() -> bool:
-    return _worker is not None and _worker_task is not None and not _worker_task.done()
-
-
 async def _start_background_worker() -> dict[str, Any]:
     global _worker, _worker_task, _supervisor_task
     if os.getenv("CAPRI_WORKER_ENABLED", "false").strip().lower() != "true":
@@ -520,6 +516,8 @@ async def _stop_background_worker(*, cancel_pending: bool) -> dict[str, Any]:
                 await asyncio.wait_for(_worker_task, timeout=5)
             except asyncio.TimeoutError:
                 _worker_task.cancel()
+            except Exception:
+                pass
             await asyncio.gather(_worker_task, return_exceptions=True)
         _worker = None
         _worker_task = None
