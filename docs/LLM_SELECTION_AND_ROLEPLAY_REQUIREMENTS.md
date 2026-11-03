@@ -41,6 +41,16 @@ Adult roleplay must involve adults and consensual fictional participation. Respe
 
 No candidate has yet been evaluated or selected under this process.
 
+## Hard free-only requirement
+
+Capri must run with zero monetary cost. Reject paid API plans, metered inference,
+paid hosting, paid storage/search, auto-recharge, and trials that convert to paid
+plans. A free quota is acceptable only when billing is disabled and exceeding
+the quota cannot charge Raven. Prefer local/self-hosted open-source models.
+Verify current provider limits, retention, training use, license, and billing
+terms before any remote endpoint is configured. If no-cost operation cannot be
+guaranteed, do not connect it.
+
 ## Multi-provider and multi-server architecture
 
 Capri should remain provider-independent. The initial runtime may use one
