@@ -476,6 +476,13 @@ def test_background_worker_requires_explicit_owner_start_and_stop(monkeypatch, t
         assert started.json()["enabled"] is True
         assert started.json()["heartbeat_lease_seconds"] == main.WORKER_HEARTBEAT_TIMEOUT_SECONDS
 
+        # Reconnecting phone runtime must renew an already-running worker lease.
+        monkeypatch.setattr(main, "_worker_heartbeat_at", 0.0)
+        reconnected = client.post("/v1/worker/start", headers=headers)
+        assert reconnected.status_code == 200
+        assert reconnected.json()["already_running"] is True
+        assert main._worker_heartbeat_at > 0.0
+
         renewed = client.post("/v1/worker/heartbeat", headers=headers)
         assert renewed.status_code == 200
         assert renewed.json()["accepted"] is True
