@@ -11,6 +11,8 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.provider.Settings
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
@@ -48,6 +50,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var initiativeOptIn: CheckBox
     private lateinit var initiativeStatus: TextView
     private val initiativeEngine = CapriInitiativeEngine()
+    private val initiativeScheduler = Handler(Looper.getMainLooper())
+    private var activityResumed = false
+    private val scheduledInitiativeCheck = object : Runnable {
+        override fun run() {
+            if (!activityResumed || isFinishing || isDestroyed) return
+            if (::initiativeOptIn.isInitialized && initiativeOptIn.isChecked) requestInitiativeCandidate()
+            initiativeScheduler.postDelayed(this, INITIATIVE_CHECK_INTERVAL_MILLIS)
+        }
+    }
     private val initiativeRequestInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var researchInput: EditText
     private lateinit var researchResults: TextView
@@ -277,17 +288,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isChecked = getPreferences(MODE_PRIVATE).getBoolean(KEY_INITIATIVE_OPT_IN, false)
             setOnCheckedChangeListener { _, checked ->
                 getPreferences(MODE_PRIVATE).edit().putBoolean(KEY_INITIATIVE_OPT_IN, checked).apply()
-                initiativeStatus.text = if (checked) "Initiative is enabled. Capri only checks when you ask her to." else "Initiative is off."
+                initiativeStatus.text = if (checked) "Initiative is enabled while the app is open. Checks are at most every 30 minutes." else "Initiative is off."
+                initiativeScheduler.removeCallbacks(scheduledInitiativeCheck)
+                if (checked && activityResumed) initiativeScheduler.postDelayed(scheduledInitiativeCheck, INITIATIVE_CHECK_INTERVAL_MILLIS)
             }
         }
         content.addView(initiativeOptIn)
         initiativeStatus = TextView(this).apply {
-            text = if (initiativeOptIn.isChecked) "Initiative is enabled. Capri only checks when you ask her to." else "Initiative is off."
+            text = if (initiativeOptIn.isChecked) "Initiative is enabled while the app is open. Checks are at most every 30 minutes." else "Initiative is off."
             textSize = 14f
         }
         content.addView(initiativeStatus)
         content.addView(Button(this).apply {
-            text = "Ask Capri if she has something to share"
+            text = "Ask Capri if she has something to share now"
             setOnClickListener { requestInitiativeCandidate() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(TextView(this).apply {
@@ -848,6 +861,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
+        if (::initiativeOptIn.isInitialized && initiativeOptIn.isChecked) {
+            initiativeScheduler.removeCallbacks(scheduledInitiativeCheck)
+            initiativeScheduler.postDelayed(scheduledInitiativeCheck, INITIATIVE_CHECK_INTERVAL_MILLIS)
+        }
         if (!listeningReceiverRegistered) {
             val filter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
             if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -861,6 +879,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onPause() {
+        activityResumed = false
+        initiativeScheduler.removeCallbacks(scheduledInitiativeCheck)
         if (listeningReceiverRegistered) {
             unregisterReceiver(listeningReceiver)
             listeningReceiverRegistered = false
@@ -1271,6 +1291,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        initiativeScheduler.removeCallbacks(scheduledInitiativeCheck)
         bleDiscovery?.stop()
         bleDiscovery = null
         nsdDiscovery?.stop()
@@ -1298,6 +1319,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_CHAT_HISTORY = "recent_conversation"
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
+        const val INITIATIVE_CHECK_INTERVAL_MILLIS = 30 * 60 * 1000L
         const val KEY_MEMORIES = "explicit_notes"
         const val MAX_MEMORIES = 50
     }
