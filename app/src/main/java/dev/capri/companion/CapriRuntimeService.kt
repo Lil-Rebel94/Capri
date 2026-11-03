@@ -82,9 +82,16 @@ class CapriRuntimeService : Service() {
             }
             ACTION_STOP_CLOUD_WORKER -> {
                 stopCloudWorker()
-                if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ACTIVE, false)) {
-                    stopSelf()
+                val state = getSharedPreferences(PREFS, MODE_PRIVATE)
+                if (state.getBoolean(KEY_DESIRED_ON, false)) {
+                    // If Android had killed the service, an owner opt-out request
+                    // still restores the requested foreground runtime while stopping
+                    // only the cloud worker.
+                    startForeground(NOTIFICATION_ID, buildNotification())
+                    state.edit().putBoolean(KEY_ACTIVE, true).apply()
+                    return START_STICKY
                 }
+                stopSelf()
                 return START_NOT_STICKY
             }
             else -> return START_NOT_STICKY
