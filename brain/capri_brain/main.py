@@ -628,7 +628,17 @@ async def _run_research_planning_cycle() -> None:
         inflight_created_task_id: str | None = None
         try:
             candidates = await generate_research_candidates(cycle["agenda"])
+            current_agenda = planner.get_agenda()
+            if (current_agenda is None or not current_agenda["active"]
+                    or current_agenda["revision"] != cycle["agenda"]["revision"]):
+                outcome = "paused"
+                return
             for candidate in candidates:
+                current_agenda = planner.get_agenda()
+                if (current_agenda is None or not current_agenda["active"]
+                        or current_agenda["revision"] != cycle["agenda"]["revision"]):
+                    outcome = "paused"
+                    break
                 decision, reason = _research_candidate_scope_decision(cycle["agenda"], candidate)
                 active_before = task_store.count_active_research_tasks(cycle["agenda"]["agenda_id"])
                 if decision != "accepted":
@@ -657,6 +667,14 @@ async def _run_research_planning_cycle() -> None:
                     )
                     if created:
                         inflight_created_task_id = task.task_id
+                    current_agenda = planner.get_agenda()
+                    if (current_agenda is None or not current_agenda["active"]
+                            or current_agenda["revision"] != cycle["agenda"]["revision"]):
+                        if created and task.status in {"pending", "running"}:
+                            await asyncio.to_thread(task_store.cancel, task.task_id)
+                        inflight_created_task_id = None
+                        outcome = "paused"
+                        break
                 except ValueError as exc:
                     planner.record_candidate(
                         cycle_id=cycle["cycle_id"], topic=candidate["topic"],
