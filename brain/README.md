@@ -85,3 +85,6 @@ The gateway now persists action-bound consent prompts in a separate SQLite datab
 - `GET /v1/consent/{request_id}` retrieves the persisted request state.
 
 All routes require the gateway bearer token. A `yes` remains pending fingerprint verification; the gateway does not accept a client boolean as biometric proof. Android OS biometric integration, signed/attested approval handoff, reminder scheduling, and action-broker execution are still outstanding. This API records workflow state and does not itself authorize device operations.
+
+
+Worker lease: `/v1/worker/start` grants a 90-second lease. The owner runtime must renew it with authenticated `POST /v1/worker/heartbeat`. A separate monitor stops the worker when heartbeats expire. Android integration is still pending; a manually started worker will therefore stop after 90 seconds unless a client renews the lease.
