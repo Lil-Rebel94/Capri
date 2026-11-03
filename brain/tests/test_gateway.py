@@ -256,12 +256,12 @@ def test_task_submission_and_status_require_auth(monkeypatch, tmp_path):
     main._task_store = None
     main._task_store_path = None
     with TestClient(main.app) as client:
-        denied = client.post('/v1/tasks', json={'description': 'Run check', 'kind': 'check.run'})
+        denied = client.post('/v1/tasks', json={'description': 'Run check', 'kind': 'brain.respond'})
         assert denied.status_code == 401
         created = client.post(
             '/v1/tasks',
             headers={'Authorization': 'Bearer test-gateway-secret'},
-            json={'description': 'Run check', 'kind': 'check.run', 'input': {'target': 'local'}},
+            json={'description': 'Run check', 'kind': 'brain.respond', 'input': {'prompt': 'Inspect local task state.'}},
         )
         assert created.status_code == 202
         task_id = created.json()['task_id']
@@ -271,7 +271,7 @@ def test_task_submission_and_status_require_auth(monkeypatch, tmp_path):
             headers={'Authorization': 'Bearer test-gateway-secret'},
         )
         assert fetched.status_code == 200
-        assert fetched.json()['kind'] == 'check.run'
+        assert fetched.json()['kind'] == 'brain.respond'
         missing = client.get(
             '/v1/tasks/not-a-real-id',
             headers={'Authorization': 'Bearer test-gateway-secret'},
