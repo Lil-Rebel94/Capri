@@ -95,3 +95,9 @@ The planner may prepare recommendations or proposals for Capri improvements, but
 - Tests pass and Android/server integration is verified in an explicitly authorized validation cycle.
 
 Until those checks are run, report this as a design specification only.
+
+## Implementation status (2026-11-03)
+
+The first persistence layer now exists in `brain/capri_brain/research_planner.py`, with initial regression tests in `brain/tests/test_research_planner.py`. It stores an explicitly activated agenda, revisions, expiration, planning cycles, candidate decisions, fingerprints, and task references. It enforces server-side hard ceilings, minimum cycle interval, per-cycle candidate count, daily accepted-task count, and caller-supplied active-task count. Agenda revisions automatically pause the agenda; expired agendas are paused when a cycle is attempted.
+
+This is **not yet an operating autonomous planner**. The store is not wired into FastAPI endpoints, the worker supervisor, Android controls, or the existing task queue. The active-task count is currently supplied by the future caller and must be derived from trusted server-side task records during integration. Candidate recording and task enqueue are not yet one cross-table transaction; integration must implement an idempotent reservation/reconciliation path so a crash cannot orphan or double-count work. The tests are authored but have not been run. No build, test, Actions run, deployment, or phone installation has been performed.
