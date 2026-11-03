@@ -197,6 +197,39 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { speech?.stop() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
+        content.addView(TextView(this).apply {
+            text = "CAPRI RUNTIME"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        val runtimeStatus = TextView(this).apply {
+            textSize = 14f
+            text = if (getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+                .getBoolean(CapriRuntimeService.KEY_ACTIVE, false)) {
+                "Capri runtime is marked active. Reconnect to confirm its live service state."
+            } else "Capri runtime is off."
+        }
+        content.addView(runtimeStatus)
+        content.addView(Button(this).apply {
+            text = "Power On Capri"
+            setOnClickListener {
+                val start = Intent(this@MainActivity, CapriRuntimeService::class.java)
+                    .setAction(CapriRuntimeService.ACTION_START)
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(start) else startService(start)
+                    runtimeStatus.text = "Starting Capri's visible background runtime…"
+                } catch (_: Exception) {
+                    runtimeStatus.text = "Android did not allow the runtime to start. Open Capri and try again."
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Power Off Capri"
+            setOnClickListener {
+                startService(Intent(this@MainActivity, CapriRuntimeService::class.java)
+                    .setAction(CapriRuntimeService.ACTION_STOP))
+                runtimeStatus.text = "Capri runtime shutdown requested."
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
             text = "Owner approvals"
             setOnClickListener { startActivity(Intent(this@MainActivity, CapriApprovalActivity::class.java)) }
