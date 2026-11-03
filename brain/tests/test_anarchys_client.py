@@ -37,6 +37,7 @@ class FakeAsyncClient:
 def enable_anarchys(monkeypatch):
     monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "api.anarchysai.com")
     monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
+    monkeypatch.setenv("CAPRI_ANARCHYS_ALLOWED_MODELS", "anarchys-32B")
 
 
 def test_chat_uses_direct_http_and_public_scope_only(monkeypatch):
@@ -78,6 +79,7 @@ def test_chat_refuses_private_context_before_network_call(monkeypatch):
 
 def test_chat_rejects_openai_origin_model(monkeypatch):
     enable_anarchys(monkeypatch)
+    monkeypatch.setenv("CAPRI_ANARCHYS_ALLOWED_MODELS", "gptoss")
     FakeAsyncClient.calls = []
     monkeypatch.setattr(anarchys_client.httpx, "AsyncClient", FakeAsyncClient)
     client = anarchys_client.AnarchysClient("test-api-key")
