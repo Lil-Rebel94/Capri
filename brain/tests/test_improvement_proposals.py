@@ -26,6 +26,7 @@ def test_create_is_immutable_and_pending(tmp_path):
     assert proposal["status"] == "pending_owner_review"
     assert proposal["approval"] == "not_granted"
     assert proposal["execution"] == "not_available"
+    assert proposal["integrity_verified"] is True
     assert len(proposal["content_hash"]) == 64
     assert store.get(proposal["proposal_id"]) == proposal
 
