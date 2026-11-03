@@ -1100,12 +1100,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun requestInitiativeCandidate() {
         if (!initiativeOptIn.isChecked) { initiativeStatus.text = "Turn on the opt-in first. Nothing was sent."; return }
         if (chatRequestInProgress) { initiativeStatus.text = "Capri is still answering. Try again afterward."; return }
+        // This is an owner-requested, foreground action; automatic initiative
+        // presence and cooldown gates do not apply to an explicit tap.
         val now = System.currentTimeMillis()
         val prefs = getPreferences(MODE_PRIVATE)
-        val last = prefs.getLong(KEY_LAST_INITIATIVE_AT, -1L).takeIf { it >= 0 }
-        val policy = CapriConversationPresencePolicy()
-        val context = CapriInitiativeContext(true, true, CapriUserActivity.UNKNOWN, false, last, now)
-        if (!policy.mayInitiate(context)) { initiativeStatus.text = "Capri is observing the 30-minute conversation-starter cooldown."; return }
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
         val token = gatewayTokenInput.text.toString()
         if (!endpoint.startsWith("https://", ignoreCase = true) || token.isBlank()) { initiativeStatus.text = "Connect the HTTPS brain gateway and enter its session token first."; return }
