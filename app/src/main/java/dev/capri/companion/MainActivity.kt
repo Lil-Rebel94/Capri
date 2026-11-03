@@ -274,7 +274,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (runtimeOn) {
                     val action = if (checked) CapriRuntimeService.ACTION_START
                         else CapriRuntimeService.ACTION_STOP_CLOUD_WORKER
-                    startService(Intent(this@MainActivity, CapriRuntimeService::class.java).setAction(action))
+                    val serviceIntent = Intent(this@MainActivity, CapriRuntimeService::class.java).setAction(action)
+                    runCatching {
+                        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+                        else startService(serviceIntent)
+                    }.onFailure {
+                        cloudWorkerStatus.text = "Android blocked the runtime start; cloud work was not activated."
+                    }
                 }
                 refreshCloudWorkerStatus()
             }
@@ -356,8 +362,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         chatStatus.text = "Gateway token saved encrypted with an Android Keystore-backed key."
                     if (runtimePrefs.getBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, false) &&
                         runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)) {
-                        startForegroundService(Intent(this@MainActivity, CapriRuntimeService::class.java)
-                            .setAction(CapriRuntimeService.ACTION_START))
+                        runCatching {
+                            startForegroundService(Intent(this@MainActivity, CapriRuntimeService::class.java)
+                                .setAction(CapriRuntimeService.ACTION_START))
+                        }.onFailure {
+                            cloudWorkerStatus.text = "Android blocked the runtime start; cloud work was not activated."
+                        }
                     }
                     refreshCloudWorkerStatus()
                     }.onFailure {
@@ -387,8 +397,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     chatStatus.text = "Brain address saved on this device. Gateway token storage follows your encrypted-storage choice."
                     if (runtimePrefs.getBoolean(CapriRuntimeService.KEY_CLOUD_WORKER_OPT_IN, false) &&
                         runtimePrefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)) {
-                        startForegroundService(Intent(this@MainActivity, CapriRuntimeService::class.java)
-                            .setAction(CapriRuntimeService.ACTION_START))
+                        runCatching {
+                            startForegroundService(Intent(this@MainActivity, CapriRuntimeService::class.java)
+                                .setAction(CapriRuntimeService.ACTION_START))
+                        }.onFailure {
+                            cloudWorkerStatus.text = "Android blocked the runtime start; cloud work was not activated."
+                        }
                     }
                     refreshCloudWorkerStatus()
                 }
