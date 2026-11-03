@@ -201,7 +201,7 @@ class CapriRuntimeService : Service() {
             val code = result.getOrNull()
             if (code != null && code in 200..299) {
                 cloudWorkerStarted = true
-                if (action == "start") setWorkerStatus("active; phone renews its 90-second lease")
+                if (action == "start") setWorkerStatus("active; waiting for supported queued tasks; phone renews its 90-second lease")
             } else {
                 cloudWorkerStarted = false
                 val message = when (code) {
