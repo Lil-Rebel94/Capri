@@ -67,8 +67,9 @@ class CapriConversationPresencePolicy(
     fun mayInitiate(context: CapriInitiativeContext): Boolean {
         if (!context.optedIn || !context.appPresenceActive || context.quietHours) return false
         if (context.nowEpochMillis < 0 || context.minimumCooldownMillis < 0) return false
-        if (context.userActivity != CapriUserActivity.UNKNOWN &&
-            context.userActivity != CapriUserActivity.SPEAKING_TO_CAPRI) return false
+        // Unknown presence is not evidence that the owner is available.
+        // Initiative is allowed only during an explicitly classified conversation.
+        if (context.userActivity != CapriUserActivity.SPEAKING_TO_CAPRI) return false
         val last = context.lastInitiativeAtEpochMillis ?: return true
         if (last < 0 || context.nowEpochMillis < last) return false
         return context.nowEpochMillis - last >= context.minimumCooldownMillis
