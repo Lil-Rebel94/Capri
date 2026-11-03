@@ -129,3 +129,14 @@ remain unverified until an explicitly authorized validation run.
 Proposal reads re-canonicalize stored content and recompute its SHA-256
 fingerprint; mismatches fail closed and are not returned as valid. This is a
 consistency check, not a keyed signature or substitute for database security.
+
+The Android app now includes a read-only proposal browser. It retrieves proposal
+lists and complete records over HTTPS using the explicitly remembered encrypted
+gateway token, requires the gateway integrity flag, and rejects unexpected
+approval/execution capability flags. Selecting a pending proposal prepares a
+local owner-review request with the full patch, rationale, risk, affected paths,
+evidence references, rollback plan, and proposal fingerprint. The Android
+biometric digest binds that entire displayed packet. This flow does not mutate
+the gateway proposal state and does not apply source changes; it only places a
+request into the local owner-approval queue. Source integration is complete;
+tests/build/device verification remain outstanding.
