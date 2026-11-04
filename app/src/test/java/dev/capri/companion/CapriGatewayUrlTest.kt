@@ -44,4 +44,16 @@ class CapriGatewayUrlTest {
             CapriGatewayUrl.base("https://brain.example/v1/goals")
         )
     }
+
+    @Test
+    fun aiHordeChatUrlUsesDedicatedRouteAndNormalizesKnownEndpoint() {
+        assertEquals(
+            "https://example.test/v1/aihorde/chat",
+            CapriGatewayUrl.aiHordeChat("https://example.test/v1/status")
+        )
+        assertEquals(
+            "https://example.test/v1/aihorde/models",
+            CapriGatewayUrl.aiHordeModels("https://example.test/v1/aihorde/chat")
+        )
+    }
 }
