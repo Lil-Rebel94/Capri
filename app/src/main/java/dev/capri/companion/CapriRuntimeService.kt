@@ -52,6 +52,8 @@ class CapriRuntimeService : Service() {
                 if (!paused && !stopped) {
                     worker.removeCallbacks(engineLoop)
                     worker.post(engineLoop)
+                    worker.removeCallbacks(embodiedLoop)
+                    worker.post(embodiedLoop)
                 }
             } catch (_: Exception) {
                 bootstrapAttempts = (bootstrapAttempts + 1).coerceAtMost(MAX_BOOTSTRAP_ATTEMPTS)
@@ -70,12 +72,20 @@ class CapriRuntimeService : Service() {
         }
     }
 
+    /** Keeps short embodied phases from being skipped by the slower task-engine cadence. */
+    private val embodiedLoop = object : Runnable {
+        override fun run() {
+            if (paused || stopped || !bootstrapped) return
+            runCatching { advanceEmbodiedExperience() }
+            if (!paused && !stopped) worker.postDelayed(this, EMBODIED_INTERVAL_MS)
+        }
+    }
+
     private val engineLoop = object : Runnable {
         override fun run() {
             if (paused || stopped || !bootstrapped) return
             var repository: CapriSqliteTaskRepository? = null
             try {
-                advanceEmbodiedExperience()
                 repository = CapriSqliteTaskRepository(applicationContext)
                 val ledger = CapriAuthorizationLedger(repository) { System.currentTimeMillis() }
                 val scheduler = CapriTaskScheduler(repository, { System.currentTimeMillis() }, ledger)
@@ -119,6 +129,7 @@ class CapriRuntimeService : Service() {
                 paused = true
                 getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, true).apply()
                 worker.removeCallbacks(engineLoop)
+                worker.removeCallbacks(embodiedLoop)
                 updateNotification("Runtime paused")
             }
             ACTION_RESUME -> {
@@ -127,7 +138,10 @@ class CapriRuntimeService : Service() {
                 getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, false).apply()
                 worker.removeCallbacks(engineLoop)
                 worker.removeCallbacks(bootstrapLoop)
-                if (bootstrapped) worker.post(engineLoop) else worker.post(bootstrapLoop)
+                if (bootstrapped) {
+                    worker.post(engineLoop)
+                    worker.post(embodiedLoop)
+                } else worker.post(bootstrapLoop)
                 updateNotification(if (bootstrapped) "Runtime active" else "Runtime starting")
             }
             ACTION_STOP -> {
@@ -216,6 +230,7 @@ class CapriRuntimeService : Service() {
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 6201
         private const val ENGINE_INTERVAL_MS = 5_000L
+        private const val EMBODIED_INTERVAL_MS = 500L
         private const val HEARTBEAT_INTERVAL_MS = 10_000L
         private const val MAX_BOOTSTRAP_ATTEMPTS = 6
         private const val MAX_BOOTSTRAP_DELAY_MS = 60_000L
