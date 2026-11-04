@@ -11,14 +11,14 @@ package dev.capri.companion
  */
 data class CapriMemorySnapshot(
     val totalPhysicalBytes: Long,
-    val availablePhysicalBytes: Long,
+    val availableSystemBytes: Long,
     val appMemoryClassMb: Int,
     val lowMemory: Boolean,
     val storageBackedExpansionMb: Int = 0
 ) {
     init {
         require(totalPhysicalBytes > 0L)
-        require(availablePhysicalBytes >= 0L)
+        require(availableSystemBytes >= 0L)
         require(appMemoryClassMb > 0)
         require(storageBackedExpansionMb >= 0)
     }
@@ -50,7 +50,7 @@ data class CapriModelLoadAssessment(
     val allowed: Boolean,
     val block: CapriModelLoadBlock,
     val estimatedPeakBytes: Long,
-    val availablePhysicalBytes: Long,
+    val availableSystemBytes: Long,
     val reserveBytes: Long,
     val safeBudgetBytes: Long,
     val storageBackedExpansionMbObserved: Int
@@ -78,7 +78,7 @@ class CapriModelResourcePolicy(
             minimumReserveBytes,
             (snapshot.totalPhysicalBytes.toDouble() * reserveFraction).toLong()
         )
-        val safeBudget = (snapshot.availablePhysicalBytes - reserve).coerceAtLeast(0L)
+        val safeBudget = (snapshot.availableSystemBytes - reserve).coerceAtLeast(0L)
         val block = when {
             footprint.estimatedPeakBytes <= 0L -> CapriModelLoadBlock.INVALID_FOOTPRINT
             snapshot.lowMemory -> CapriModelLoadBlock.OS_LOW_MEMORY
@@ -90,7 +90,7 @@ class CapriModelResourcePolicy(
             allowed = block == CapriModelLoadBlock.NONE,
             block = block,
             estimatedPeakBytes = footprint.estimatedPeakBytes,
-            availablePhysicalBytes = snapshot.availablePhysicalBytes,
+            availableSystemBytes = snapshot.availableSystemBytes,
             reserveBytes = reserve,
             safeBudgetBytes = safeBudget,
             storageBackedExpansionMbObserved = snapshot.storageBackedExpansionMb
