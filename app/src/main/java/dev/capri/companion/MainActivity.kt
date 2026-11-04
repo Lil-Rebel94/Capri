@@ -333,7 +333,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     preferenceInboxStatus.text = "There are no saved instructions to manage."
                 } else {
                     val labels = items.map { item ->
-                        val preview = item.originalText.replace("\\n", " ").take(90)
+                        val preview = item.originalText.replace("\n", " ").take(90)
                         "${item.stage} / ${item.domain} — $preview"
                     }.toTypedArray()
                     var selected = 0
