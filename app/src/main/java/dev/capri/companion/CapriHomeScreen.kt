@@ -299,7 +299,6 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         composer.addView(draftInput, LinearLayout.LayoutParams(0, dp(48), 1f))
-        composer.addView(voice, LinearLayout.LayoutParams(dp(44), dp(48)).apply { leftMargin = dp(6) })
         val local = actionButton("LOCAL", Color.rgb(28, 99, 115)) {
             val text = draftInput.text.toString().trim()
             if (text.isNotEmpty()) onLocalSend?.invoke(text)
