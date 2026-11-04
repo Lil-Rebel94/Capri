@@ -82,4 +82,4 @@ This document is the current source of truth for Capri's first home-screen desig
 - Replaced the main avatar placeholder with the anime-frame renderer and wired the secondary portrait window to the same renderer.
 - Added an asset manifest template, a validated manifest parser, unit tests for ordered frames/state fallback/path traversal rejection/version rejection, and instructions for supplying permitted character frames. The online images are referenced for visual accuracy but have not been copied into the repository.
 - **Important:** renderer plumbing is implemented; the anime frame pack is still absent. Therefore Capri does not yet visually render 1:1, and no APK build or S10 test has been performed.
-- The main and secondary portrait surfaces now share the same frame-based anime renderer. No substitute avatar is drawn when the anime art pack is missing.
+- The main and secondary portrait surfaces now share the same frame-based anime renderer; the secondary window inherits the current presentation state when opened. No substitute avatar is drawn when the anime art pack is missing.
