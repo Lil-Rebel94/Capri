@@ -35,13 +35,16 @@ internal object CapriSpeechOutput {
     @Volatile private var statusListener: ((State, String) -> Unit)? = null
     @Volatile private var loading = false
     @Volatile private var currentState = State.MISSING
+    @Volatile private var currentMessage = "Capri's original Kokoro voice engine is unloaded."
 
     fun setStatusListener(listener: ((State, String) -> Unit)?) {
         statusListener = listener
-        listener?.let { callback -> main.post { callback(currentState, statusMessage(currentState)) } }
+        listener?.let { callback -> main.post { callback(currentState, currentMessage) } }
     }
 
     fun isReady(): Boolean = engine != null && (currentState == State.READY || currentState == State.SPEAKING)
+
+    fun statusDescription(): String = currentMessage
 
     fun initialize(context: Context) {
         val app = context.applicationContext
@@ -237,6 +240,7 @@ internal object CapriSpeechOutput {
 
     private fun publish(state: State, message: String) {
         currentState = state
+        currentMessage = message
         main.post { statusListener?.invoke(state, message) }
     }
 
