@@ -24,7 +24,7 @@ The desktop Capri project's offline Kokoro voice and Android adaptation options 
 
 ## Required integration path
 
-1. **Runtime ownership:** the activity restores an engine instance for chat requests. The user-started foreground runtime now independently restores, advances, and persists the same state on its worker loop; a single shared runtime repository/state owner remains a follow-up.
+1. **Runtime ownership:** chat and the user-started foreground runtime now use one synchronized process-wide state store. Each operation restores, advances or mutates, and persists state under the same lock.
 2. **Persistence:** a versioned JSON codec now serializes the complete state, and Android restores/saves it in local preferences. No secrets or raw intimate transcripts are stored in this state.
 3. **Time advancement:** the foreground runtime advances and persists the state on its existing five-second worker cycle. Chat requests also advance it. Pausing/stopping the runtime pauses the background clock; no separate high-frequency timer was added.
 4. **Brain context:** Android now sends a compact state snapshot with each chat request. The FastAPI gateway validates the fields and adds them to Capri's system context as structured runtime data. The provider's actual behavioral use still needs live validation.
@@ -55,6 +55,6 @@ The event router—not the UI—decides whether a source is permitted and invoke
 - [ ] Avatar/HUD driven from engine state.
 - [ ] Event router and audited source permissions.
 - [x] JVM unit tests added for phase progression, recovery, duplicate-start rejection, bounded preference learning, and state settings. Tests have not yet been executed; local Android build remains outstanding.
-- [ ] S10 runtime validation.\n\nThe app advances the time-based model both when preparing a chat request and on the user-started runtime's five-second worker cycle, then persists the updated state. The activity and service currently create separate engine instances around the same preferences; a shared repository is still needed to make concurrent updates fully coordinated. Event creation, voice/prosody, and avatar/HUD synchronization remain unconnected.
+- [ ] S10 runtime validation.\n\nThe app advances the time-based model both when preparing a chat request and on the user-started runtime's five-second worker cycle. Both paths use the synchronized store, preventing in-process read/modify/write races. Event creation, voice/prosody, and avatar/HUD synchronization remain unconnected.
 
 No build, APK, or phone test is claimed by this document.
