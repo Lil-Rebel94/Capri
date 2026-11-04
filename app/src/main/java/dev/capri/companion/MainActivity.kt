@@ -37,6 +37,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var speechReady = false
     private var selectedMode = ActingMode.GLEEFUL_MISCHIEF
     private var selectedProfanityStyle = ProfanityStyle.NATURAL
+    private var selectedMoodLevel = CapriMoodLevel.WORK_FOCUS
     private lateinit var profanityStatus: TextView
     private lateinit var gatewayUrlInput: EditText
     private lateinit var gatewayTokenInput: EditText
@@ -163,6 +164,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         selectedProfanityStyle = runCatching {
             ProfanityStyle.valueOf(getPreferences(MODE_PRIVATE).getString(KEY_PROFANITY, null) ?: "")
         }.getOrDefault(ProfanityStyle.NATURAL)
+        selectedMoodLevel = CapriMoodLevel.fromBars(
+            getPreferences(MODE_PRIVATE).getInt(KEY_MOOD_LEVEL, 1)
+        )
 
         val padding = (20 * resources.displayMetrics.density).toInt()
         val content = LinearLayout(this).apply {
@@ -894,6 +898,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val payload = JSONObject()
             .put("messages", outgoing)
             .put("capri_profanity_style", selectedProfanityStyle.name)
+            .put("capri_mood_level", selectedMoodLevel.bars)
+            .put("capri_mood_label", selectedMoodLevel.label)
+            .put("capri_mood_behavior", selectedMoodLevel.behavior)
             .put("capri_memory", memoryForBrain)
         val chatUrl = CapriGatewayUrl.chat(endpoint)
         chatRequestInProgress = true
@@ -1017,6 +1024,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val REQUEST_BLE_PERMISSIONS = 4108
         const val KEY_MODE = "selected_acting_mode"
         const val KEY_PROFANITY = "selected_profanity_style"
+        const val KEY_MOOD_LEVEL = "capri_mood_level"
         const val KEY_GATEWAY_URL = "capri_brain_gateway_url"
         const val MEMORY_PREFS = "capri_local_memory"
         const val KEY_MEMORIES = "explicit_notes"
