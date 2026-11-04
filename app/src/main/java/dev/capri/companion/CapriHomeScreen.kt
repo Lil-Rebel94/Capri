@@ -498,6 +498,16 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
         }
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (childCount > 0 && getChildAt(0) === placeholder && !idleAnimator.isStarted) idleAnimator.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        idleAnimator.cancel()
+        super.onDetachedFromWindow()
+    }
+
     fun replaceAvatar(view: View) {
         idleAnimator.cancel()
         removeAllViews()
