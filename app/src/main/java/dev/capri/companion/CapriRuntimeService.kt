@@ -70,7 +70,7 @@ class CapriRuntimeService : Service() {
             if (voiceOutputReady) {
                 voiceOutput?.language = Locale.getDefault()
                 pendingVoiceReply?.let { queued ->
-                    voiceOutput?.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "capri-background-ready")
+                    speakReply(queued)
                     pendingVoiceReply = null
                 }
             }
@@ -211,16 +211,24 @@ class CapriRuntimeService : Service() {
         }.getOrElse { error ->
             "I heard you. " + (error.message ?: "My local conversation engine is not ready.")
         }
-        val speech = voiceOutput
-        if (speech != null && voiceOutputReady) {
-            speech.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "capri-background-" + System.currentTimeMillis())
-        } else {
-            pendingVoiceReply = reply
-        }
+        speakReply(reply)
         sendBroadcast(
             Intent(ACTION_VOICE_REPLY).setPackage(packageName)
                 .putExtra(EXTRA_VOICE_REPLY, reply)
         )
+    }
+
+    private fun speakReply(reply: String) {
+        val speech = voiceOutput
+        if (speech == null || !voiceOutputReady) {
+            pendingVoiceReply = reply
+            return
+        }
+        val durationGuard = (reply.length * 85L).coerceIn(8000L, 60_000L)
+        getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + durationGuard)
+            .apply()
+        speech.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "capri-background-" + System.currentTimeMillis())
     }
 
     override fun onTrimMemory(level: Int) {
