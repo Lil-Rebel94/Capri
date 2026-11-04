@@ -35,6 +35,7 @@ class CapriAvatarPreviewDialog(
     private val beforeView = CapriPreviewImageView(context)
     private val afterView = CapriPreviewImageView(context)
     private var dialog: AlertDialog? = null
+    private var synchronizedZoom = 1f
 
     fun show(): AlertDialog {
         val beforeBitmap = imageProvider.imageFor(prepared.beforeArtifact)
@@ -86,14 +87,15 @@ class CapriAvatarPreviewDialog(
             gravity = Gravity.CENTER
         }
         controls.addView(controlButton("−") {
-            if (capabilities.supportsZoom) transformBoth { it.zoomBy(0.8f) }
+            if (capabilities.supportsZoom) transformBoth(0.8f)
         })
         controls.addView(controlButton("RESET") {
+            synchronizedZoom = 1f
             beforeView.resetView()
             afterView.resetView()
         })
         controls.addView(controlButton("+") {
-            if (capabilities.supportsZoom) transformBoth { it.zoomBy(1.25f) }
+            if (capabilities.supportsZoom) transformBoth(1.25f)
         })
         root.addView(controls)
 
@@ -129,15 +131,11 @@ class CapriAvatarPreviewDialog(
         return dialog!!
     }
 
-    private fun transformBoth(change: (CapriAvatarViewportController) -> Unit) {
-        // These camera controllers describe only 2D zoom. They deliberately
-        // cannot enable orbit for a flat image.
-        val caps = prepared.session.capabilities
-        val controller = CapriAvatarViewportController(caps)
-        runCatching { change(controller) }.onSuccess {
-            beforeView.setZoom(controller.state.zoom)
-            afterView.setZoom(controller.state.zoom)
-        }
+    private fun transformBoth(factor: Float) {
+        if (!prepared.session.capabilities.supportsZoom) return
+        synchronizedZoom = (synchronizedZoom * factor).coerceIn(0.5f, 4f)
+        beforeView.setZoom(synchronizedZoom)
+        afterView.setZoom(synchronizedZoom)
     }
 
     private fun imageColumn(title: String, image: ImageView): View {
