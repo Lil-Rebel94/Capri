@@ -51,9 +51,9 @@ See [`docs/TAKEOVER_CONTROL_ARCHITECTURE.md`](docs/TAKEOVER_CONTROL_ARCHITECTURE
 
 See [`docs/NETRUNNER_TOOLKIT.md`](docs/NETRUNNER_TOOLKIT.md) for Capri's security-tool architecture: network visibility, service mapping, vulnerability assessment, protocol inspection, evidence-backed reporting, remediation, and authorized security validation. The initial Kotlin scope-policy model enforces exact host/port/time/test-class scope and requires an explicitly authorized target scope plus per-run confirmation for exploit validation. No scanner or exploit runner is implemented yet.
 
-## Hybrid AI architecture
+## Local-first AI architecture
 
-Capri is a **hybrid, server-assisted companion with local offline functionality**, not an all-local AI. The Android app already contains an HTTPS gateway client. The Python gateway now includes a native AI Horde route selected by Raven for remote inference; it requires explicit public-context confirmation and an exact approved model allowlist. The Android app is not yet wired to that route. Local notes, Android TTS, UI, and supported device tools remain endpoint capabilities. Automatic offline chat fallback, local LLM inference, encrypted durable conversation history, secure multi-device pairing, and distributed workers are not implemented yet. See [`docs/HYBRID_AI_ARCHITECTURE.md`](docs/HYBRID_AI_ARCHITECTURE.md) for the source-verified architecture, implementation matrix, and staged roadmap.
+Capri's owner-confirmed target is **local-first with optional remote assistance**. Once the on-device model runtime is integrated and validated, private chat, adult roleplay, reasoning, and memory should run locally without a server. AI Horde is an optional remote provider for explicitly approved public-context requests only; it is not required for local operation or learning. The Android chat screen is not yet wired to the dedicated AI Horde route, and the local llama.cpp/JNI runtime is not implemented. Do not treat the existing generic gateway client as proof that either inference path is operational. See [`docs/LOCAL_MODEL_RUNTIME.md`](docs/LOCAL_MODEL_RUNTIME.md) and [`docs/HYBRID_AI_ARCHITECTURE.md`](docs/HYBRID_AI_ARCHITECTURE.md) for the implementation matrix and roadmap.
 
 ## Brain gateway
 
