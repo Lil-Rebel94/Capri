@@ -1697,20 +1697,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= TRIM_MEMORY_RUNNING_CRITICAL) {
-            localModelRuntime.cancelGeneration()
-            modelImportExecutor.execute {
-                val unloaded = localModelRuntime.unloadModel()
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && ::homeScreen.isInitialized) {
-                        homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
-                        homeScreen.setConversationText(
-                            if (unloaded) "Android reported critical memory pressure. Capri unloaded her local model to protect the phone."
-                            else "Android reported critical memory pressure. Capri requested local generation cancellation."
-                        )
-                        refreshHomeStatus()
-                    }
-                }
+            val runtimeOn = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+                .getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+            if (runtimeOn) {
+                // The persistent runtime owns inference while Capri is powered on.
+                // The Activity must not unload a model underneath background speech.
+                return
             }
+            localModelRuntime.cancelGeneration()
+            modelImportExecutor.execute { localModelRuntime.unloadModel() }
         }
     }
 
