@@ -1,7 +1,8 @@
 # Free, permissive inference-server shortlist
 
-Status: research only. No account has been created, no API key has been requested,
-and no endpoint has been connected to Capri. Prices, model availability, policies,
+Status: AI Horde selected by Raven; gateway source integration is in progress.
+No account has been created, no registered API key has been requested, and no
+live inference endpoint has been activated. Prices, model availability, policies,
 and worker capacity can change. Re-check official terms immediately before use.
 
 ## Hard selection rules
