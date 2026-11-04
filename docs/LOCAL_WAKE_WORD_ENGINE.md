@@ -2,66 +2,113 @@
 
 ## Decision
 
-Replace the current always-running Android `SpeechRecognizer` loop with local keyword spotting (KWS). The first implementation candidate is **sherpa-onnx KeywordSpotter**, not a general speech-to-text model.
+Replace the always-running Android `SpeechRecognizer` loop with local keyword spotting (KWS), then local command transcription. The selected KWS implementation candidate is **sherpa-onnx KeywordSpotter**.
 
-Why:
-- KWS listens for a small approved phrase set instead of transcribing ordinary room audio.
-- sherpa-onnx provides an Android/Kotlin KWS sample using `AudioRecord`, 16 kHz mono PCM16, and 100 ms audio chunks.
-- The KWS API accepts a custom keyword stream, so Capri can listen specifically for `Capri`.
-- The runtime can keep the microphone audio on-device until the wake phrase is detected.
+The intended privacy boundary is strict:
 
-Upstream references:
-- KWS documentation: https://k2-fsa.github.io/sherpa/onnx/kws/index.html
-- Android documentation: https://k2-fsa.github.io/sherpa/onnx/android/index.html
-- Android KWS sample: https://github.com/k2-fsa/sherpa-onnx/tree/master/android/SherpaOnnxKws
-- Current upstream release: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.1
+- Before the wake phrase: microphone samples stay in a short-lived in-memory processing buffer. No ASR, audio files, audio logs, network requests, or gateway traffic.
+- After a confirmed wake phrase: capture only the command window, transcribe it locally, erase audio buffers, and pass text to Capri's existing local conversation path.
+- No cloud speech recognition fallback. If local command ASR is unavailable, show a clear failure instead of sending audio to a provider.
 
-## Candidate model
+## Pinned upstream implementation
 
-Start evaluation with:
-` sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20 `
+- Project: https://github.com/k2-fsa/sherpa-onnx
+- Release: **v2.0.1**
+- Immutable release commit: `af2d8d81dbfa61c4cea4c568da78f3982edca005`
+- License: Apache-2.0 (retain the upstream license and notices).
+- Kotlin KWS API: `KeywordSpotter`, `KeywordSpotterConfig`, `OnlineStream`.
+- Official Android KWS sample: `android/SherpaOnnxKws` at the pinned release.
+- Official KWS docs: https://k2-fsa.github.io/sherpa/onnx/kws/index.html
 
-It supports English and Chinese, and the upstream model package contains an int8 encoder option. The published package is about 38 MB with multiple model variants; the int8 encoder is about 4.4 MB, decoder about 743 KB, int8 joiner about 85 KB, and tokens about 1.9 KB. These figures are model-file sizes, not total runtime memory.
+The pinned Android sample confirms the processing contract: `AudioRecord`, 16 kHz mono PCM16, 100 ms chunks (1,600 samples), conversion to float samples in [-1, 1], `acceptWaveform`, then decode while `isReady(stream)`. After a non-empty keyword result, call `reset(stream)` immediately. Release both the stream and spotter on shutdown.
 
-Prefer the chunk-16 int8 encoder path initially. Upstream documents chunk-16 at about 320 ms and chunk-8 at about 160 ms, with the lower-latency model potentially trading accuracy. Use one inference thread for the first S10 profile; measure actual CPU, memory, heat, and idle battery before changing that.
+The Kotlin API supports file-backed model configuration as well as AssetManager-backed configuration. Capri should use verified model files in its app-private directory rather than bundling the full multi-ABI demo app or copying its Activity/UI code.
 
-The keyword file must be generated from the model's own tokens/lexicon with the upstream `sherpa-onnx-cli text2token` tool. Do not hand-write token pieces. The configured visible wake phrase should be `Capri`; test natural pronunciations, distance, room noise, TV/music, and false activations before choosing a trigger threshold.
+## KWS model candidate
 
-**License gate:** sherpa-onnx code is Apache-2.0. The selected model's own license and redistribution terms still need independent verification before Capri bundles or redistributes its weights. Do not assume the code license covers model weights.
+First candidate: `sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20`.
+
+Why this candidate:
+- It supports English and Chinese and uses open-vocabulary keyword decoding.
+- The model's ModelScope source repository identifies Apache-2.0; a sherpa-onnx maintainer explicitly confirmed that the zh-en KWS model uses Apache-2.0 in issue #3802.
+- The model documentation describes chunk-16 as approximately 320 ms and chunk-8 as approximately 160 ms; lower latency may reduce accuracy.
+
+Model source and documentation:
+- ModelScope: https://www.modelscope.cn/models/pkufool/icefall-kws-zipformer-zh-en-3M-2025-12-20
+- Upstream model guide: https://k2-fsa.github.io/sherpa/onnx/kws/pretrained_models/index.html
+- License clarification: https://github.com/k2-fsa/sherpa-onnx/issues/3802
+
+Start with chunk-16 and the int8 encoder/joiner plus fp32 decoder. Published model-file sizes are approximately:
+- int8 encoder: 4.4 MB
+- decoder: 743 KB
+- int8 joiner: 85 KB
+- tokens: 1.9 KB
+- English phone lexicon (`en.phone`), needed when compiling the custom keyword: about 3.2 MB
+
+These are individual model/resource file sizes, not total native runtime memory or final APK impact. Do not bundle every model variant or test WAV.
+
+The raw keyword source should contain the human-readable phrase and label, e.g. `CAPRI @CAPRI`. Generate the token sequence with the upstream tool, using the model's own files:
+```bash
+sherpa-onnx-cli text2token \
+  --tokens <model-dir>/tokens.txt \
+  --tokens-type phone+ppinyin \
+  --lexicon <model-dir>/en.phone \
+  keywords_raw.txt keywords.txt
+```
+Never hand-author the token pieces. Confirm the exact model archive and lexicon provenance, retain the model's Apache-2.0 attribution, and include applicable notices before packaging or redistribution.
+
+## Android packaging decision
+
+The official v2.0.1 Android AAR release asset is 47.2 MB and contains native libraries for multiple ABIs. Capri currently filters native packaging to `arm64-v8a`.
+
+Do not add the AAR blindly and do not vendor binaries yet. Before integration:
+1. Inspect the official AAR's contents and native-library ABI list.
+2. Confirm the JNI library name and Kotlin API match the pinned release.
+3. Check whether Capri's ABI filter excludes unused native libraries from the final APK.
+4. Record the final APK size delta from a build performed only with explicit owner permission.
+5. Preserve the llama.cpp CMake/JNI target as a separate native dependency; do not merge or overwrite its native libraries.
+6. Retain exact Apache-2.0 license and notice files for the framework and model artifacts.
+
+The AAR's 47.2 MB download size is not the same as the final arm64 APK size. No size claim should be made until an actual build is authorized and measured.
 
 ## Runtime design
 
-1. Capri Power On starts the existing owner-visible runtime and microphone foreground service.
-2. The microphone service opens one `AudioRecord` stream at 16 kHz, mono, PCM16.
-3. A dedicated single-thread worker feeds bounded 100 ms chunks into sherpa-onnx KWS. Audio is processed in memory only; do not write ambient audio to files or logs.
-4. While waiting for `Capri`, do not start a general ASR engine, upload audio, or send ambient audio to the gateway.
-5. On a confirmed wake hit, reset the KWS stream and enter the existing short command-capture phase.
-6. Keep a short in-memory pre-roll/ring buffer around the detection boundary so the transition does not unnecessarily clip the first command words. Bound it tightly and clear it after the command is consumed or the session is cancelled.
-7. Transcribe the command locally if a supported on-device streaming ASR path is integrated. Do not silently route microphone audio to a cloud recognizer. If local command transcription is not ready, make that limitation visible rather than quietly switching providers.
-8. Submit the resulting text through the existing background conversation executor. Reuse the normal encrypted chat history and existing local model selection/approval checks.
-9. Keep the TTS echo guard. Pause or gate KWS during Capri's own speech, then reset its stream before resuming.
-10. Power Off must stop AudioRecord, release the KWS stream/spotter, clear pre-roll and pending command state, and stop both microphone and runtime services.
+1. Capri Power On starts the owner-visible runtime and requests the microphone foreground service.
+2. The service opens exactly one `AudioRecord` stream at 16 kHz, mono, PCM16.
+3. A dedicated worker feeds bounded 100 ms chunks into one KWS stream. Convert samples to float and decode until the stream is no longer ready.
+4. Ambient audio is never written to disk, logged, uploaded, or sent to the gateway.
+5. On a confirmed `Capri` result, immediately reset the KWS stream and transition into a bounded command-capture state.
+6. Keep only a small, fixed-duration in-memory pre-roll around the wake boundary. Clear it after the command is consumed, cancelled, or timed out.
+7. Use local VAD/endpointing to finish the command after the requested 2–5 seconds of silence. Provider silence extras are not suitable for the offline design.
+8. Transcribe the captured command with a separately selected and owner-approved local ASR model. Do not silently switch to Android SpeechRecognizer, Google services, or cloud ASR.
+9. Erase PCM buffers promptly after transcription; only the resulting text enters the normal conversation path.
+10. Reuse the existing encrypted chat history, local model approval checks, and background conversation executor.
+11. Gate KWS during Capri TTS, then reset its stream before resuming.
+12. Power Off stops AudioRecord, releases the KWS stream and spotter, cancels ASR, clears all audio/pre-roll/command state, and stops both microphone and runtime services.
 
-## Integration and packaging constraints
+## Implementation safeguards
 
-- Capri currently filters native packaging to `arm64-v8a`. Keep that restriction unless a supported target requires another ABI.
-- Upstream v2.0.1 publishes a large multi-ABI Android AAR and a separate Android native-library archive. Do not add the full AAR blindly: inspect its ABI contents and final APK impact first.
-- Pin the sherpa-onnx version and source commit. Do not depend on a floating `master` build.
-- Keep the library's Apache-2.0 notices and include the exact third-party license text.
-- Do not commit downloaded ONNX model weights or prebuilt native binaries without an explicit size, license, provenance, and integrity decision. Prefer a verified, owner-initiated model download into Capri's private files directory if the app can validate hashes and safely recover from partial downloads.
-- The existing llama.cpp CMake target and JNI runtime must remain isolated; do not combine sherpa-onnx native libraries into the llama.cpp target or change local LLM inference as part of the wake-word migration.
+- One owner-visible microphone foreground service owns AudioRecord. Never run SpeechRecognizer and AudioRecord concurrently.
+- All native KWS calls are serialized on one worker thread. Service shutdown signals cancellation, interrupts/joins the worker safely, then releases stream, spotter, and AudioRecord exactly once.
+- Handle AudioRecord initialization errors, `ERROR_DEAD_OBJECT`, zero/negative reads, permission revocation, audio focus/device interruptions, and runtime exceptions without spinning or leaking the microphone.
+- Use a bounded ring buffer and fixed maximum command duration. Never accumulate unbounded PCM.
+- Treat a KWS hit as a wake signal only. It is not owner approval, a command authorization, or roleplay consent.
+- Keep the existing SpeechRecognizer implementation until the local KWS + local ASR path has passed acceptance checks. Do not advertise offline wake recognition before that.
 
 ## Acceptance checks before replacing the current recognizer
 
-- KWS detects `Capri` with an acceptable false-accept and false-reject rate across normal room conditions.
-- It does not repeatedly trigger on Capri's TTS, TV dialogue, or common similar-sounding words.
-- No audio is written to disk, logged, or transmitted while waiting for the wake phrase.
-- The command-capture transition preserves the first words after the wake phrase and honors the owner's 2–5 second silence expectation.
-- The foreground notification accurately reports KWS readiness, not merely that a microphone permission/service exists.
-- Power Off and Android service teardown always release the microphone and native model.
-- Long-duration S10 tests measure battery drain, thermal behavior, memory pressure, CPU load, false activations, and recovery after interruption.
-- The current `SpeechRecognizer` path is not removed until the KWS + command pipeline has passed those checks.
+- Detects `Capri` reliably at different distances, natural pronunciations, room noise, TV/music, and quiet speech.
+- False accepts and false rejects are measured; threshold is selected from test data, not guessed.
+- Capri TTS does not retrigger itself.
+- No ambient audio is stored, logged, or transmitted while waiting.
+- First command words are preserved across the wake-to-command transition.
+- Local VAD/endpointing respects the 2–5 second silence target without chopping normal pauses.
+- Local ASR works with network disabled and never falls back to a provider.
+- Notification distinguishes microphone active, KWS model ready, and command capture; microphone permission alone must not be reported as KWS readiness.
+- Power Off and service teardown release all audio/native resources.
+- Long-duration target-phone tests measure CPU, memory, thermal behavior, idle battery drain, latency, false activations, and recovery after interruption.
+- The existing recognizer is removed only after all checks pass.
 
 ## Current status
 
-Research and architecture only. No sherpa-onnx dependency, native library, model weights, or microphone pipeline has been added to Capri yet. No APK build, automated test, GitHub Actions run, or device test was performed.
+Research and architecture only. No sherpa-onnx dependency, native library, model weights, keyword file, AudioRecord pipeline, or local ASR pipeline has been added. The existing Android SpeechRecognizer loop remains active in source. No APK build, automated test, GitHub Actions run, install, or target-phone test was performed.
