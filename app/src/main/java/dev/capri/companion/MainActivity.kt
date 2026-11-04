@@ -1393,16 +1393,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
         val token = gatewayTokenInput.text.toString()
         if (!endpoint.startsWith("https://", ignoreCase = true) || token.isBlank()) { initiativeStatus.text = "Connect the HTTPS brain gateway and enter its session token first."; return }
-        val outgoing = JSONArray()
-        chatMessages.takeLast(12).forEach { outgoing.put(JSONObject(it.toString())) }
-        val savedMemory = readMemories()
-        if (savedMemory == null) { initiativeStatus.text = "Saved memories could not be decrypted. Nothing was sent."; return }
-        val memoryForBrain = JSONArray()
-        for (index in 0 until savedMemory.length()) {
-            val note = savedMemory.optJSONObject(index)?.optString("text").orEmpty().trim()
-            if (note.isNotEmpty()) memoryForBrain.put(note.take(1000))
-        }
-        val payload = JSONObject().put("messages", outgoing).put("capri_memory", memoryForBrain)
+        // Conversation starters are generated from a generic prompt only.
+        // Do not export private chat history or saved local memory to the provider.
+        val outgoing = JSONArray().put(
+            JSONObject()
+                .put("role", "user")
+                .put("content", "Suggest one brief, thoughtful conversation starter. Do not assume personal facts about the owner.")
+        )
+        val payload = JSONObject().put("messages", outgoing)
         if (!initiativeRequestInProgress.compareAndSet(false, true)) {
             initiativeStatus.text = "Capri is already checking for a conversation starter."
             return
