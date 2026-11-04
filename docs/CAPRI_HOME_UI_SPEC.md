@@ -121,3 +121,16 @@ This document is the current source of truth for Capri's first home-screen desig
 - Previewing must not mutate the live avatar. The preview is launched from the normal chat customization conversation, not from a second chat composer.
 - Detailed behavior and suggested implementation contracts are specified in `docs/CAPRI_AVATAR_CHANGE_PREVIEW_SPEC.md`.
 - This is a newly recorded requirement, not an implemented feature. Current renderer is frame-based 2D; before/after snapshots, preview rendering, viewport controls, approval UI, verified apply, and rollback remain outstanding.
+
+
+## Appearance-mode renderer integration — 2026-11-04
+
+- Upgraded the avatar asset manifest to version 2 while retaining version 1 compatibility.
+- The manifest now supports independent NORMAL, MAID, CAT, and NSFW frame packs, each with its own IDLE/LISTENING/THINKING/SPEAKING/REACTING sequences.
+- Connected the home-screen appearance selector to the frame renderer. The secondary portrait inherits the selected mode as well.
+- A missing outfit pack never silently falls back to NORMAL art. The renderer displays an explicit mode-specific missing-art state instead.
+- Added parser tests for ordered frames, per-mode state fallback, missing-mode isolation, path traversal rejection, and unsupported versions.
+- The repository's current manifest contains empty mode slots. No Capri art has been bundled, so changing the mode changes the selected renderer pack and missing-art status, not the visible character yet.
+- The before/after dialog now fits source images inside each viewport before applying user zoom/pan. Pinch and drag changes synchronize across both panes only when the renderer reports synchronized comparison support. Toolbar zoom is disabled when synchronized comparison is unavailable.
+- The dialog explicitly reports that orbit controls are not wired; it does not imply that 360-degree rotation is currently available.
+- No build, unit test run, GitHub Actions workflow, APK generation, or S10 installation was performed in this work session.
