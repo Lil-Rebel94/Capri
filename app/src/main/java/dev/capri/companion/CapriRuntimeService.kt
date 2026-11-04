@@ -153,21 +153,9 @@ class CapriRuntimeService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    /**
-     * Advances Capri's persisted synthetic body state on the runtime worker.
-     * This runs only while the user-started runtime is active; pausing/stopping
-     * the runtime also pauses this clock. Chat can still advance the same state.
-     */
+    /** Advance the same synchronized state store used by chat. */
     private fun advanceEmbodiedExperience() {
-        val preferences = getSharedPreferences(EMBODIED_PREFS, MODE_PRIVATE)
-        val saved = preferences.getString(KEY_EMBODIED_STATE, null)
-        val restored = saved?.let(CapriEmbodiedExperienceCodec::decode)
-            ?: CapriEmbodiedExperienceState()
-        val engine = CapriEmbodiedExperience(restored)
-        val advanced = engine.advance(System.currentTimeMillis())
-        preferences.edit()
-            .putString(KEY_EMBODIED_STATE, CapriEmbodiedExperienceCodec.encode(advanced))
-            .apply()
+        CapriEmbodiedExperienceStore.advance(applicationContext)
     }
 
     private fun createChannel() {
@@ -220,8 +208,6 @@ class CapriRuntimeService : Service() {
         const val ACTION_RESUME = "dev.capri.companion.runtime.RESUME"
         const val ACTION_STOP = "dev.capri.companion.runtime.STOP"
         private const val RUNTIME_PREFS = "capri_runtime_state"
-        private const val EMBODIED_PREFS = "capri_local_memory"
-        private const val KEY_EMBODIED_STATE = "capri_embodied_experience_state_v1"
         private const val KEY_PAUSED = "runtime_paused"
         const val KEY_ACTIVE = "runtime_active"
         const val KEY_BOOTSTRAPPED = "runtime_bootstrapped"
