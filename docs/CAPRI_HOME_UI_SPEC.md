@@ -57,7 +57,7 @@ This document is the current source of truth for Capri's first home-screen desig
 - Added a read-only runtime snapshot model. Missing or stale running-state data is treated as unknown rather than displayed as online; a paused service remains visibly paused.
 - The first native HUD home screen is now wired into `MainActivity`: central replaceable avatar surface, five selectable LIBIDO bars, bottom composer, compact status-window launcher, and an overflow entry to preserved advanced controls.
 - The status window reads the persisted runtime snapshot and saved gateway configuration. It does not claim a live brain connection merely because an address is saved.
-- The current central avatar surface is still a visual placeholder. Capri's controllable 2D/2.5D renderer and expressive animation states remain outstanding, as does on-device validation.
+- The central avatar surface now uses a frame-based anime renderer that loads Capri-specific animation sequences from the app asset manifest. The actual character frames are not bundled yet, so the renderer displays an explicit missing-assets state rather than substituting a generic avatar. 1:1 visual fidelity and on-device validation remain outstanding.
 - No CI workflow was run for these changes.
 
 ## Follow-up implementation — runtime and connection truthfulness
@@ -74,3 +74,11 @@ This document is the current source of truth for Capri's first home-screen desig
 - The current HUD surface consumes presentation frames and reflects input focus, brain-request thinking, and device TTS speech start/completion.
 - Unit tests cover the state sequence and expression intensity clamping.
 - This is the control/presentation contract only. The actual animated 2D/2.5D character renderer, assets, expression rig, and Capri-originated reaction decisions are not implemented yet.
+
+## Anime character-accuracy implementation — 2026-11-04
+- Inspected multiple Capri-specific reference frames from Cyberpunk: Edgerunners 2 and recorded the actual design in `docs/CAPRI_ANIME_VISUAL_REFERENCE.md`.
+- Locked the character identity: angular black construct, neon-green mask, oversized blue/cyan circular eyes, jagged white grin, red/hot-pink shards and particle field, violet edge accents, and fragmented red/green geometry. Capri must not be redrawn as a generic human anime girl or confused with Lucy.
+- Added `CapriAnimeAvatarView`, a frame-sequence renderer driven by Capri's existing presentation states. It loads ordered PNG frames from `app/src/main/assets/capri/avatar/manifest.json`, uses IDLE frames as fallback, and pauses its animation callback when detached.
+- Replaced the main avatar placeholder with the anime-frame renderer and wired the secondary portrait window to the same renderer.
+- Added an asset manifest template and instructions for supplying permitted character frames. The online images are referenced for visual accuracy but have not been copied into the repository.
+- **Important:** renderer plumbing is implemented; the anime frame pack is still absent. Therefore Capri does not yet visually render 1:1, and no APK build or S10 test has been performed.
