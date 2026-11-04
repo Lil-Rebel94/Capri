@@ -277,3 +277,12 @@ The repository now contains an offline CMake project, a small JNI bridge, and a 
 - `app/src/main/java/dev/capri/companion/CapriLocalInferenceRuntime.kt`
 
 This is deliberately an **unavailable placeholder**, not llama.cpp. It exposes an ABI/status boundary and returns an explicit unavailable state; it cannot load a GGUF, tokenize, generate, stream, cancel inference, or use tools. No third-party source is fetched. CMake is not yet wired into Gradle, so the native library is not packaged or called by the app. The next implementation step is to pin and review a llama.cpp revision, integrate its Android NDK build, then implement model load/generate/cancel/unload behind this boundary. No native compilation has been attempted.
+
+
+## Pinned llama.cpp integration target
+
+The integration research now resolves upstream llama.cpp release `v0.8.0` to full commit `8642541b255bfb5dc39cd351a178be09013a55d6` (2026-10-28). The upstream project license at that revision is MIT; its annotated release tag is reported unsigned, so integration must pin the full commit SHA rather than trust a movable tag. The upstream Android guide documents an NDK ARM64 build and an Android Studio chat example with GGUF metadata reading, model loading, and Kotlin token streaming.
+
+The app currently declares minSdk 26, while the upstream NDK example targets Android API 28. Resolve that compatibility mismatch before enabling Gradle `externalNativeBuild`; do not ship a library with a higher minimum API than the app advertises. Initial integration should remain CPU-only and omit optional acceleration/backends. The complete pin, license, planned build constraints, JNI lifecycle contract, and integration checklist are recorded in `docs/LLAMA_CPP_INTEGRATION_DECISION.md`.
+
+This is a source/research milestone only. Upstream code has not been added, CMake is not wired to Gradle, and no native build or inference has been performed.
