@@ -118,7 +118,7 @@ Initial profile is only a hypothesis: Gemmasutra Mini 2B v1 ARM Q4_0 (approximat
 - Local and AI Horde routes are separate; no automatic fallback is implemented.
 - S10 performance/thermal validation: not performed.
 
-Architecture is planned; do not report local NSFW chat as operational until the runtime is integrated and a candidate passes the acceptance gate.
+The local runtime and offline chat are now source-integrated, but remain unbuilt and untested. Do not report local NSFW chat as operational until a controlled build succeeds and a candidate passes the acceptance gate.
 
 
 ## Android privacy boundary — current source state
@@ -142,10 +142,7 @@ slot. There is no automatic fallback. This route wiring is source-level only:
 no deployed gateway, approved model, live AI Horde inference, or end-to-end
 request has been verified.
 
-The Android Gradle module currently has no `externalNativeBuild`/CMake
-configuration and no `src/main/cpp` native runtime. The native build, JNI
-lifecycle, model import, local-versus-remote router, and local chat UI integration
-remain outstanding.
+The Android Gradle module now wires `externalNativeBuild` to the pinned llama.cpp core. The JNI layer supports CPU model load/unload, chat-template formatting, token generation, and cancellation. The offline chat UI is source-wired and keeps its route separate from AI Horde. The custom NDK build path has not been compiled or verified.
 
 ## Minimum adult-fiction evaluation set
 
@@ -233,13 +230,7 @@ remote provider for explicitly approved public-context tasks; it is not needed
 for local chat, memory, or routine operation. No automatic local-to-remote
 fallback is allowed.
 
-The current Android chat screen still has no local inference runtime. Until
-that runtime is implemented, remote chat is a separate, clearly labeled path:
-the owner must freshly confirm that the current conversation is public and
-non-sensitive for each request. The remote chat payload must not contain
-`capri_memory` or saved local notes. Conversation messages are still included,
-so the owner must review the conversation itself before confirming. The
-confirmation is one-request only and defaults off.
+The Android chat screen now has separate local-offline and AI Horde paths. Local chat requires an owner-approved model loaded in the native runtime; its messages are processed on-device and are not sent to AI Horde. Remote chat remains a separate, clearly labeled path: the owner must freshly confirm that the current conversation is public and non-sensitive for each request. The remote payload must not contain `capri_memory` or saved local notes. Conversation messages are still included, so the owner must review the conversation itself before confirming. Consent is one-request only and defaults off.
 The optional conversation-starter request is also context-free: it sends a generic prompt only, not recent chat history or saved memory.
 
 Local learning means retaining and organizing explicitly permitted local
@@ -248,11 +239,7 @@ It does not imply automatic model-weight training or permission to modify
 Capri's code, settings, identity, or capabilities. Such upgrades remain
 owner-approved operations.
 
-**Current implementation checkpoint:** a one-request remote-chat consent gate
-and payload-level omission of saved local memory are implemented in Android
-source. The local llama.cpp/JNI runtime and local chat routing remain
-unimplemented. Tests for the consent policy are authored but have not been
-run; no APK build or physical-device validation has been performed.
+**Current implementation checkpoint:** the remote one-request consent gate remains in place. The native llama.cpp CPU runtime, hash-verified model loading, synchronous generation/cancellation, and separate offline chat UI are now source-wired. The local path does not fall back to AI Horde. Tests are authored but have not been run; no APK build or physical-device validation has been performed.
 
 
 ## Owner-driven GGUF import (initial Android utility)
@@ -269,24 +256,20 @@ The importer:
 **Integration status:** the Activity now exposes an owner-triggered Android document picker and imports the selected file on a worker thread into app-private storage, then displays its SHA-256. There is still no model catalogue/selection state or llama.cpp runtime. The import path has not been compiled or tested. Importing a file does not approve its model, prove its license, or make local inference operational.
 
 
-## Native runtime boundary scaffold
+## Native llama.cpp runtime and offline chat
 
-The repository now contains an offline CMake project, a small JNI bridge, and a Kotlin status wrapper for the future local inference engine:
-- `app/src/main/cpp/CMakeLists.txt`
-- `app/src/main/cpp/capri_local_runtime.cpp`
-- `app/src/main/java/dev/capri/companion/CapriLocalInferenceRuntime.kt`
+The app's Gradle module now wires `externalNativeBuild` to a CMake FetchContent declaration pinned to llama.cpp commit `8642541b255bfb5dc39cd351a178be09013a55d6`. The CMake configuration builds the core CPU-only for `arm64-v8a`; it disables tools, tests, examples, server, common utilities, optional accelerator backends, OpenSSL, and OpenMP. The build fetches source only when a developer configures/builds; it does not download model weights.
 
-This is deliberately an **unavailable placeholder**, not llama.cpp. It exposes an ABI/status boundary and returns an explicit unavailable state; it cannot load a GGUF, tokenize, generate, stream, cancel inference, or use tools. No third-party source is fetched. CMake is not yet wired into Gradle, so the native library is not packaged or called by the app. The next implementation step is to pin and review a llama.cpp revision, integrate its Android NDK build, then implement model load/generate/cancel/unload behind this boundary. No native compilation has been attempted.
+The JNI layer initializes the backend, loads only a catalogue-approved model whose SHA-256 is rechecked, creates a bounded CPU context, formats messages using the model's embedded chat template, tokenizes and generates up to 256 tokens, supports cancellation via llama.cpp's CPU abort callback, and unloads native resources. The Activity now has a distinct offline chat route and a stop control. It returns the completed answer rather than streaming tokens. Local failures never trigger AI Horde fallback.
+
+The source integration is not yet compiled or tested. Do not claim runtime functionality until the NDK build, APK packaging, controlled model load, generation, cancellation, and unload tests pass.
 
 
 ## Pinned llama.cpp integration target
 
-The integration research now resolves upstream llama.cpp release `v0.8.0` to full commit `8642541b255bfb5dc39cd351a178be09013a55d6` (2026-10-28). The upstream project license at that revision is MIT; its annotated release tag is reported unsigned, so integration must pin the full commit SHA rather than trust a movable tag. The upstream Android guide documents an NDK ARM64 build and an Android Studio chat example with GGUF metadata reading, model loading, and Kotlin token streaming.
+The selected upstream llama.cpp release is `v0.8.0`, resolved to commit `8642541b255bfb5dc39cd351a178be09013a55d6` (2026-10-28). The upstream project license at that revision is MIT; its annotated release tag is reported unsigned, so the build pins the full commit SHA. The Android guide documents an NDK ARM64 build. The upstream Android Studio sample library requires API 33, so Capri uses its own minimal core/JNI integration instead to keep the S10 (Android 12/API 31) eligible. Capri now declares minSdk 28 and CMake 3.22.1; the custom NDK build remains unverified.
 
-The app currently declares minSdk 26, while the upstream NDK example targets Android API 28. Resolve that compatibility mismatch before enabling Gradle `externalNativeBuild`; do not ship a library with a higher minimum API than the app advertises. Initial integration should remain CPU-only and omit optional acceleration/backends. The complete pin, license, planned build constraints, JNI lifecycle contract, and integration checklist are recorded in `docs/LLAMA_CPP_INTEGRATION_DECISION.md`.
-
-This is a source/research milestone only. Upstream code has not been added, CMake is not wired to Gradle, and no native build or inference has been performed.
-
+The full pin, license, custom build constraints, JNI lifecycle contract, and integration checklist are recorded in `docs/LLAMA_CPP_INTEGRATION_DECISION.md`.
 
 ## GGUF inspection and owner-reviewed model catalogue
 
