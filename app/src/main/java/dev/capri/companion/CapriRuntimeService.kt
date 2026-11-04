@@ -254,10 +254,6 @@ class CapriRuntimeService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val open = PendingIntent.getActivity(
-            this, 6210, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
         val powerOff = PendingIntent.getService(
             this, 6211, Intent(this, CapriRuntimeService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -273,7 +269,6 @@ class CapriRuntimeService : Service() {
         return builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Capri runtime is on")
             .setContentText("Wake-word listening: " + (if (micActive) "active" else "not active") + ". $gatewayStatus. Cloud worker: $workerStatus.")
-            .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
             .build()
