@@ -8,6 +8,9 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.os.Binder
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -28,6 +31,19 @@ class CapriRuntimeService : Service() {
 
     @Volatile private var isRuntimeAlive = false
     private val runtimeBinder = RuntimeBinder()
+    private var speechReceiverRegistered = false
+    private val spokenCommandReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != CapriListeningService.ACTION_TRANSCRIPT ||
+                !intent.getBooleanExtra(CapriListeningService.EXTRA_WAKE_DETECTED, false)) return
+            val command = intent.getStringExtra(CapriListeningService.EXTRA_TRANSCRIPT)?.trim().orEmpty()
+            val capturedAt = intent.getLongExtra(CapriListeningService.EXTRA_CAPTURED_AT, 0L)
+            if (command.isBlank() || capturedAt <= 0L ||
+                System.currentTimeMillis() - capturedAt !in 0L..30_000L) return
+            if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_DESIRED_ON, false)) return
+            handleBackgroundVoiceCommand(command)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder = runtimeBinder
 
@@ -41,6 +57,14 @@ class CapriRuntimeService : Service() {
         super.onCreate()
         isRuntimeAlive = true
         createNotificationChannel()
+        val speechFilter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(spokenCommandReceiver, speechFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(spokenCommandReceiver, speechFilter)
+        }
+        speechReceiverRegistered = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
