@@ -42,7 +42,7 @@ class CapriListeningService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopping = true
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
+            setListeningActive(false)
             mainHandler.removeCallbacksAndMessages(null)
             stopListening()
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -63,7 +63,7 @@ class CapriListeningService : Service() {
             return START_NOT_STICKY
         }
         startForeground(NOTIFICATION_ID, notification())
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, true).apply()
+        setListeningActive(true)
         startRecognition()
         return START_STICKY
     }
@@ -166,7 +166,7 @@ class CapriListeningService : Service() {
                 engine.startListening(request)
             } catch (_: SecurityException) {
                 stopping = true
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
+                setListeningActive(false)
                 engine.destroy()
                 recognizer = null
                 stopSelf()
@@ -178,6 +178,11 @@ class CapriListeningService : Service() {
                 scheduleRecognitionRestart(delay)
             }
         }
+    }
+
+    private fun setListeningActive(active: Boolean) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, active).apply()
+        sendBroadcast(Intent(CapriRuntimeService.ACTION_LISTENING_STATE_CHANGED).setPackage(packageName))
     }
 
     private fun stopListening() {
@@ -192,7 +197,7 @@ class CapriListeningService : Service() {
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Capri listening", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Visible status and stop control for Capri's microphone session."
+                    description = "Visible status for Capri microphone; use master power control to stop."
                 }
             )
         }
@@ -214,7 +219,7 @@ class CapriListeningService : Service() {
 
     override fun onDestroy() {
         stopping = true
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
+        setListeningActive(false)
         mainHandler.removeCallbacksAndMessages(null)
         awaitingWakeCommand = false
         wakeWindowTimeout = null
