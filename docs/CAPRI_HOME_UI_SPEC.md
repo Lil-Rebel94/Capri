@@ -55,5 +55,7 @@ This document is the current source of truth for Capri's first home-screen desig
 - Added unit coverage for the five-level mapping, clamping, and the explicit-only spicy initiation rule.
 - The foreground runtime now persists its last reported state, pause flag, bootstrap readiness, status text, and update timestamp for a future live HUD panel.
 - Added a read-only runtime snapshot model. Missing or stale running-state data is treated as unknown rather than displayed as online; a paused service remains visibly paused.
-- The polished home screen, avatar renderer/control runtime, secondary status pop-up, and on-device validation are still outstanding.
+- The first native HUD home screen is now wired into `MainActivity`: central replaceable avatar surface, five selectable LIBIDO bars, bottom composer, compact status-window launcher, and an overflow entry to preserved advanced controls.
+- The status window reads the persisted runtime snapshot and saved gateway configuration. It does not claim a live brain connection merely because an address is saved.
+- The current central avatar surface is still a visual placeholder. Capri's controllable 2D/2.5D renderer and expressive animation states remain outstanding, as does on-device validation.
 - No CI workflow was run for these changes.
