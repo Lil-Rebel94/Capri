@@ -43,7 +43,8 @@ The Kotlin API exposes `OfflineTts`, `OfflineTtsKokoroModelConfig`, `GenerationC
 
 - Voice identity and desktop preset values are identified from source.
 - Speaker 53 still requires validation against the exact model's reported speaker count.
-- A source-only `CapriVoicePackImporter` now verifies the exact desktop archive size and SHA-256, copies the verified archive before extraction to avoid source-stream changes, extracts only model/eSpeak assets into app-private staging, rejects unsafe paths, enforces size limits, and atomically activates the imported pack. It is not yet connected to the Android document picker.
+- `CapriVoicePackImporter` verifies the exact desktop archive size and SHA-256, copies the verified archive before extraction to avoid source-stream changes, extracts only model/eSpeak assets into app-private staging, rejects unsafe paths, enforces size limits, and atomically activates the imported pack.
+- The home status panel now has a VOICE entry. Its owner-triggered manager opens Android's document picker, imports the selected official ZIP on a worker thread, and displays verification/install status. The app records the verified archive hash and extraction totals locally. Import is never automatic and does not download anything.
 - The Android app still uses Android `TextToSpeech` in foreground and background; it does not yet run Kokoro.
-- No sherpa-onnx Android AAR, Kokoro model assets, or shared speech-output adapter has been added.
+- No sherpa-onnx Android AAR, Kokoro model assets, or shared speech-output adapter has been added. The current foreground and background speech paths still use Android system TTS.
 - No model has been downloaded, and no build, test, or Android device verification has been performed.
