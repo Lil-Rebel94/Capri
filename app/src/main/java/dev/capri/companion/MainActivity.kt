@@ -1753,6 +1753,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             homeScreen.setConversationText(chatStatus.text.toString())
             return
         }
+        if (runtimeStatus.modelLoaded) {
+            val stillApproved = runCatching {
+                localModelRegistry.records().any {
+                    it.approved && it.fileName == loadedFile &&
+                        it.sha256.equals(loadedHash, ignoreCase = true)
+                }
+            }.getOrDefault(false)
+            if (!stillApproved) {
+                chatStatus.text = "The loaded model no longer has a valid owner approval. Unload it and review the model again before chatting. No request was sent."
+                homeScreen.setConversationText(chatStatus.text.toString())
+                return
+            }
+        }
         if (!runtimeStatus.available || !runtimeStatus.modelLoaded) {
             chatStatus.text = runtimeStatus.message + " Import, review, approve, and load a GGUF model when the native engine is available. No remote fallback was attempted."
             homeScreen.setConversationText(chatStatus.text.toString())
@@ -1955,6 +1968,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         localModelReviewStatus.text = "Revoking approval…"
         modelImportExecutor.execute {
             val revoked = runCatching {
+                val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+                val loadedFile = runtimePrefs.getString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE, null)
+                val loadedHash = runtimePrefs.getString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA, null)
+                val revokingLoadedModel = loadedFile == imported.file.name &&
+                    loadedHash.equals(imported.sha256, ignoreCase = true) &&
+                    localModelRuntime.status().modelLoaded
+                if (revokingLoadedModel) {
+                    localModelRuntime.cancelGeneration()
+                    check(localModelRuntime.unloadModel()) {
+                        "The model approval cannot be revoked until its loaded runtime has been safely unloaded."
+                    }
+                    runtimePrefs.edit()
+                        .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE)
+                        .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA)
+                        .apply()
+                }
                 localModelRegistry.revoke(imported.file.name, imported.sha256)
             }.getOrDefault(false)
             runOnUiThread {
@@ -2001,6 +2030,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         check(localModelRuntime.unloadModel()) {
                             "The previously loaded model could not be safely unloaded."
                         }
+                        getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                            .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE)
+                            .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA)
+                            .apply()
                     }
                     if (localModelRuntime.loadApprovedModel(
                             localModelRegistry, imported.file.name, imported.sha256, 1024, 2
