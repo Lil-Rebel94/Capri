@@ -39,3 +39,12 @@ This document is the current source of truth for Capri's first home-screen desig
 - Keep existing chat, memory, tools, gateway, runtime, and device capabilities in the codebase; removing their home-screen navigation is a visual simplification, not deletion of those capabilities.
 - Do not run GitHub Actions or consume CI quotas without the user's explicit permission.
 - Do not claim the UI is installed or device-tested until that is verified on the target phone.
+
+
+## Capri-controlled 2D / 2.5D avatar (required)
+- The large central home-screen portrait is a temporary placeholder only.
+- It will be replaced by Capri's own 2D/2.5D avatar, which Capri controls through her avatar/presentation runtime.
+- The avatar is not a static decorative image: the intended system supports expressive state changes and animation driven by Capri's own runtime (for example idle, listening, speaking, and expressive reactions).
+- Keep the avatar anchored in the same central position and preserve the approved HUD composition around it.
+- Build the avatar surface as a replaceable component so the current placeholder can be swapped for the controlled 2D/2.5D renderer without redesigning the home screen.
+- Do not claim Capri already controls an avatar until the renderer, control interface, and runtime integration are implemented and tested.
