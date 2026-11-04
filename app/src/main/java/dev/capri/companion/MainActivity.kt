@@ -1402,6 +1402,99 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun refreshHomeStatus() {
+        if (!::homeScreen.isInitialized) return
+        val prefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+        val runtime = when {
+            runtimeServiceBound && runtimeServiceConfirmedAlive -> "Running"
+            prefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false) -> "Requested on; not confirmed"
+            else -> "Off"
+        }
+        val local = runCatching { localModelRuntime.status() }
+            .getOrElse { CapriLocalInferenceRuntime.Status(false, null, "Native runtime status unavailable.") }
+        val endpoint = gatewayUrlInput.text.toString().trim()
+        val tokenPresent = gatewayTokenInput.text.toString().isNotBlank()
+        val gatewayConfigured = endpoint.startsWith("https://", ignoreCase = true) && tokenPresent
+        homeScreen.setStatusItems(listOf(
+            "Android runtime" to runtime,
+            "Local engine" to local.message,
+            "Libido" to currentLibidoLevel.toString() + " / 5"
+        ))
+        homeScreen.setConnectionItems(listOf(
+            "Local model" to if (local.modelLoaded) "Loaded on device" else "Not loaded",
+            "AI Horde gateway" to if (gatewayConfigured) "Configured" else "Not configured",
+            "AI Horde model" to aiHordeModelInput.text.toString().ifBlank { "Not selected" }
+        ))
+    }
+
+    private fun requestRemoteSend(message: String) {
+        val modelInput = EditText(this).apply {
+            hint = "Exact owner-approved AI Horde model ID"
+            setSingleLine(true)
+            setText(aiHordeModelInput.text.toString().ifBlank {
+                getPreferences(MODE_PRIVATE).getString(KEY_AI_HORDE_MODEL, "").orEmpty()
+            })
+        }
+        val consent = CheckBox(this).apply {
+            text = "I confirm this conversation is public and non-sensitive. It may be processed by volunteer AI Horde workers."
+            isChecked = false
+        }
+        val dialogContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, 0)
+            addView(modelInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(consent, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("AI Horde")
+            .setMessage("Remote processing is optional. Review the conversation before confirming.")
+            .setView(dialogContent)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Send public conversation") { _, _ ->
+                val modelId = modelInput.text.toString().trim()
+                if (!consent.isChecked) {
+                    homeScreen.setStatusItems(listOf("AI Horde" to "No request sent; public-context consent was not given."))
+                    return@setPositiveButton
+                }
+                if (modelId.isBlank() || modelId.length > 200 || modelId.contains(',')) {
+                    homeScreen.setStatusItems(listOf("AI Horde" to "Enter one exact model ID. No request was sent."))
+                    return@setPositiveButton
+                }
+                aiHordeModelInput.setText(modelId)
+                getPreferences(MODE_PRIVATE).edit().putString(KEY_AI_HORDE_MODEL, modelId).apply()
+                chatInput.setText(message)
+                remoteChatPublicConsent.isChecked = true
+                sendChatMessage()
+                refreshHomeStatus()
+            }
+            .show()
+    }
+
+    private fun confirmPowerOff() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Power off Capri?")
+            .setMessage("This stops Capri's persistent runtime and listening service. The app and saved local data remain installed.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Power off") { _, _ ->
+                localModelRuntime.cancelGeneration()
+                startService(Intent(this, CapriRuntimeService::class.java).setAction(CapriRuntimeService.ACTION_STOP))
+                startService(Intent(this, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP))
+                speech?.stop()
+                modelImportExecutor.execute {
+                    localModelRuntime.unloadModel()
+                    runOnUiThread {
+                        homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                        homeScreen.setConversationText("Capri is powered off.")
+                        refreshHomeStatus()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
     private fun refreshRuntimeStatus() {
         val state = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
         val desiredOn = state.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
@@ -1412,6 +1505,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             lastRecordedActive -> "Capri runtime was last recorded active. Live service connection is not confirmed."
             else -> "Capri runtime is set to on, but is not currently recorded active."
         }
+        refreshHomeStatus()
     }
 
     override fun onStart() {
