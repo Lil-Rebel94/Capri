@@ -1069,6 +1069,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             startVoiceInput()
         }
         homeScreen.onPowerOff = { confirmPowerOff() }
+        homeScreen.onManageModel = { showModelManagerDialog() }
+        homeScreen.onManageConnections = { showConnectionsDialog() }
         setContentView(homeScreen)
         showMode(selectedMode)
         showProfanityStyle(selectedProfanityStyle)
@@ -1400,6 +1402,112 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             !runtimeOn -> "Cloud work is opted in and will start when Capri's phone runtime is powered on."
             else -> "Cloud worker is opted in and its 90-second lease is renewed by the phone. It can process supported queued tasks; automatic task planning/queueing from Android is not connected yet."
         }
+    }
+
+    private fun showModelManagerDialog() {
+        refreshLocalModelCatalogue()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        fun attach(view: View) {
+            (view.parent as? ViewGroup)?.removeView(view)
+            panel.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        attach(localModelImportStatus)
+        attach(localModelMetadataStatus)
+        attach(localModelNameInput)
+        attach(localModelSourceInput)
+        attach(localModelLicenseInput)
+        attach(localModelLicenseUrlInput)
+        attach(localModelReviewConsent)
+        attach(localModelReviewStatus)
+        val scroll = ScrollView(this).apply { addView(panel) }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("LOCAL MODEL")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .create()
+        panel.addView(Button(this).apply {
+            text = "Import GGUF"
+            setOnClickListener {
+                dialog.dismiss()
+                launchModelPicker()
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(Button(this).apply {
+            text = "Review and approve exact model"
+            setOnClickListener { approveImportedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(Button(this).apply {
+            text = "Revoke approval"
+            setOnClickListener { revokeImportedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(Button(this).apply {
+            text = "Load approved model"
+            setOnClickListener { loadApprovedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(Button(this).apply {
+            text = "Unload model"
+            setOnClickListener { unloadLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
+    }
+
+    private fun launchModelPicker() {
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(picker, REQUEST_IMPORT_GGUF)
+    }
+
+    private fun showConnectionsDialog() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        fun attach(view: View) {
+            (view.parent as? ViewGroup)?.removeView(view)
+            panel.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        attach(gatewayUrlInput)
+        attach(gatewayTokenInput)
+        attach(rememberGatewayToken)
+        attach(aiHordeModelInput)
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("CONNECTIONS")
+            .setMessage("The gateway token stays session-only unless encrypted storage is explicitly enabled.")
+            .setView(panel)
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Save") { _, _ ->
+                val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
+                val parsed = runCatching { java.net.URI(endpoint) }.getOrNull()
+                if (!endpoint.startsWith("https://", true) || parsed?.host.isNullOrBlank()) {
+                    homeScreen.setStatusItems(listOf("AI Horde" to "Invalid HTTPS gateway address. Nothing was saved."))
+                    return@setPositiveButton
+                }
+                val prefs = getSharedPreferences(CapriGatewayCredentials.PREFS, MODE_PRIVATE)
+                val editor = prefs.edit().putString(CapriGatewayCredentials.KEY_URL, endpoint)
+                val token = gatewayTokenInput.text.toString()
+                if (rememberGatewayToken.isChecked && token.isNotBlank()) {
+                    runCatching { CapriChatCipher.encrypt(token, "gateway") }
+                        .onSuccess { editor.putString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, it) }
+                        .onFailure {
+                            homeScreen.setStatusItems(listOf("AI Horde" to "Token encryption failed; token was not saved."))
+                            return@setPositiveButton
+                        }
+                } else if (!rememberGatewayToken.isChecked) {
+                    editor.remove(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN)
+                }
+                editor.putBoolean(CapriGatewayCredentials.KEY_REMEMBER, rememberGatewayToken.isChecked).apply()
+                getPreferences(MODE_PRIVATE).edit()
+                    .putString(KEY_AI_HORDE_MODEL, aiHordeModelInput.text.toString().trim()).apply()
+                refreshHomeStatus()
+            }
+            .create()
+        dialog.show()
     }
 
     private fun refreshHomeStatus() {
