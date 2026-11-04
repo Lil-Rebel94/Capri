@@ -5,8 +5,8 @@
 Raven selected the voice heard in the Capri Desktop greeting samples. Preserve that exact voice identity; do not substitute a generic Android voice.
 
 The desktop repository's source distinguishes two paths:
-- **Primary desktop path:** configurable ElevenLabs voice/model. This requires a user-provided API key and remote audio generation; it is not suitable as Capri Android's default because Capri is intended to remain local-first and must not introduce a paid service or send private dialogue to a hosted voice provider.
-- **Offline fallback:** the bundled `capri-voice-1` pack, using sherpa-onnx Kokoro. Its `Her own` preset uses speaker ID **53**, speed **1.1**, US English. Other desktop presets are Bright (2), Sly (6), and Sharp (21, British English).
+- **Optional cloud path:** ElevenLabs (and other selectable providers) can be configured with a user-provided key and remote audio generation. Capri Android will not use this path by default because Capri is intended to remain local-first and must not introduce a paid service or send private dialogue to a hosted voice provider.
+- **Project-provided free local voice:** the bundled `capri-voice-1` pack, using sherpa-onnx Kokoro. The desktop README describes this as Capri's own free voice and says Kokoro stays the default; cloud providers are optional. Its `Her own` preset uses speaker ID **53**, speed **1.1**, US English. Other desktop presets are Bright (2), Sly (6), and Sharp (21, British English).
 
 The local pack manifest in the desktop source identifies:
 - Pack name: `capri-voice-1`
