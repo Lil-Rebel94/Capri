@@ -249,23 +249,32 @@ must stay local or on a server Raven controls. Remote NSFW endpoints receive onl
 the minimum fictional scene/context necessary for that request. Remote results
 are untrusted text and cannot issue tools, access devices, or alter Capri.
 
-## Integration work still required
+## Integration status and remaining work
 
-- Provider adapters are now authored: direct-HTTP Anarchys chat and native
-  AI Horde chat submit/poll/cancel. They are dormant, disabled by default, and
-  not wired into Capri's runtime router.
-- Add a role/data-classification router and explicit per-provider enable switches.
-- Add mocked adapter tests; these have been authored but not executed.
-- Add queue, timeout, cancellation, output-size, and concurrency limits.
-- Keep Capri-side request concurrency conservative; do not try to evade
-  anonymous-request limits by rotating identities, keys, or IP addresses.
+- AI Horde is now the owner-selected remote provider until further notice.
+- The direct-HTTP adapter implements native async chat submit, status polling,
+  cancellation, and read-only live text-model discovery.
+- The authenticated gateway exposes `GET /v1/aihorde/models` for live model
+  discovery and `POST /v1/aihorde/chat` for explicit public-context requests.
+- The chat route requires `public_context_confirmed: true`, one to five exact
+  model IDs in the owner-approved allowlist, and rejects extra fields (including
+  a private-memory field). It waits up to ten minutes and cancels on timeout.
+- The example configuration selects AI Horde and allowlists only its fixed host.
+  The model allowlist remains blank, so generation intentionally fails closed
+  until Raven reviews and approves exact model IDs.
+- The Android app is not yet wired to either Horde route. Its existing generic
+  chat route is blocked while AI Horde is selected, preventing silent fallback
+  to the local model path.
+- Anarchys remains unselected and is not an automatic fallback.
+- Mocked adapter and gateway tests have been authored but not executed.
+- Add Android-side explicit public-context confirmation, live model selection,
+  queue/cancellation feedback, and a status panel before end-to-end use.
+- Keep Capri-side request concurrency conservative; do not evade anonymous
+  request limits by rotating identities, keys, or IP addresses.
 - Never auto-fallback private context to a public volunteer worker.
-- Add health checks and a status panel showing selected model, current capacity,
-  queue delay, provider state, and whether the request was classified public.
-- Verify the exact active model list, free terms, content rules, privacy exposure,
-  and reliability before enabling either remote provider.
 - Do not store API keys in the Android app; keep credentials server-side.
-- Keep all remote providers disabled until Raven approves each one.
+- No AI Horde account, registered API key, live inference request, deployment,
+  build, or phone install has been performed.
 
 ## Research sources
 
