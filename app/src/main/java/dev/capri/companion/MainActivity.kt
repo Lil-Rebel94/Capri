@@ -1607,7 +1607,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setPositiveButton("Power off") { _, _ ->
                 localModelRuntime.cancelGeneration()
                 startService(Intent(this, CapriRuntimeService::class.java).setAction(CapriRuntimeService.ACTION_STOP))
-                startService(Intent(this, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP))
                 speech?.stop()
                 modelImportExecutor.execute {
                     localModelRuntime.unloadModel()
