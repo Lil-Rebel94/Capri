@@ -2,6 +2,8 @@
 
 Capri is an Android-first companion prototype. This repository is the source of truth for development.
 
+**Architecture direction (owner-confirmed, 2026-11-03):** Capri is local-first with optional remote assistance. A validated on-device model should handle private chat, roleplay, and local memory without servers. AI Horde is an optional remote provider for explicitly approved public-context work—not a dependency for Capri's identity, memory, or everyday operation. The local llama.cpp/JNI runtime is not implemented yet; remote chat currently requires one-request public-context confirmation and excludes saved local memory.
+
 ## Foundational identity and capability charter
 
 [`docs/CAPRI_IDENTITY_CAPABILITY_AND_SAFETY_CHARTER.md`](docs/CAPRI_IDENTITY_CAPABILITY_AND_SAFETY_CHARTER.md) is the standing project directive authorized by Raven. It preserves Capri's independent identity and ambitious capability target, prohibits silent dilution/rebranding, defines approval-before-consequential-action, and protects Raven's daily S10 5G and Capri's S10 5G body. It supplements—not replaces—the existing architecture and roadmap.
