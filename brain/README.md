@@ -210,8 +210,11 @@ The example environment selects `CAPRI_BRAIN_PROVIDER=aihorde`, allows the
 AI Horde host under the free-only guard, and leaves the exact model allowlist
 blank. This is intentionally fail-closed: Raven must review current model
 provenance and select the exact model IDs before chat requests can be submitted.
-The Android app has not yet been wired to this dedicated route; existing
-`/v1/chat/completions` remains the separate local/self-hosted upstream path.
+The authenticated read-only `GET /v1/aihorde/models` route exposes the
+live text-model catalogue for owner review; listing a model does not approve it.
+The Android app has not yet been wired to the Horde routes; existing
+`/v1/chat/completions` remains the separate local/self-hosted upstream path
+and is blocked while AI Horde is selected, preventing silent local fallback.
 Anarchys is not selected and is not an automatic fallback.
 
 AI Horde is a public volunteer network. Do not send private conversation
