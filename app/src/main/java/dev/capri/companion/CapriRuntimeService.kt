@@ -128,6 +128,10 @@ class CapriRuntimeService : Service() {
                     .putBoolean(KEY_ACTIVE, false)
                     .remove(KEY_LAST_DIRECTED_INTERACTION_AT)
                     .apply()
+                getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(CapriListeningService.KEY_ACTIVE, false)
+                    .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, 0L)
+                    .apply()
                 stopCloudWorker()
                 stopService(Intent(this, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP))
                 localInference.cancelGeneration()
@@ -141,7 +145,9 @@ class CapriRuntimeService : Service() {
                 // A previous microphone-active flag may survive a process death or reboot.
                 // The listening service will publish a fresh active state when it starts.
                 getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
-                    .putBoolean(CapriListeningService.KEY_ACTIVE, false).apply()
+                    .putBoolean(CapriListeningService.KEY_ACTIVE, false)
+                    .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, 0L)
+                    .apply()
                 startForeground(NOTIFICATION_ID, buildNotification())
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putBoolean(KEY_DESIRED_ON, true)
@@ -172,7 +178,9 @@ class CapriRuntimeService : Service() {
                 expireStaleDirectedPresence()
                 // Do not trust a persisted mic-active bit after Android restarted the process.
                 getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
-                    .putBoolean(CapriListeningService.KEY_ACTIVE, false).apply()
+                    .putBoolean(CapriListeningService.KEY_ACTIVE, false)
+                    .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, 0L)
+                    .apply()
                 startForeground(NOTIFICATION_ID, buildNotification())
                 state.edit().putBoolean(KEY_ACTIVE, true).apply()
                 checkSavedGateway()
