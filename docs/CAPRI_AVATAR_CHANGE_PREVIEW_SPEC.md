@@ -49,3 +49,12 @@ The preparation layer now includes a renderer contract and factory. It requests 
 
 ## Android review UI foundation
 An Android dialog now accepts a prepared preview and a renderer-owned bitmap provider. It displays separate Before and Proposed After image panes, provides synchronized zoom controls plus pinch-zoom/drag-pan on each image, reports actual shared renderer capabilities, and disables approval unless both exact artifacts resolve to images and the session is READY. Reject and approve return lifecycle transitions to their caller. The dialog is not yet launched from chat or connected to an actual snapshot renderer; until that integration exists, it is a reusable UI component, not an end-to-end feature.
+
+
+## Preview viewport correction — 2026-11-04
+
+- The Android comparison panes now fit each loaded image within its viewport before applying zoom and pan, avoiding the previous top-left/natural-pixel display behavior.
+- Pinch zoom and drag pan report normalized viewport state. When the prepared renderer reports synchronized comparison support, the other pane receives the same zoom and pan so both previews stay aligned.
+- Toolbar zoom is available only when both zoom and synchronized comparison are supported. Each pane may still use its own pinch/drag interaction when synchronization is unavailable.
+- The dialog states that orbit control is not wired. Renderer metadata alone is not presented as a working 360-degree user control.
+- This remains a reusable dialog foundation. No concrete avatar snapshot renderer, chat launch path, approved-change applier, or rollback integration exists yet.
