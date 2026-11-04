@@ -260,22 +260,32 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             localModelReviewStatus.text = "Import a GGUF file before reviewing it."
             return
         }
-        val result = runCatching {
-            localModelRegistry.approve(
-                fileName = imported.file.name,
-                expectedSha256 = imported.sha256,
-                modelName = localModelNameInput.text.toString(),
-                sourceUrl = localModelSourceInput.text.toString(),
-                licenseName = localModelLicenseInput.text.toString(),
-                licenseUrl = localModelLicenseUrlInput.text.toString(),
-                ownerConfirmedReview = localModelReviewConsent.isChecked
-            )
-        }.getOrElse {
-            localModelReviewStatus.text = "Review could not be saved: " + (it.message ?: it.javaClass.simpleName)
-            return
+        val confirmed = localModelReviewConsent.isChecked
+        val modelName = localModelNameInput.text.toString()
+        val sourceUrl = localModelSourceInput.text.toString()
+        val licenseName = localModelLicenseInput.text.toString()
+        val licenseUrl = localModelLicenseUrlInput.text.toString()
+        localModelReviewStatus.text = "Verifying the complete model hash and recording owner review…"
+        modelImportExecutor.execute {
+            val result = runCatching {
+                localModelRegistry.approve(
+                    fileName = imported.file.name,
+                    expectedSha256 = imported.sha256,
+                    modelName = modelName,
+                    sourceUrl = sourceUrl,
+                    licenseName = licenseName,
+                    licenseUrl = licenseUrl,
+                    ownerConfirmedReview = confirmed
+                )
+            }
+            runOnUiThread {
+                val outcome = result.getOrNull()
+                localModelReviewStatus.text = outcome?.message
+                    ?: ("Review could not be saved: " + (result.exceptionOrNull()?.message
+                        ?: result.exceptionOrNull()?.javaClass?.simpleName.orEmpty()))
+                if (outcome?.approved == true) localModelReviewConsent.isChecked = false
+            }
         }
-        localModelReviewStatus.text = result.message
-        if (result.approved) localModelReviewConsent.isChecked = false
     }
 
     private val chatMessages = mutableListOf<JSONObject>()
@@ -593,7 +603,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         localModelSourceInput = EditText(this).apply {
             hint = "HTTPS model source / repository URL"
             setSingleLine(true)
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         content.addView(localModelSourceInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         localModelLicenseInput = EditText(this).apply {
