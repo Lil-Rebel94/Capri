@@ -153,7 +153,7 @@ class CapriRuntimeService : Service() {
                     .putBoolean(KEY_DESIRED_ON, true)
                     .putBoolean(KEY_ACTIVE, true)
                     .apply()
-                if (intent.getBooleanExtra(EXTRA_START_LISTENING, false)) {
+                if (intent?.getBooleanExtra(EXTRA_START_LISTENING, false) == true) {
                     try {
                         val listeningIntent = Intent(this, CapriListeningService::class.java)
                             .setAction(CapriListeningService.ACTION_START)
