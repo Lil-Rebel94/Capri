@@ -28,13 +28,14 @@ class CapriHomeScreen(
     private val onMoodSelected: (CapriMoodLevel) -> Unit,
     private val runtimeStatus: () -> String,
     private val connectionStatus: () -> String
-) : LinearLayout(context) {
+) : LinearLayout(context), CapriAvatarRenderer {
     private val green = Color.rgb(92, 255, 155)
     private val red = Color.rgb(255, 70, 91)
     private val muted = Color.rgb(115, 143, 130)
     private val panel = Color.rgb(10, 18, 17)
     private val moodBars = mutableListOf<TextView>()
     private val moodCaption = TextView(context)
+    private val avatarStateLabel = TextView(context)
     private var selectedMood = initialMood
 
     init {
@@ -110,6 +111,15 @@ class CapriHomeScreen(
         avatarSurface.addView(label("AVATAR INTERFACE", 10f, muted, true))
         avatarSurface.addView(label("2D / 2.5D PRESENTATION SLOT", 9f, red, false))
         avatarSurface.addView(label("Renderer integration pending", 10f, muted, false))
+        avatarStateLabel.apply {
+            text = "STATE  //  IDLE"
+            textSize = 9f
+            typeface = Typeface.MONOSPACE
+            setTextColor(green)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        }
+        avatarSurface.addView(avatarStateLabel)
         val avatarParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
             topMargin = dp(4)
             bottomMargin = dp(10)
@@ -185,6 +195,11 @@ class CapriHomeScreen(
             topMargin = dp(6)
         }
         addView(composer, composerParams)
+    }
+
+    override fun render(frame: CapriAvatarFrame) {
+        avatarStateLabel.text = "STATE  //  ${frame.state.name}  ·  ${frame.expression.uppercase()}"
+        avatarStateLabel.alpha = 0.65f + (frame.intensity * 0.35f)
     }
 
     private fun refreshMoodBars() {
