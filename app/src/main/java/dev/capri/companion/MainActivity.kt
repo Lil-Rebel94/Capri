@@ -49,6 +49,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var gatewayTokenInput: EditText
     private lateinit var aiHordeModelInput: EditText
     private lateinit var localModelImportStatus: TextView
+    private lateinit var localModelMetadataStatus: TextView
     private lateinit var localModelNameInput: EditText
     private lateinit var localModelSourceInput: EditText
     private lateinit var localModelLicenseInput: EditText
@@ -214,16 +215,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     java.io.File(applicationContext.filesDir, "models"),
                     displayName
                 )
+                val metadata = try {
+                    CapriGgufMetadataReader.read(result.file)
+                } catch (error: Exception) {
+                    result.file.delete()
+                    throw error
+                }
                 localModelRegistry.registerImport(result)
                 runOnUiThread {
                     importedLocalModel = result
-                    localModelNameInput.setText(result.file.name.removeSuffix(".gguf"))
+                    localModelNameInput.setText(metadata.modelName ?: result.file.name.removeSuffix(".gguf"))
                     localModelSourceInput.text.clear()
                     localModelLicenseInput.text.clear()
                     localModelLicenseUrlInput.text.clear()
                     localModelReviewConsent.isChecked = false
                     localModelImportStatus.text = "Imported " + result.file.name + " (" + result.sizeBytes +
                         " bytes). SHA-256: " + result.sha256 + ". Not loaded or approved yet."
+                    localModelMetadataStatus.text = "GGUF v" + metadata.version + " • " +
+                        (metadata.architecture ?: "unknown architecture") + " • " +
+                        (metadata.contextLength?.let { "context " + it } ?: "context unspecified") + " • " +
+                        (metadata.parameterCount?.let { it.toString() + " parameters" } ?: "parameter count unspecified") +
+                        " • " + if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — template review required"
                     localModelReviewStatus.text = "Review the exact model source and model-weight license before approving."
                 }
             } catch (error: Exception) {
@@ -252,6 +264,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "Latest import: " + record.fileName + ". Still unapproved and cannot be loaded."
         }
         localModelImportStatus.text = "Catalogue SHA-256: " + record.sha256 + " • " + record.sizeBytes + " bytes"
+        localModelMetadataStatus.text = runCatching {
+            val metadata = CapriGgufMetadataReader.read(file)
+            "GGUF v" + metadata.version + " • " + (metadata.architecture ?: "unknown architecture") +
+                " • " + (metadata.contextLength?.let { "context " + it } ?: "context unspecified") +
+                " • " + if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — template review required"
+        }.getOrElse { "GGUF metadata inspection failed: " + (it.message ?: "unknown error") }
     }
 
     private fun approveImportedLocalModel() {
@@ -584,6 +602,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 12f
         }
         content.addView(localModelImportStatus)
+        localModelMetadataStatus = TextView(this).apply {
+            text = "GGUF metadata has not been inspected."
+            textSize = 12f
+        }
+        content.addView(localModelMetadataStatus)
         content.addView(Button(this).apply {
             text = "Import local GGUF model"
             setOnClickListener {
