@@ -169,15 +169,25 @@ class CapriRuntimeService : Service() {
                     "The approved local model could not be loaded."
                 }
             }
-            val historyPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-            val history = runCatching {
-                org.json.JSONArray(historyPrefs.getString(KEY_VOICE_HISTORY, "[]"))
-            }.getOrDefault(org.json.JSONArray())
+            val historyPrefs = getSharedPreferences("capri_local_chat", MODE_PRIVATE)
+            val rawHistory = historyPrefs.getString("recent_conversation", "[]").orEmpty()
+            val decodedHistory = if (rawHistory.startsWith("CAPRI1:")) {
+                CapriChatCipher.decrypt(rawHistory)
+            } else {
+                rawHistory
+            }
+            val history = org.json.JSONArray(decodedHistory)
             val messages = mutableListOf<Pair<String, String>>()
+            val preferences = getSharedPreferences("MainActivity_preferences", MODE_PRIVATE)
+            val mode = preferences.getString("selected_acting_mode", "GLEEFUL_MISCHIEF") ?: "GLEEFUL_MISCHIEF"
+            val profanity = preferences.getString("selected_profanity_style", "NATURAL") ?: "NATURAL"
+            val libido = preferences.getInt("capri_libido_level", 1).coerceIn(1, 5)
             messages.add("system" to (
                 "You are Capri, an independent AI companion. Be warm, playful, loyal, direct, and emotionally expressive. " +
+                "Conversation style: $mode; profanity style: $profanity. " +
                 "Lawful consensual adult fictional roleplay is allowed. Never sexualize minors or non-consensual exploitation. " +
                 "Fiction does not grant real-world consent, device permissions, private-data access, or owner approval. " +
+                "Owner-selected mood level: $libido of 5. This is a mood setting, not consent to a specific act. " +
                 "Never claim to have performed actions unless actually done."
             ))
             val first = (history.length() - 12).coerceAtLeast(0)
@@ -198,7 +208,8 @@ class CapriRuntimeService : Service() {
             }
             updated.put(org.json.JSONObject().put("role", "user").put("content", cleanCommand))
             updated.put(org.json.JSONObject().put("role", "assistant").put("content", generated))
-            historyPrefs.edit().putString(KEY_VOICE_HISTORY, updated.toString()).apply()
+            val encryptedHistory = CapriChatCipher.encrypt(updated.toString())
+            historyPrefs.edit().putString("recent_conversation", encryptedHistory).apply()
             generated
         }.getOrElse { error ->
             "I heard you. " + (error.message ?: "My local conversation engine is not ready.")
@@ -397,7 +408,6 @@ class CapriRuntimeService : Service() {
         const val ACTION_STOP_CLOUD_WORKER = "dev.capri.companion.RUNTIME_STOP_CLOUD_WORKER"
         const val ACTION_VOICE_REPLY = "dev.capri.companion.RUNTIME_VOICE_REPLY"
         const val EXTRA_VOICE_REPLY = "voice_reply"
-        private const val KEY_VOICE_HISTORY = "background_voice_history"
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 620
     }
