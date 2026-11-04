@@ -17,6 +17,11 @@ import android.widget.TextView
 
 enum class CapriAvatarPresence { IDLE, LISTENING, THINKING, SPEAKING, REACTING }
 
+interface CapriAvatarSurface {
+    fun onPresenceChanged(presence: CapriAvatarPresence)
+    fun onExpressionChanged(expression: String)
+}
+
 /**
  * Capri's current home-screen shell. The avatar host is deliberately replaceable:
  * a future owner-approved 2D/2.5D avatar view can be mounted without rebuilding
@@ -63,9 +68,9 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         }
         libidoDescription.text = when (selectedLibido) {
             1 -> "WORK MODE  •  Not interested"
-            2 -> "LOW KEY  •  Between work and play"
+            2 -> "LEVEL 2  •  Between work mode and playful"
             3 -> "PLAYFUL  •  Flirtatious, spicy energy"
-            4 -> "ELEVATED  •  More openly flirtatious"
+            4 -> "LEVEL 4  •  Between playful and late-night"
             else -> "LATE NIGHT  •  May initiate a spicy chat"
         }
         if (notify) onLibidoChanged?.invoke(selectedLibido)
@@ -402,7 +407,7 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(112, 213, 255))
         }
-        placeholder.addView(halo, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        placeholder.addView(halo, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         name = TextView(context).apply {
             text = "CAPRI"
             textSize = 25f
@@ -419,18 +424,23 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(151, 192, 216))
         }
-        placeholder.addView(stateText, LayoutParams(LayoutParams.MATCH_PARENT, dp(38)))
+        placeholder.addView(stateText, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(38)))
         addView(placeholder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     fun replaceAvatar(view: View) {
         removeAllViews()
         addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        (view as? CapriAvatarSurface)?.onPresenceChanged(currentPresence)
     }
 
     fun setPresence(presence: CapriAvatarPresence) {
         currentPresence = presence
-        if (childCount == 0 || getChildAt(0) !== placeholder) return
+        if (childCount == 0) return
+        if (getChildAt(0) !== placeholder) {
+            (getChildAt(0) as? CapriAvatarSurface)?.onPresenceChanged(presence)
+            return
+        }
         stateText.text = when (presence) {
             CapriAvatarPresence.IDLE -> "IDLE  •  AWAITING YOU"
             CapriAvatarPresence.LISTENING -> "LISTENING"
@@ -445,7 +455,11 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
     }
 
     fun setExpression(expression: String) {
-        if (childCount == 0 || getChildAt(0) !== placeholder) return
+        if (childCount == 0) return
+        if (getChildAt(0) !== placeholder) {
+            (getChildAt(0) as? CapriAvatarSurface)?.onExpressionChanged(expression)
+            return
+        }
         stateText.text = expression.take(48)
     }
 
