@@ -12,19 +12,19 @@ import android.view.View
 /**
  * Frame-based renderer for Capri's actual Edgerunners 2 character art.
  *
- * Art is intentionally loaded from app/src/main/assets/capri/avatar rather than
- * approximated with a generic human avatar or newly invented character design.
- * Add only reference frames/sprites that the project has permission to use.
+ * Art is loaded only from authorized app assets. Each appearance mode has its
+ * own frame set; a missing outfit never falls back to a different outfit.
  */
 class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRenderer {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val destination = RectF()
-    private val framesByState = linkedMapOf<String, List<Bitmap>>()
+    private val framesByMode = linkedMapOf<CapriAvatarMode, Map<String, List<Bitmap>>>()
     private var activeFrames: List<Bitmap> = emptyList()
     private var frameIndex = 0
     private var lastFrameAt = 0L
     private var attached = false
     private var currentState = "IDLE"
+    private var currentMode = CapriAvatarMode.NORMAL
     private var assetMessage = "CAPRI ANIME FRAME ASSETS NOT INSTALLED"
 
     private val animationTick = object : Runnable {
@@ -50,8 +50,15 @@ class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRendere
     override fun render(frame: CapriAvatarFrame) {
         val requested = frame.state.name
         if (requested != currentState) selectFrames(requested)
-        contentDescription = "Capri anime avatar: ${requested.lowercase()}, ${frame.expression}"
+        contentDescription = "Capri anime avatar: ${currentMode.label.lowercase()}, ${requested.lowercase()}, ${frame.expression}"
         invalidate()
+    }
+
+    /** Selects the requested art pack; unavailable modes show a clear missing-assets state. */
+    fun setMode(mode: CapriAvatarMode) {
+        if (mode == currentMode) return
+        currentMode = mode
+        selectFrames(currentState)
     }
 
     override fun onAttachedToWindow() {
@@ -95,17 +102,21 @@ class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRendere
         try {
             val manifestText = context.assets.open(MANIFEST_PATH).bufferedReader().use { it.readText() }
             val manifest = CapriAvatarAssetManifest.parse(manifestText)
-            manifest.framesByState.forEach { (state, paths) ->
-                val decoded = mutableListOf<Bitmap>()
-                paths.forEach { relativePath ->
-                    val bitmap = context.assets.open("$ASSET_ROOT/$relativePath").use {
-                        BitmapFactory.decodeStream(it)
+            manifest.framesByMode.forEach { (mode, states) ->
+                val decodedStates = linkedMapOf<String, List<Bitmap>>()
+                states.forEach { (state, paths) ->
+                    val decoded = mutableListOf<Bitmap>()
+                    paths.forEach { relativePath ->
+                        val bitmap = context.assets.open("$ASSET_ROOT/$relativePath").use {
+                            BitmapFactory.decodeStream(it)
+                        }
+                        if (bitmap != null) decoded += bitmap
                     }
-                    if (bitmap != null) decoded += bitmap
+                    if (decoded.isNotEmpty()) decodedStates[state.name] = decoded
                 }
-                if (decoded.isNotEmpty()) framesByState[state.name] = decoded
+                if (decodedStates.isNotEmpty()) framesByMode[mode] = decodedStates
             }
-            assetMessage = if (framesByState.isEmpty()) {
+            assetMessage = if (framesByMode.isEmpty()) {
                 "CAPRI FRAME SET EMPTY"
             } else {
                 "CAPRI // ANIME FRAME SET READY"
@@ -117,9 +128,16 @@ class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRendere
 
     private fun selectFrames(state: String) {
         currentState = state
-        activeFrames = framesByState[state]
-            ?: framesByState["IDLE"]
+        val modeFrames = framesByMode[currentMode]
+        activeFrames = modeFrames?.get(state)
+            ?: modeFrames?.get("IDLE")
             ?: emptyList()
+        assetMessage = when {
+            activeFrames.isNotEmpty() -> "CAPRI // ${currentMode.label.uppercase()} ART READY"
+            currentMode != CapriAvatarMode.NORMAL -> "${currentMode.label.uppercase()} ART NOT INSTALLED"
+            framesByMode.isEmpty() -> "CAPRI ANIME FRAME ASSETS NOT INSTALLED"
+            else -> "CAPRI NORMAL FRAME SET EMPTY"
+        }
         frameIndex = 0
         lastFrameAt = System.currentTimeMillis()
         removeCallbacks(animationTick)
