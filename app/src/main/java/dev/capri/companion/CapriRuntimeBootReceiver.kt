@@ -12,7 +12,7 @@ import android.os.Build
 /**
  * Restores only a runtime that the owner previously left powered on.
  * Android may deny background foreground-service startup; that limitation
- * is deliberately respected and the owner can start Capri from the UI.
+ * is respected and a notification offers an owner-tapped recovery without opening the UI.
  */
 class CapriRuntimeBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
