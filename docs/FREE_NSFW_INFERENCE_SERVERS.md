@@ -1,6 +1,6 @@
 # Free, permissive inference-server shortlist
 
-Status: AI Horde selected by Raven; gateway source integration is in progress.
+Status: AI Horde selected by Raven; authenticated gateway routes are source-integrated, but Android chat is not wired and no live inference has been verified.
 No account has been created, no registered API key has been requested, and no
 live inference endpoint has been activated. Prices, model availability, policies,
 and worker capacity can change. Re-check official terms immediately before use.
