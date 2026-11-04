@@ -18,6 +18,10 @@ Implemented in `CapriEmbodiedExperience.kt`:
 
 The engine is provider-independent and does not generate dialogue. This is deliberate: the model should remain valid if the language model, voice provider, avatar renderer, or network connection changes.
 
+## Voice research
+
+The desktop Capri project's offline Kokoro voice and Android adaptation options are documented separately in [`CAPRI_VOICE_RESEARCH.md`](CAPRI_VOICE_RESEARCH.md). The current Android app still uses the device TTS engine; no dedicated Kokoro engine is integrated yet.
+
 ## Required integration path
 
 1. **Runtime ownership:** the activity restores an engine instance for chat requests. The user-started foreground runtime now independently restores, advances, and persists the same state on its worker loop; a single shared runtime repository/state owner remains a follow-up.
