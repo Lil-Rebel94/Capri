@@ -48,3 +48,12 @@ This document is the current source of truth for Capri's first home-screen desig
 - Keep the avatar anchored in the same central position and preserve the approved HUD composition around it.
 - Build the avatar surface as a replaceable component so the current placeholder can be swapped for the controlled 2D/2.5D renderer without redesigning the home screen.
 - Do not claim Capri already controls an avatar until the renderer, control interface, and runtime integration are implemented and tested.
+
+## Implementation progress — 2026-11-04
+- Added the five-level interaction-intensity model and persisted the selected level in Android preferences.
+- Chat requests now include the selected intensity number, label, and behavior description. The current gateway/provider handling of these additional fields has not yet been verified.
+- Added unit coverage for the five-level mapping, clamping, and the explicit-only spicy initiation rule.
+- The foreground runtime now persists its last reported state, pause flag, bootstrap readiness, status text, and update timestamp for a future live HUD panel.
+- Added a read-only runtime snapshot model. Missing or stale running-state data is treated as unknown rather than displayed as online; a paused service remains visibly paused.
+- The polished home screen, avatar renderer/control runtime, secondary status pop-up, and on-device validation are still outstanding.
+- No CI workflow was run for these changes.
