@@ -158,7 +158,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     @Volatile private var chatRequestInProgress = false
 
     private val memory by lazy { getSharedPreferences(MEMORY_PREFS, MODE_PRIVATE) }
-    private lateinit var embodiedExperience: CapriEmbodiedExperience
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -172,14 +171,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             getPreferences(MODE_PRIVATE).getInt(KEY_MOOD_LEVEL, 1)
         )
 
-        val restoredEmbodiment = CapriEmbodiedExperienceCodec.decode(
-            memory.getString(KEY_EMBODIED_STATE, "").orEmpty()
-        )
-        embodiedExperience = CapriEmbodiedExperience(
-            restoredEmbodiment ?: CapriEmbodiedExperienceState(libido = selectedMoodLevel.bars)
-        )
-        embodiedExperience.setLibido(selectedMoodLevel.bars)
-        persistEmbodiedExperience()
+        CapriEmbodiedExperienceStore.setLibido(this, selectedMoodLevel.bars)
 
         val padding = (20 * resources.displayMetrics.density).toInt()
         val content = LinearLayout(this).apply {
@@ -667,8 +659,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             onSend = { sendChatMessage() },
             onMoodSelected = { level ->
                 selectedMoodLevel = level
-                embodiedExperience.setLibido(level.bars)
-                persistEmbodiedExperience()
+                CapriEmbodiedExperienceStore.setLibido(this, level.bars)
                 getPreferences(MODE_PRIVATE).edit().putInt(KEY_MOOD_LEVEL, level.bars).apply()
             },
             runtimeStatus = {
@@ -1137,18 +1128,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
-    private fun persistEmbodiedExperience() {
-        if (!::embodiedExperience.isInitialized) return
-        memory.edit()
-            .putString(KEY_EMBODIED_STATE, CapriEmbodiedExperienceCodec.encode(embodiedExperience.state))
-            .apply()
-    }
-
     /** Compact, non-transcript snapshot supplied to Capri's planner as live internal context. */
     private fun embodiedContextJson(): JSONObject {
-        if (!::embodiedExperience.isInitialized) return JSONObject()
-        val state = embodiedExperience.advance(System.currentTimeMillis())
-        persistEmbodiedExperience()
+        val state = CapriEmbodiedExperienceStore.advance(this)
         return JSONObject()
             .put("phase", state.phase.name.lowercase(Locale.ROOT))
             .put("activation", state.signals.activation.toDouble())
