@@ -38,6 +38,8 @@ class CapriHomeScreen(
     private lateinit var animeAvatar: CapriAnimeAvatarView
     private var latestAvatarFrame = CapriAvatarFrame(CapriAvatarState.IDLE, "neutral")
     private var selectedMood = initialMood
+    private var selectedAvatarMode = CapriAvatarMode.NORMAL
+    private lateinit var avatarModeButton: TextView
 
     init {
         orientation = VERTICAL
@@ -127,6 +129,20 @@ class CapriHomeScreen(
         }
         addView(avatarSurface, avatarParams)
 
+        selectedAvatarMode = runCatching {
+            CapriAvatarMode.valueOf(context.getSharedPreferences(AVATAR_PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_AVATAR_MODE, CapriAvatarMode.NORMAL.name) ?: CapriAvatarMode.NORMAL.name)
+        }.getOrDefault(CapriAvatarMode.NORMAL)
+        avatarModeButton = TextView(context).apply {
+            textSize = 10f
+            typeface = Typeface.MONOSPACE
+            setTextColor(red)
+            setPadding(0, dp(8), 0, dp(4))
+            contentDescription = "Change Capri appearance mode"
+            setOnClickListener { showAvatarModePicker() }
+        }
+        refreshAvatarModeLabel()
+        addView(avatarModeButton)
         addView(label("LIBIDO  //  INTERACTION INTENSITY", 10f, muted, true))
         val bars = LinearLayout(context).apply {
             orientation = HORIZONTAL
@@ -203,6 +219,26 @@ class CapriHomeScreen(
         animeAvatar.render(frame)
         avatarStateLabel.text = "STATE  //  ${frame.state.name}  ·  ${frame.expression.uppercase()}"
         avatarStateLabel.alpha = 0.65f + (frame.intensity * 0.35f)
+    }
+
+    private fun showAvatarModePicker() {
+        val modes = CapriAvatarMode.entries
+        AlertDialog.Builder(context)
+            .setTitle("CAPRI // APPEARANCE")
+            .setSingleChoiceItems(modes.map { it.label }.toTypedArray(), modes.indexOf(selectedAvatarMode)) { dialog, which ->
+                val chosen = modes[which]
+                selectedAvatarMode = chosen
+                context.getSharedPreferences(AVATAR_PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(KEY_AVATAR_MODE, chosen.name).apply()
+                refreshAvatarModeLabel()
+                dialog.dismiss()
+            }
+            .setNegativeButton("CLOSE", null)
+            .show()
+    }
+
+    private fun refreshAvatarModeLabel() {
+        if (::avatarModeButton.isInitialized) avatarModeButton.text = "APPEARANCE  //  ${selectedAvatarMode.label.uppercase()}  ▾"
     }
 
     private fun refreshMoodBars() {
@@ -283,4 +319,9 @@ class CapriHomeScreen(
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val AVATAR_PREFS = "capri_avatar_preferences"
+        private const val KEY_AVATAR_MODE = "avatar_mode"
+    }
 }
