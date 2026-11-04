@@ -182,6 +182,7 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeLoadModel(
     std::lock_guard<std::mutex> lock(g_runtime_mutex);
     if (!g_backend_ready || g_model != nullptr || g_context != nullptr) return JNI_FALSE;
 
+    g_cancel_requested.store(false);
     llama_model_params model_params = llama_model_default_params();
     model_params.n_gpu_layers = 0; // CPU-only first pass; no hidden accelerator/offload.
     llama_model * model = llama_model_load_from_file(model_path.c_str(), model_params);
@@ -230,6 +231,13 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeGenerate(
         throw_state(env, "No approved local model is loaded.");
         return nullptr;
     }
+    if (g_cancel_requested.exchange(false)) {
+        throw_state(env, "Local generation was cancelled before it started.");
+        return nullptr;
+    }
+    struct CancelReset {
+        ~CancelReset() { g_cancel_requested.store(false); }
+    } cancel_reset;
     if (jroles == nullptr || jcontents == nullptr) {
         throw_state(env, "Local chat messages are missing.");
         return nullptr;
@@ -332,7 +340,6 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeGenerate(
         return nullptr;
     }
 
-    g_cancel_requested.store(false);
     llama_memory_clear(llama_get_memory(g_context), false);
     llama_batch batch = llama_batch_init(128, 0, 1);
     if (batch.token == nullptr || batch.pos == nullptr || batch.n_seq_id == nullptr ||
