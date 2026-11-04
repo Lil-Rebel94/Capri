@@ -216,3 +216,26 @@ def test_multi_model_offer_is_limited_to_five_models(monkeypatch):
             data_scope="public",
         ))
     assert FakeAsyncClient.calls == []
+
+
+def test_live_model_catalogue_is_read_only_and_does_not_approve_models(monkeypatch):
+    enable_horde(monkeypatch)
+    monkeypatch.delenv("CAPRI_AI_HORDE_ALLOWED_MODELS", raising=False)
+    FakeAsyncClient.calls = []
+    FakeAsyncClient.response = FakeResponse([
+        {"name": "aphrodite/IndependentModel-32B", "count": 3, "queued": 4},
+        {"name": "gptoss", "count": 1, "queued": 0},
+        {"name": "", "count": 2},
+        {"unexpected": "invalid"},
+    ], status_code=200)
+    monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
+    client = aihorde_client.AIHordeClient(require_model_allowlist=False)
+
+    models = asyncio.run(client.list_available_text_models())
+
+    assert models == [
+        {"name": "aphrodite/IndependentModel-32B", "count": 3, "queued": 4},
+        {"name": "gptoss", "count": 1, "queued": 0},
+    ]
+    assert FakeAsyncClient.calls[0][0] == "GET"
+    assert FakeAsyncClient.calls[0][1].endswith("/v2/status/models?type=text")
