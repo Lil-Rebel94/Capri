@@ -33,6 +33,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onLocalSend: ((String) -> Unit)? = null
     var onRemoteSend: ((String) -> Unit)? = null
     var onVoice: (() -> Unit)? = null
+    var onAmbientListening: (() -> Unit)? = null
     var onPowerToggle: ((Boolean) -> Unit)? = null
     var onManageModel: (() -> Unit)? = null
     var onManageConnections: (() -> Unit)? = null
@@ -48,6 +49,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private val conversationPreview = TextView(context)
     private val secondaryImage = ImageView(context)
     private val powerButton = TextView(context)
+    private lateinit var ambientButton: TextView
     private var poweredOn = false
     private var selectedLibido = 1
 
@@ -85,6 +87,17 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     }
 
     fun libidoLevel(): Int = selectedLibido
+
+    fun setAmbientListening(active: Boolean) {
+        if (!::ambientButton.isInitialized) return
+        ambientButton.text = if (active) "MIC ON" else "MIC"
+        ambientButton.background = rounded(
+            if (active) Color.rgb(117, 47, 77) else Color.rgb(39, 82, 112),
+            if (active) Color.rgb(255, 143, 190) else Color.rgb(80, 139, 171),
+            2
+        )
+        ambientButton.contentDescription = if (active) "Stop ambient listening" else "Start ambient listening"
+    }
 
     fun setPowerState(isOn: Boolean) {
         poweredOn = isOn
@@ -300,6 +313,8 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         composer.addView(draftInput, LinearLayout.LayoutParams(0, dp(48), 1f))
         val voice = actionButton("◉", Color.rgb(39, 82, 112)) { onVoice?.invoke() }
         composer.addView(voice, LinearLayout.LayoutParams(dp(44), dp(48)).apply { leftMargin = dp(6) })
+        ambientButton = actionButton("MIC", Color.rgb(39, 82, 112)) { onAmbientListening?.invoke() }
+        composer.addView(ambientButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply { leftMargin = dp(6) })
         val local = actionButton("LOCAL", Color.rgb(28, 99, 115)) {
             val text = draftInput.text.toString().trim()
             if (text.isNotEmpty()) onLocalSend?.invoke(text)
