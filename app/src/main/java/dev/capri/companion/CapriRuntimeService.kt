@@ -192,8 +192,21 @@ class CapriRuntimeService : Service() {
     private fun handleBackgroundVoiceCommand(command: String) {
         val reply = runCatching {
             if (!localInference.status().modelLoaded) {
-                val approved = modelRegistry.records().firstOrNull { it.approved }
-                    ?: throw IllegalStateException("No owner-approved local model is ready.")
+                val ownerPreferences = getSharedPreferences(OWNER_PREFERENCES, MODE_PRIVATE)
+                val selectedFile = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_FILE, null)
+                val selectedHash = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_SHA, null)
+                val records = modelRegistry.records()
+                val approved = if (!selectedFile.isNullOrBlank() && !selectedHash.isNullOrBlank()) {
+                    records.firstOrNull {
+                        it.approved && it.fileName == selectedFile &&
+                            it.sha256.equals(selectedHash, ignoreCase = true)
+                    }
+                } else {
+                    records.firstOrNull { it.approved }
+                } ?: throw IllegalStateException(
+                    if (!selectedFile.isNullOrBlank()) "The selected local model is not owner-approved or its file hash changed."
+                    else "No owner-approved local model is ready."
+                )
                 val snapshot = CapriAndroidMemorySnapshot.read(this)
                 val assessment = modelPolicy.assess(
                     snapshot,
@@ -217,7 +230,7 @@ class CapriRuntimeService : Service() {
             }
             val history = org.json.JSONArray(decodedHistory)
             val messages = mutableListOf<Pair<String, String>>()
-            val preferences = getSharedPreferences("MainActivity_preferences", MODE_PRIVATE)
+            val preferences = getSharedPreferences(OWNER_PREFERENCES, MODE_PRIVATE)
             val mode = preferences.getString("selected_acting_mode", "GLEEFUL_MISCHIEF") ?: "GLEEFUL_MISCHIEF"
             val profanity = preferences.getString("selected_profanity_style", "NATURAL") ?: "NATURAL"
             val libido = preferences.getInt("capri_libido_level", 1).coerceIn(1, 5)
@@ -464,6 +477,9 @@ class CapriRuntimeService : Service() {
         const val ACTION_START = "dev.capri.companion.RUNTIME_START"
         const val ACTION_STOP = "dev.capri.companion.RUNTIME_STOP"
         const val PREFS = "capri_runtime_state"
+        const val OWNER_PREFERENCES = "MainActivity_preferences"
+        const val KEY_SELECTED_LOCAL_MODEL_FILE = "selected_local_model_file"
+        const val KEY_SELECTED_LOCAL_MODEL_SHA = "selected_local_model_sha256"
         const val KEY_ACTIVE = "runtime_active"
         const val KEY_DESIRED_ON = "runtime_desired_on"
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
