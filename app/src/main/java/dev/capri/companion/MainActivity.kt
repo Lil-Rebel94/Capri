@@ -171,53 +171,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
     }
-    private var listeningReceiverRegistered = false
-    private val listeningReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == CapriListeningService.ACTION_TRANSCRIPT &&
-                intent.getBooleanExtra(CapriListeningService.EXTRA_WAKE_DETECTED, false)) {
-                consumePendingWakePhrase()
-            }
-        }
-    }
-
-    /**
-     * Handle a wake-word command only if the normal conversation screen is
-     * already active. Voice recognition never launches the Activity.
-     */
-    private fun consumePendingWakePhrase() {
-        val state = getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE)
-        val phrase = state.getString(CapriListeningService.KEY_PENDING_TRANSCRIPT, null)
-        val capturedAt = state.getLong(CapriListeningService.KEY_PENDING_TRANSCRIPT_AT, 0L)
-        if (phrase.isNullOrBlank() || capturedAt <= 0L) return
-        state.edit()
-            .remove(CapriListeningService.KEY_PENDING_TRANSCRIPT)
-            .remove(CapriListeningService.KEY_PENDING_TRANSCRIPT_AT)
-            .apply()
-        val age = System.currentTimeMillis() - capturedAt
-        if (age < 0L || age > 30_000L) return
-        val decision = CapriConversationPresencePolicy().evaluateSpeech(
-            CapriInteractionMode.WAKE_PHRASE,
-            CapriSpeechContext(
-                transcript = "Capri $phrase",
-                localRecognition = false,
-                directednessScore = 1.0,
-                userActivity = CapriUserActivity.SPEAKING_TO_CAPRI,
-                capturedAtEpochMillis = capturedAt
-            )
-        )
-        if (decision != CapriConversationDecision.ACCEPT_AS_DIRECTED) return
-        getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
-            .putLong(CapriRuntimeService.KEY_LAST_DIRECTED_INTERACTION_AT, capturedAt)
-            .apply()
-        chatInput.setText(phrase)
-        chatInput.setSelection(chatInput.text.length)
-        homeScreen.setDraft(phrase)
-        homeScreen.setConversationText("You called. I'm listening.")
-        // Wake-word speech enters the same local chat pipeline as typed chat.
-        // It is never silently forwarded to AI Horde or another remote provider.
-        sendLocalChatMessage()
-    }
 
     @Deprecated("Uses platform Activity results for compatibility with the current AndroidX dependency set.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -1740,18 +1693,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (::homeScreen.isInitialized) homeScreen.setAmbientListening(ambientListeningRequested)
         refreshRuntimeStatus()
         refreshCloudWorkerStatus()
-        if (!listeningReceiverRegistered) {
-            val filter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(listeningReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                @Suppress("DEPRECATION")
-                registerReceiver(listeningReceiver, filter)
-            }
-            listeningReceiverRegistered = true
-        }
-        // A recognized voice command is handled only while Capri's normal
-        // conversation UI is already active; no wake phrase launches this Activity.
     }
 
     override fun onTrimMemory(level: Int) {
@@ -1775,10 +1716,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onPause() {
-        if (listeningReceiverRegistered) {
-            unregisterReceiver(listeningReceiver)
-            listeningReceiverRegistered = false
-        }
         super.onPause()
     }
 
