@@ -40,6 +40,7 @@ class CapriListeningService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopping = true
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
             mainHandler.removeCallbacksAndMessages(null)
             stopListening()
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -53,6 +54,7 @@ class CapriListeningService : Service() {
             return START_NOT_STICKY
         }
         startForeground(NOTIFICATION_ID, notification())
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, true).apply()
         startRecognition()
         return START_NOT_STICKY
     }
@@ -164,6 +166,7 @@ class CapriListeningService : Service() {
 
     override fun onDestroy() {
         stopping = true
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
         mainHandler.removeCallbacksAndMessages(null)
         stopListening()
         super.onDestroy()
@@ -176,6 +179,8 @@ class CapriListeningService : Service() {
         const val ACTION_TRANSCRIPT = "dev.capri.companion.LISTENING_TRANSCRIPT"
         const val EXTRA_TRANSCRIPT = "transcript"
         const val EXTRA_WAKE_DETECTED = "wake_detected"
+        const val PREFS = "capri_listening_state"
+        const val KEY_ACTIVE = "ambient_listening_active"
         private const val CHANNEL_ID = "capri_listening"
         private const val NOTIFICATION_ID = 621
     }
