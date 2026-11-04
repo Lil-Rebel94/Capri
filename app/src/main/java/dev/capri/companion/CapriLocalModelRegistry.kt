@@ -97,6 +97,12 @@ class CapriLocalModelRegistry(
         if (!isSafeModelFile(file) || file.length() != current.sizeBytes ||
             !sha256(file).equals(current.sha256, ignoreCase = true)
         ) return ApprovalResult(false, "Model file verification failed. Re-import it before review.", null)
+        val metadata = runCatching { CapriGgufMetadataReader.read(file) }.getOrElse {
+            return ApprovalResult(false, "GGUF metadata validation failed: " + (it.message ?: "invalid file"), null)
+        }
+        if (metadata.architecture.isNullOrBlank() || !metadata.chatTemplatePresent) {
+            return ApprovalResult(false, "This runtime requires a GGUF architecture and embedded chat template. This model cannot be approved yet.", null)
+        }
 
         val approved = current.copy(
             modelName = modelName.trim(),
