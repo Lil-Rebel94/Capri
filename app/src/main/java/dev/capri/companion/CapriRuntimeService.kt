@@ -42,6 +42,7 @@ class CapriRuntimeService : Service() {
     private var speechReceiverRegistered = false
     @Volatile private var voiceOutput: TextToSpeech? = null
     @Volatile private var voiceOutputReady = false
+    @Volatile private var pendingVoiceReply: String? = null
     private val spokenCommandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != CapriListeningService.ACTION_TRANSCRIPT ||
@@ -69,7 +70,13 @@ class CapriRuntimeService : Service() {
         createNotificationChannel()
         voiceOutput = TextToSpeech(applicationContext) { status ->
             voiceOutputReady = status == TextToSpeech.SUCCESS
-            if (voiceOutputReady) voiceOutput?.language = Locale.getDefault()
+            if (voiceOutputReady) {
+                voiceOutput?.language = Locale.getDefault()
+                pendingVoiceReply?.let { queued ->
+                    voiceOutput?.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "capri-background-ready")
+                    pendingVoiceReply = null
+                }
+            }
         }
         val speechFilter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -199,6 +206,8 @@ class CapriRuntimeService : Service() {
         val speech = voiceOutput
         if (speech != null && voiceOutputReady) {
             speech.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "capri-background-" + System.currentTimeMillis())
+        } else {
+            pendingVoiceReply = reply
         }
         sendBroadcast(
             Intent(ACTION_VOICE_REPLY).setPackage(packageName)
@@ -245,7 +254,7 @@ class CapriRuntimeService : Service() {
             .getBoolean(CapriListeningService.KEY_ACTIVE, false)
         return builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Capri runtime is on")
-            .setContentText("Wake-word listening: " + if (micActive) "active" else "not active" + ". $gatewayStatus. Cloud worker: $workerStatus.")
+            .setContentText("Wake-word listening: " + (if (micActive) "active" else "not active") + ". $gatewayStatus. Cloud worker: $workerStatus.")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
