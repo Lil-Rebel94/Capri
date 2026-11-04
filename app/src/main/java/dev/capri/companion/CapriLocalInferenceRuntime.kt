@@ -5,7 +5,7 @@ package dev.capri.companion
  *
  * Model loading is permitted only for a catalogue entry whose exact SHA-256
  * was explicitly approved by the owner. The first native milestone supports
- * CPU model load/unload; token generation is not implemented yet.
+ * CPU model load/unload, synchronous local generation, and cancellation.
  */
 class CapriLocalInferenceRuntime {
     data class Status(
