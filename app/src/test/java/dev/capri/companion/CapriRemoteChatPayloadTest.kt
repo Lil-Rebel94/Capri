@@ -36,4 +36,38 @@ class CapriRemoteChatPayloadTest {
             CapriRemoteChatPayload.create(tooMany, "NATURAL")
         }.isFailure)
     }
+
+    @Test
+    fun aiHordePayloadRequiresExplicitPublicContextAndExactModel() {
+        val messages = JSONArray().put(
+            JSONObject().put("role", "user").put("content", "Public fictional prompt")
+        )
+        val payload = CapriRemoteChatPayload.createAiHorde(messages, "approved-model-id", "NATURAL")
+
+        assertEquals(setOf("messages", "models", "public_context_confirmed", "capri_profanity_style"),
+            payload.keySet())
+        assertEquals("approved-model-id", payload.getJSONArray("models").getString(0))
+        assertTrue(payload.getBoolean("public_context_confirmed"))
+        assertFalse(payload.has("capri_memory"))
+        assertFalse(payload.has("device_context"))
+    }
+
+    @Test
+    fun aiHordePayloadRejectsMissingOrAmbiguousModelAndOversizedHistory() {
+        val oneMessage = JSONArray().put(
+            JSONObject().put("role", "user").put("content", "Public prompt")
+        )
+        assertTrue(runCatching {
+            CapriRemoteChatPayload.createAiHorde(oneMessage, "", "NATURAL")
+        }.isFailure)
+        assertTrue(runCatching {
+            CapriRemoteChatPayload.createAiHorde(oneMessage, "model-a,model-b", "NATURAL")
+        }.isFailure)
+
+        val tooMany = JSONArray()
+        repeat(20) { tooMany.put(JSONObject().put("role", "user").put("content", "x")) }
+        assertTrue(runCatching {
+            CapriRemoteChatPayload.createAiHorde(tooMany, "approved-model-id", "NATURAL")
+        }.isFailure)
+    }
 }
