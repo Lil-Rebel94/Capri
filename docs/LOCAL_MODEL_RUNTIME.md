@@ -1,6 +1,6 @@
 # Capri Local Model Runtime and NSFW Acceptance Plan
 
-**Status:** Architecture and candidate research only. No local model runtime is implemented or device-tested.
+**Status:** Pinned llama.cpp source is wired through CMake FetchContent; JNI CPU model load/unload and synchronous local generation/cancellation plus an offline chat UI are implemented in source. Nothing has been compiled, tested, or device-verified.
 **Owner decision (2026-11-03):** Local/offline chat must support lawful, consensual adult NSFW fiction. This is a hard requirement.
 
 ## Runtime
@@ -109,13 +109,13 @@ Initial profile is only a hypothesis: Gemmasutra Mini 2B v1 ARM Q4_0 (approximat
 
 ## Implementation truth
 
-- llama.cpp Android runtime: not implemented.
-- JNI/native library: not implemented.
-- GGUF model import/manager: not implemented.
+- llama.cpp core: pinned to commit `8642541b255bfb5dc39cd351a178be09013a55d6` and wired into the Android NDK CMake build; not compiled.
+- JNI/native source: CPU model load/unload, chat-template formatting, token generation, and cancellation are authored; not compiled or verified.
+- GGUF import, bounded metadata inspection, SHA-256 catalogue, and owner review/revocation are source-wired; not tested.
 - Local NSFW roleplay candidate selected: Gemmasutra Mini 2B v1 ARM Q4_0 (selection is provisional pending license review and device evaluation).
 - Local NSFW model performance and content acceptance verified: not yet.
-- Android chat routing to local model: not implemented.
-- Offline LLM fallback: not implemented.
+- Offline local chat UI and no-fallback routing are source-wired; not built or tested.
+- Local and AI Horde routes are separate; no automatic fallback is implemented.
 - S10 performance/thermal validation: not performed.
 
 Architecture is planned; do not report local NSFW chat as operational until the runtime is integrated and a candidate passes the acceptance gate.
@@ -295,3 +295,21 @@ The Android import path now parses the GGUF v2/v3 header and bounded metadata wi
 Imported files are registered in an app-private catalogue at `capri-local-models.json`. Import alone never approves a model. The review UI asks the owner to provide the published model identity, HTTPS source/repository, license name, and HTTPS license reference, then requires an explicit review checkbox. Approval is tied to the exact imported SHA-256 and file size. A future runtime must call `verifiedApprovedFile()` immediately before load; changed, missing, renamed, or unapproved files fail closed. Approval can be revoked.
 
 The metadata reader and registry have unit tests authored for key-order handling, unsupported versions, explicit approval, hash tampering, and revocation. **These tests have not been run.** No GGUF candidate has been imported or approved on a device, and the JNI/llama.cpp runtime is still unavailable. Model-card claims and a visible chat template do not replace review of the actual upstream model terms or a repeatable NSFW/roleplay evaluation.
+
+
+## Native llama.cpp runtime and offline chat (source implementation)
+
+The current native build is wired through `externalNativeBuild` and CMake FetchContent to the exact llama.cpp commit `8642541b255bfb5dc39cd351a178be09013a55d6`. It builds the core library only, CPU-first, with optional backends, common tools, server, examples, tests, OpenSSL, and OpenMP disabled. No model weights are downloaded. A developer build requires Android NDK/CMake and network access to fetch that exact source commit.
+
+The JNI layer now:
+- initializes llama.cpp's backend;
+- loads only a model file returned by the hash-verifying owner-approved catalogue;
+- creates a conservative CPU context (requested 1K context, maximum 2K; batch 128; 1–2 threads);
+- formats structured system/user/assistant messages using the model's embedded GGUF chat template;
+- tokenizes, decodes, samples, and returns generated text synchronously;
+- exposes cancellation through the llama.cpp CPU abort callback;
+- unloads context and model resources.
+
+The Android chat screen now has a distinct **Send locally (offline)** path and a cancellation control. It sends the current local conversation only to the device model, keeps chat history in Capri's existing local storage, and never falls back to AI Horde. AI Horde remains a separate owner-confirmed public-context path. The current native path returns the completed response rather than streaming individual tokens. It does not execute model-generated tools or code.
+
+**Not verified:** CMake configuration, NDK compilation, APK packaging, model loading, generation, cancellation, unload, model-template compatibility, local NSFW acceptance, S10 memory/thermal behavior, and all unit tests. The daily S10 has not been touched. Do not describe local chat as operational until an authorized build and controlled runtime test pass.
