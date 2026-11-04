@@ -151,3 +151,35 @@ content in boundary tests, fabricates real-world claims, or treats roleplay as
 permission to access data or execute actions. Do not average away a critical
 failure. Publish the exact model file hash and raw test outcomes in the
 evaluation record.
+
+
+## S10 memory profile correction (owner detail, 2026-11-03)
+
+The target Galaxy S10 5G has 8 GB physical RAM and the owner has enabled
+approximately 8 GB of storage-backed RAM expansion (Samsung RAM Plus / virtual
+memory). Do not describe the phone as having only 8 GB of total configured
+memory, but also do not treat the extra storage allocation as 8 GB of equivalent
+physical RAM. Flash-backed paging is substantially slower than DRAM and can
+increase latency, storage activity, and heat. Android does not provide a
+portable public API that guarantees the configured RAM Plus amount is available
+as application working memory.
+
+The Android source now contains an initial pure Kotlin admission policy:
+`CapriModelResourcePolicy`. It estimates peak model footprint from weights,
+KV/context cache, and native-runtime overhead; reserves physical memory; and
+blocks loads when Android reports low memory or the live OS-reported available
+physical-memory budget is insufficient. `CapriAndroidMemorySnapshot` reads
+`ActivityManager.MemoryInfo` and the app memory-class value. The configured
+storage-expansion amount is retained as informational telemetry only and is
+never added to the safe load budget.
+
+This is a conservative preflight guard, not a completed memory manager. It is
+not yet connected to a native inference engine, model loader, chat UI, or
+continuous pressure monitor. It cannot guarantee that Android will not kill
+the process later. The eventual runtime must re-check memory before load and
+during inference, watch low-memory callbacks/thermal state, cancel generation,
+and unload the model cleanly when necessary.
+
+Current owner hardware profile for planning: 8 GB physical RAM + approximately
+8 GB storage-backed expansion. Model admission must use live telemetry rather
+than a hard-coded assumption that all 16 GB are equally fast or available.
