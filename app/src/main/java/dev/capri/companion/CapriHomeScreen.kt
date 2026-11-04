@@ -33,7 +33,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onLocalSend: ((String) -> Unit)? = null
     var onRemoteSend: ((String) -> Unit)? = null
     var onVoice: (() -> Unit)? = null
-    var onPowerOff: (() -> Unit)? = null
+    var onPowerToggle: ((Boolean) -> Unit)? = null
     var onManageModel: (() -> Unit)? = null
     var onManageConnections: (() -> Unit)? = null
     var onLibidoChanged: ((Int) -> Unit)? = null
@@ -47,6 +47,8 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private val libidoDescription = TextView(context)
     private val conversationPreview = TextView(context)
     private val secondaryImage = ImageView(context)
+    private val powerButton = TextView(context)
+    private var poweredOn = false
     private var selectedLibido = 1
 
     init {
@@ -83,6 +85,12 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     }
 
     fun libidoLevel(): Int = selectedLibido
+
+    fun setPowerState(isOn: Boolean) {
+        poweredOn = isOn
+        powerButton.setTextColor(if (isOn) Color.rgb(255, 142, 177) else Color.rgb(125, 220, 255))
+        powerButton.contentDescription = if (isOn) "Power off Capri" else "Power on Capri"
+    }
 
     fun setAvatarPresence(presence: CapriAvatarPresence) {
         avatarHost.setPresence(presence)
@@ -154,15 +162,14 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             gravity = Gravity.CENTER
         }
         header.addView(chipLight, LinearLayout.LayoutParams(dp(34), dp(42)))
-        val power = TextView(context).apply {
+        powerButton.apply {
             text = "⏻"
             textSize = 24f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(255, 142, 177))
             background = rounded(Color.rgb(24, 17, 31), Color.rgb(100, 51, 83), 2)
-            setOnClickListener { onPowerOff?.invoke() }
+            setOnClickListener { onPowerToggle?.invoke(poweredOn) }
         }
-        header.addView(power, LinearLayout.LayoutParams(dp(44), dp(42)).apply {
+        header.addView(powerButton, LinearLayout.LayoutParams(dp(44), dp(42)).apply {
             leftMargin = dp(8)
         })
         page.addView(header)
