@@ -768,6 +768,84 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
 
+    @Deprecated("Uses platform Activity results for compatibility with the current AndroidX dependency set.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQUEST_IMPORT_GGUF -> {
+                if (resultCode != RESULT_OK) return
+                val uri = data?.data ?: return
+                runCatching {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                localModelImportStatus.text = "Importing selected GGUF into Capri's private storage…"
+                modelImportExecutor.execute {
+                    try {
+                        val displayName = contentResolver.query(
+                            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                            ?: "selected-model.gguf"
+                        val result = CapriGgufModelImporter.import(
+                            applicationContext.contentResolver,
+                            uri,
+                            java.io.File(applicationContext.filesDir, "models"),
+                            displayName
+                        )
+                        val metadata = try {
+                            CapriGgufMetadataReader.read(result.file)
+                        } catch (error: Exception) {
+                            result.file.delete()
+                            throw error
+                        }
+                        localModelRegistry.registerImport(result)
+                        runOnUiThread {
+                            importedLocalModel = result
+                            localModelNameInput.setText(metadata.modelName ?: result.file.name.removeSuffix(".gguf"))
+                            localModelSourceInput.text.clear()
+                            localModelLicenseInput.text.clear()
+                            localModelLicenseUrlInput.text.clear()
+                            localModelReviewConsent.isChecked = false
+                            localModelImportStatus.text = "Imported " + result.file.name + " (" + result.sizeBytes +
+                                " bytes). SHA-256: " + result.sha256 + ". Not loaded or approved yet."
+                            localModelMetadataStatus.text = "GGUF v" + metadata.version + " • " +
+                                (metadata.architecture ?: "unknown architecture") + " • " +
+                                (metadata.contextLength?.let { "context " + it } ?: "context unspecified") + " • " +
+                                (metadata.parameterCount?.let { it.toString() + " parameters" } ?: "parameter count unspecified") +
+                                " • " + if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — template review required"
+                            localModelReviewStatus.text = "Review the exact model source and model-weight license before approving."
+                            if (::homeScreen.isInitialized) refreshHomeStatus()
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            localModelImportStatus.text = "Model import failed: " +
+                                (error.message ?: error.javaClass.simpleName)
+                            if (::homeScreen.isInitialized) homeScreen.setConversationText(localModelImportStatus.text.toString())
+                        }
+                    }
+                }
+            }
+            REQUEST_VOICE_INPUT -> {
+                if (resultCode != RESULT_OK) return
+                val transcript = data
+                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+                    ?.trim()
+                if (transcript.isNullOrBlank()) {
+                    chatStatus.text = "No speech was recognized. Try again or type your message."
+                    if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                    return
+                }
+                chatInput.setText(transcript)
+                chatInput.setSelection(chatInput.text.length)
+                if (::homeScreen.isInitialized) {
+                    homeScreen.setDraft(transcript)
+                    homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                }
+                chatStatus.text = "Voice captured. Review the transcript, then send it to Capri."
+            }
+        }
+    }
+
     private fun sendLocalChatMessage() {
         if (chatRequestInProgress) {
             chatStatus.text = "Capri is still answering. Give her a second."
