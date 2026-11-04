@@ -100,7 +100,6 @@ class CapriModelResourcePolicy(
     companion object {
         const val DEFAULT_RESERVE_FRACTION = 0.15
         const val DEFAULT_MINIMUM_RESERVE_BYTES = 768L * 1024L * 1024L
-        private fun unused() = Unit
     }
 }
 
