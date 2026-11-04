@@ -196,6 +196,26 @@ this architecture note. See `docs/MULTI_SERVER_ARCHITECTURE.md`.
 
 
 
+## Local/offline inference direction
+
+Capri's local model path is planned as an embedded Android NDK/JNI runtime
+using llama.cpp and GGUF weights. Qwen3-1.7B GGUF (Q4, initially 2K context)
+is a provisional evaluation candidate, not an approved final model. A 0.6B
+variant is a possible lower-memory fallback. Model licensing does not guarantee
+adult-content behavior; candidates must be evaluated against Capri's character,
+privacy, reasoning, and lawful adult-fiction requirements.
+
+No local inference engine, JNI library, GGUF model manager, or offline chat
+fallback exists in the current Android source. The daily Galaxy S10 must not be
+used for downloads, builds, benchmarks, or installs without fresh owner
+permission. Develop and host-test first; only then evaluate on a spare or
+explicitly approved device. See
+[`docs/LOCAL_MODEL_RUNTIME.md`](../docs/LOCAL_MODEL_RUNTIME.md).
+
+Local/private inference is intended to keep private memory on-device. AI Horde
+remains a separate remote path for requests the owner explicitly confirms as
+public. There is no silent local-to-remote or remote-to-local fallback.
+
 ## AI Horde selection
 
 Raven selected AI Horde as Capri's only remote inference provider for now,
