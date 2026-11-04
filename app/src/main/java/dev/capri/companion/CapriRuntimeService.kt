@@ -62,6 +62,14 @@ class CapriRuntimeService : Service() {
         }
     }
 
+    private val pausedHeartbeat = object : Runnable {
+        override fun run() {
+            if (stopped) return
+            if (paused) updateNotification("Runtime paused")
+            worker.postDelayed(this, HEARTBEAT_INTERVAL_MS)
+        }
+    }
+
     private val engineLoop = object : Runnable {
         override fun run() {
             if (paused || stopped || !bootstrapped) return
@@ -100,6 +108,7 @@ class CapriRuntimeService : Service() {
         workerThread = HandlerThread("CapriTaskEngine").apply { start() }
         worker = Handler(workerThread.looper)
         worker.post(bootstrapLoop)
+        worker.postDelayed(pausedHeartbeat, HEARTBEAT_INTERVAL_MS)
         updateNotification(if (paused) "Runtime paused" else "Runtime starting")
     }
 
@@ -201,6 +210,7 @@ class CapriRuntimeService : Service() {
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 6201
         private const val ENGINE_INTERVAL_MS = 5_000L
+        private const val HEARTBEAT_INTERVAL_MS = 10_000L
         private const val MAX_BOOTSTRAP_ATTEMPTS = 6
         private const val MAX_BOOTSTRAP_DELAY_MS = 60_000L
         private const val BOOTSTRAP_TASK_ID = "runtime-self-check-v1"
