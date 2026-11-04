@@ -358,3 +358,12 @@ Capri's tool builder may eventually create, test, and install adapters for suppo
 8. Validate each adapter on the actual target hardware; never infer physical capability from a software abstraction alone.
 
 **Implementation status:** Environmental assessment across live visual/audio feeds, unified sensor orchestration, and general nearby-system interaction are not currently implemented. Existing USB/BLE/NSD discovery and limited device inventory are foundations only. This section defines the intended direction and staged work, not current capability.
+
+
+## Superseding owner decision — local-first (2026-11-03)
+
+This document's earlier description of remote inference as the normal/primary brain path is superseded. Capri's target architecture is now **local-first with optional remote assistance**. A validated on-device model handles private conversation, adult roleplay, reasoning, and local memory without a server. AI Horde remains an optional remote provider for explicitly confirmed public-context tasks only. It is not required for Capri's identity, memory, everyday chat, or local improvement planning, and there is no automatic local-to-remote fallback.
+
+Local learning means maintaining permitted local memories, studying approved local material, and preparing proposals. It does not mean automatic model-weight training or self-authorized code, settings, identity, or capability changes. Those upgrades remain subject to owner approval.
+
+Implementation truth remains unchanged: the llama.cpp/GGUF NDK/JNI runtime, model import, and Android local-chat routing are not implemented. The provisional Gemmasutra Mini 2B v1 ARM Q4_0 candidate has not been device-tested. Until local inference is operational, remote chat is an explicit temporary path with fresh per-request public-context confirmation and no saved local memory in its payload. The optional conversation-starter request now sends a generic prompt only, without chat history or saved memory.
