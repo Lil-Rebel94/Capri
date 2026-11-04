@@ -48,3 +48,26 @@ A separate fan implementation documents additional show-derived motion motifs—
 ## Asset rights and provenance
 
 The online frames above are used as visual references in this specification. They are not copied into the app or this repository. Add only image assets the project has permission to use, and keep source/provenance notes alongside the asset pack.
+
+
+## User-provided adult alternate-look references — 2026-11-03
+
+The user supplied two images in this conversation as direct visual references for their adult/18+ Capri avatar variant. They guide outfit and silhouette direction; they are not production animation assets and are not bundled by this documentation update.
+
+### Maid outfit
+- Short black-and-white maid dress with a fitted bodice, white chest panel/apron details, frilled skirt and cuffs, and dramatic puff sleeves.
+- Preserve Capri's red/hot-pink hair mass, neon-green face, blue eyes, black lower-face mask, and sharp white grin.
+- User requests a strongly stylized fuller 42G-style bust, lifted/gravity-defying supported appearance, rounded fuller butt/hips, thick thighs, and a visible thigh gap.
+
+### Cat outfit
+- Cat ears, paw gloves, dark glossy fitted outfit, neon red/green accents, and playful mischievous posing.
+- Preserve the same recognizable face, eyes, grin, hair silhouette, and neon shard/particle language.
+- Apply the same requested stylized proportions.
+
+### Adult-avatar scope
+- This is the user's explicitly adult/18+ Capri variant.
+- Outfit and body proportions should be independently configurable in the future avatar rig.
+- The requested 42G bust is a stylized proportion target, not an official canon measurement.
+- Future optional nudity is a separate adult presentation mode, not part of the current base HUD renderer.
+- The uploaded images are recorded as visual references only. Confirm permission/provenance before committing third-party artwork as runtime assets.
+- Do not claim the maid/cat artwork, production frame pack, or 1:1 on-device appearance has been implemented.
