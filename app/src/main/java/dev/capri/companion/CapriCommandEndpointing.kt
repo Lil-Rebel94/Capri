@@ -7,7 +7,7 @@ import kotlin.math.sqrt
  *
  * Input frames are 16 kHz mono PCM16. This class does not open a microphone,
  * retain audio, or invoke a speech provider. The caller owns bounded audio
- * storage and must discard it after COMPLETE, NO_SPEECH_TIMEOUT, or cancel().
+ * storage and must discard it after COMPLETE, NO_SPEECH_TIMEOUT, MAX_DURATION, or cancel().
  */
 internal class CapriCommandEndpointing(
     private val silenceToCompleteMs: Long = DEFAULT_SILENCE_TO_COMPLETE_MS,
