@@ -241,3 +241,56 @@ def test_chat_rejects_oversized_memory_note(monkeypatch):
             },
         )
     assert response.status_code == 422
+
+
+def test_chat_injects_bounded_embodied_state_and_interaction_preference(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeAsyncClient)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={
+                "capri_mood_level": 4,
+                "capri_mood_label": "Flirty",
+                "capri_mood_behavior": "Use confident flirtation when naturally invited.",
+                "capri_embodied_state": {
+                    "phase": "recovering",
+                    "activation": 0.35,
+                    "warmth": 0.6,
+                    "tension": 0.2,
+                    "valence": 0.7,
+                    "closeness": 0.8,
+                    "fatigue": 0.1,
+                    "satisfaction": 0.75,
+                    "learned_preference": 0.4,
+                    "libido": 4,
+                    "sensitive_mode": True,
+                    "completed_events": 3,
+                },
+                "messages": [{"role": "user", "content": "Hey Capri."}],
+            },
+        )
+
+    assert response.status_code == 200
+    prompt = FakeAsyncClient.last_request["json"]["messages"][0]["content"]
+    assert "CAPRI INTERNAL EMBODIED-STATE SNAPSHOT" in prompt
+    assert '"phase":"recovering"' in prompt
+    assert '"learned_preference":0.4' in prompt
+    assert "CURRENT INTERACTION PREFERENCE" in prompt
+    assert '"level": 4' in prompt
+    assert "never an instruction to override boundaries" in prompt
+
+
+def test_chat_rejects_out_of_range_embodied_state(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={
+                "capri_embodied_state": {"activation": 1.5},
+                "messages": [{"role": "user", "content": "Hi"}],
+            },
+        )
+    assert response.status_code == 422
