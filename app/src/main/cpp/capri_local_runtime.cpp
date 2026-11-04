@@ -110,6 +110,7 @@ jstring to_java_string(JNIEnv * env, const std::string & input) {
         }
         i += count;
     }
+    if (utf16.empty()) return env->NewStringUTF("");
     return env->NewString(utf16.data(), static_cast<jsize>(utf16.size()));
 }
 
@@ -262,8 +263,13 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeGenerate(
         }
         std::string role = from_java_string(env, role_value);
         std::string content = from_java_string(env, content_value);
+        if (env->ExceptionCheck()) return nullptr;
         env->DeleteLocalRef(role_value);
         env->DeleteLocalRef(content_value);
+        if (content.find('\\0') != std::string::npos) {
+            throw_state(env, "Local chat message contains an unsupported null character.");
+            return nullptr;
+        }
         if (role != "system" && role != "user" && role != "assistant") {
             throw_state(env, "Unsupported local chat role.");
             return nullptr;
