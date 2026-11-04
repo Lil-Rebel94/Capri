@@ -49,6 +49,13 @@ class CapriListeningService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        val runtimeOn = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+            .getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+        if (!runtimeOn) {
+            stopping = true
+            stopSelf()
+            return START_NOT_STICKY
+        }
         stopping = false
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             stopping = true
@@ -58,7 +65,7 @@ class CapriListeningService : Service() {
         startForeground(NOTIFICATION_ID, notification())
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, true).apply()
         startRecognition()
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun startRecognition() {
