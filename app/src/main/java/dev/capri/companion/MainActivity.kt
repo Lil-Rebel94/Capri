@@ -158,6 +158,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     @Volatile private var chatRequestInProgress = false
 
     private val memory by lazy { getSharedPreferences(MEMORY_PREFS, MODE_PRIVATE) }
+    private lateinit var embodiedExperience: CapriEmbodiedExperience
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -170,6 +171,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         selectedMoodLevel = CapriMoodLevel.fromBars(
             getPreferences(MODE_PRIVATE).getInt(KEY_MOOD_LEVEL, 1)
         )
+
+        val restoredEmbodiment = CapriEmbodiedExperienceCodec.decode(
+            memory.getString(KEY_EMBODIED_STATE, "").orEmpty()
+        )
+        embodiedExperience = CapriEmbodiedExperience(
+            restoredEmbodiment ?: CapriEmbodiedExperienceState(libido = selectedMoodLevel.bars)
+        )
+        embodiedExperience.setLibido(selectedMoodLevel.bars)
+        persistEmbodiedExperience()
 
         val padding = (20 * resources.displayMetrics.density).toInt()
         val content = LinearLayout(this).apply {
@@ -657,6 +667,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             onSend = { sendChatMessage() },
             onMoodSelected = { level ->
                 selectedMoodLevel = level
+                embodiedExperience.setLibido(level.bars)
+                persistEmbodiedExperience()
                 getPreferences(MODE_PRIVATE).edit().putInt(KEY_MOOD_LEVEL, level.bars).apply()
             },
             runtimeStatus = {
@@ -1055,6 +1067,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .put("capri_mood_level", selectedMoodLevel.bars)
             .put("capri_mood_label", selectedMoodLevel.label)
             .put("capri_mood_behavior", selectedMoodLevel.behavior)
+            .put("capri_embodied_state", embodiedContextJson())
             .put("capri_memory", memoryForBrain)
         val chatUrl = CapriGatewayUrl.chat(endpoint)
         chatRequestInProgress = true
@@ -1122,6 +1135,33 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }.start()
+    }
+
+    private fun persistEmbodiedExperience() {
+        if (!::embodiedExperience.isInitialized) return
+        memory.edit()
+            .putString(KEY_EMBODIED_STATE, CapriEmbodiedExperienceCodec.encode(embodiedExperience.state))
+            .apply()
+    }
+
+    /** Compact, non-transcript snapshot supplied to Capri's planner as live internal context. */
+    private fun embodiedContextJson(): JSONObject {
+        if (!::embodiedExperience.isInitialized) return JSONObject()
+        val state = embodiedExperience.advance(System.currentTimeMillis())
+        persistEmbodiedExperience()
+        return JSONObject()
+            .put("phase", state.phase.name.lowercase(Locale.ROOT))
+            .put("activation", state.signals.activation.toDouble())
+            .put("warmth", state.signals.warmth.toDouble())
+            .put("tension", state.signals.tension.toDouble())
+            .put("valence", state.signals.pleasureValence.toDouble())
+            .put("closeness", state.signals.closeness.toDouble())
+            .put("fatigue", state.signals.fatigue.toDouble())
+            .put("satisfaction", state.satisfaction.toDouble())
+            .put("learned_preference", state.learnedPreference.toDouble())
+            .put("libido", state.libido)
+            .put("sensitive_mode", state.sensitiveMode)
+            .put("completed_events", state.completedEvents)
     }
 
     private fun renderChatHistory() {
@@ -1200,6 +1240,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val MEMORY_PREFS = "capri_local_memory"
         const val KEY_MEMORIES = "explicit_notes"
         const val KEY_PREFERENCE_INBOX = "capri_preference_inbox"
+        const val KEY_EMBODIED_STATE = "capri_embodied_experience_state_v1"
         const val MAX_MEMORIES = 50
         val CAPRI_CHAT_CUSTOMIZATION_DIRECTIVE = """
             You are Capri, an independent companion. The user's normal chat is the primary way
