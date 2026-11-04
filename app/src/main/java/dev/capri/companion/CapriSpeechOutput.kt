@@ -108,8 +108,6 @@ internal object CapriSpeechOutput {
         runCatching { track?.pause() }
         runCatching { track?.flush() }
         runCatching { track?.stop() }
-        runCatching { track?.release() }
-        track = null
         if (engine != null) publish(State.READY, "Capri's original local voice is ready.")
     }
 
@@ -199,6 +197,7 @@ internal object CapriSpeechOutput {
             "Android could not initialize audio playback."
         }
         output.play()
+        publish(State.SPEAKING, "Capri is speaking in her original voice.")
         onStart?.let { callback -> main.post { callback() } }
         val buffer = ShortArray(4096)
         var offset = 0
