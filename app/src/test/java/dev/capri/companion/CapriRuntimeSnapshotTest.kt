@@ -10,5 +10,6 @@ class CapriRuntimeSnapshotTest {
         assertEquals("PAUSED", CapriRuntimeSnapshot(true, true, true, "paused", 1).displayState)
         assertEquals("STARTING", CapriRuntimeSnapshot(true, false, false, "starting", 1).displayState)
         assertEquals("ACTIVE", CapriRuntimeSnapshot(true, false, true, "active", 1).displayState)
+        assertEquals("UNKNOWN", CapriRuntimeSnapshot(false, false, false, "No recent runtime heartbeat; state is unknown.", 1).displayState)
     }
 }
