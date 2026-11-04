@@ -370,15 +370,25 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeGenerate(
     std::string generated;
     llama_sampler_chain_params sampler_params = llama_sampler_chain_default_params();
     llama_sampler * sampler = llama_sampler_chain_init(sampler_params);
-    if (sampler == nullptr) {
+    llama_sampler * top_k = llama_sampler_init_top_k(40);
+    llama_sampler * top_p = llama_sampler_init_top_p(0.9f, 1);
+    llama_sampler * temperature = llama_sampler_init_temp(0.75f);
+    llama_sampler * distribution = llama_sampler_init_dist(42);
+    if (sampler == nullptr || top_k == nullptr || top_p == nullptr ||
+        temperature == nullptr || distribution == nullptr) {
+        if (top_k != nullptr) llama_sampler_free(top_k);
+        if (top_p != nullptr) llama_sampler_free(top_p);
+        if (temperature != nullptr) llama_sampler_free(temperature);
+        if (distribution != nullptr) llama_sampler_free(distribution);
+        if (sampler != nullptr) llama_sampler_free(sampler);
         llama_batch_free(batch);
         throw_state(env, "Could not initialize local sampling.");
         return nullptr;
     }
-    llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40));
-    llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.9f, 1));
-    llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.75f));
-    llama_sampler_chain_add(sampler, llama_sampler_init_dist(42));
+    llama_sampler_chain_add(sampler, top_k);
+    llama_sampler_chain_add(sampler, top_p);
+    llama_sampler_chain_add(sampler, temperature);
+    llama_sampler_chain_add(sampler, distribution);
 
     int32_t generated_tokens = 0;
     while (!decode_failed && generated_tokens < max_output && !g_cancel_requested.load()) {
