@@ -2006,10 +2006,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             localModelReviewStatus.text = "Import and review a model before loading."
             return
         }
-        localModelReviewStatus.text = "Checking live memory and verifying the approved file hash…"
+        localModelReviewStatus.text = "Preparing the selected model and checking live memory…"
         homeScreen.setAvatarPresence(CapriAvatarPresence.THINKING)
         modelImportExecutor.execute {
             val outcome = runCatching {
+                // The owner explicitly requested a load/reload. Release an existing
+                // model first so its memory footprint does not falsely block replacement.
+                localModelRuntime.cancelGeneration()
+                if (localModelRuntime.status().modelLoaded) {
+                    check(localModelRuntime.unloadModel()) {
+                        "The previously loaded model could not be safely unloaded."
+                    }
+                    getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                        .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE)
+                        .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA)
+                        .apply()
+                }
                 val snapshot = CapriAndroidMemorySnapshot.read(applicationContext)
                 val footprint = CapriModelFootprint(
                     weightsBytes = imported.sizeBytes,
@@ -2022,33 +2034,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         "). Available: " + assessment.availableSystemBytes +
                         " bytes; safe budget: " + assessment.safeBudgetBytes +
                         " bytes; estimated peak: " + assessment.estimatedPeakBytes + " bytes."
+                } else if (localModelRuntime.loadApprovedModel(
+                        localModelRegistry, imported.file.name, imported.sha256, 1024, 2
+                    )
+                ) {
+                    getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                        .putString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE, imported.file.name)
+                        .putString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA, imported.sha256.lowercase())
+                        .apply()
+                    localModelRuntime.status().message
                 } else {
-                    // The owner explicitly requested a load/reload. Replace any previously
-                    // loaded model only after cancelling generation and releasing its native state.
-                    localModelRuntime.cancelGeneration()
-                    if (localModelRuntime.status().modelLoaded) {
-                        check(localModelRuntime.unloadModel()) {
-                            "The previously loaded model could not be safely unloaded."
-                        }
-                        getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
-                            .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE)
-                            .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA)
-                            .apply()
-                    }
-                    if (localModelRuntime.loadApprovedModel(
-                            localModelRegistry, imported.file.name, imported.sha256, 1024, 2
-                        )
-                    ) {
-                        getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
-                            .putString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE, imported.file.name)
-                            .putString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA, imported.sha256.lowercase())
-                            .apply()
-                        localModelRuntime.status().message
-                    } else {
                     val runtime = localModelRuntime.status()
                     if (!runtime.available) runtime.message
                     else "Local model load failed or the model is not owner-approved."
-                    }
                 }
             }.getOrElse {
                 "Local model load failed: " + (it.message ?: it.javaClass.simpleName)
