@@ -15,7 +15,7 @@ internal class CapriCommandEndpointing(
     private val maxCommandDurationMs: Long = DEFAULT_MAX_COMMAND_DURATION_MS,
     private val speechRmsThreshold: Float = DEFAULT_SPEECH_RMS_THRESHOLD
 ) {
-    enum class Outcome { CONTINUE, COMPLETE, NO_SPEECH_TIMEOUT, MAX_DURATION }
+    enum class Outcome { CONTINUE, COMPLETE, NO_SPEECH_TIMEOUT, MAX_DURATION, CANCELLED }
 
     private var startedAtMs: Long? = null
     private var lastSpeechAtMs: Long? = null
@@ -37,7 +37,7 @@ internal class CapriCommandEndpointing(
     }
 
     fun acceptPcm16(frame: ShortArray, nowMs: Long): Outcome {
-        if (finished) return Outcome.COMPLETE
+        if (finished) return Outcome.CANCELLED
         val started = startedAtMs ?: error("Call begin() before accepting audio")
         if (nowMs < started) return Outcome.CONTINUE
 
