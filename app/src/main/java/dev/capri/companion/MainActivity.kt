@@ -1289,8 +1289,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             chatStatus.text = "Remote chat is off by default. Confirm that this conversation is public and non-sensitive before sending it."
             return
         }
-        // Consent is one-request only. A later message requires a fresh explicit check.
-        remoteChatPublicConsent.isChecked = false
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
         val token = gatewayTokenInput.text.toString()
         val text = chatInput.text.toString().trim()
@@ -1318,6 +1316,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // confirmed only that this conversation is public/non-sensitive.
         val payload = CapriRemoteChatPayload.create(outgoing, selectedProfanityStyle.name)
         val chatUrl = CapriGatewayUrl.chat(endpoint)
+        // Consume consent only after validation and payload construction succeed.
+        // It remains one-request-only and is cleared immediately before dispatch.
+        remoteChatPublicConsent.isChecked = false
         chatRequestInProgress = true
         chatInput.isEnabled = false
         chatStatus.text = "Sending the confirmed public conversation to the remote provider over HTTPS…"
