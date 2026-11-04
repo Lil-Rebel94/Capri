@@ -160,12 +160,20 @@ class AIHordeChatRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    messages: list[ChatMessage] = Field(min_length=1, max_length=20)
+    # Reserve one message slot for Capri's server-owned system prompt.
+    messages: list[ChatMessage] = Field(min_length=1, max_length=19)
     models: list[str] = Field(min_length=1, max_length=5)
     public_context_confirmed: Literal[True]
     capri_profanity_style: str = "NATURAL"
     temperature: float | None = Field(default=None, ge=0, le=2)
     max_tokens: int = Field(default=1024, ge=16, le=4096)
+
+    @field_validator("messages")
+    @classmethod
+    def validate_horde_message_lengths(cls, messages: list[ChatMessage]) -> list[ChatMessage]:
+        if any(len(message.content) > 16_000 for message in messages):
+            raise ValueError("AI Horde messages must be 16000 characters or fewer.")
+        return messages
 
 
 def _require_gateway_token(authorization: str | None) -> None:
