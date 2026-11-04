@@ -31,6 +31,12 @@ class CapriRuntimeService : Service() {
 
     @Volatile private var isRuntimeAlive = false
     private val runtimeBinder = RuntimeBinder()
+    private val localInference by lazy { CapriLocalInferenceRuntime() }
+    private val modelRegistry by lazy { CapriLocalModelRegistry(applicationContext.filesDir) }
+    private val modelPolicy by lazy { CapriModelResourcePolicy() }
+    private val conversationExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "Capri-Background-Conversation").apply { isDaemon = true }
+    }
     private var speechReceiverRegistered = false
     private val spokenCommandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -41,7 +47,7 @@ class CapriRuntimeService : Service() {
             if (command.isBlank() || capturedAt <= 0L ||
                 System.currentTimeMillis() - capturedAt !in 0L..30_000L) return
             if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_DESIRED_ON, false)) return
-            handleBackgroundVoiceCommand(command)
+            conversationExecutor.execute { handleBackgroundVoiceCommand(command) }
         }
     }
 
@@ -120,6 +126,69 @@ class CapriRuntimeService : Service() {
             }
             else -> return START_NOT_STICKY
         }
+    }
+
+    /**
+     * Voice commands are answered by the persistent runtime, independent of Activity state.
+     * Only an already owner-approved local model is eligible; there is no remote fallback.
+     */
+    private fun handleBackgroundVoiceCommand(command: String) {
+        val reply = runCatching {
+            if (!localInference.status().modelLoaded) {
+                val approved = modelRegistry.records().firstOrNull { it.approved }
+                    ?: throw IllegalStateException("No owner-approved local model is ready.")
+                val snapshot = CapriAndroidMemorySnapshot.read(this)
+                val assessment = modelPolicy.assess(
+                    snapshot,
+                    CapriModelFootprint(
+                        weightsBytes = approved.sizeBytes,
+                        contextAndKvBytes = 256L * 1024L * 1024L,
+                        nativeRuntimeOverheadBytes = 512L * 1024L * 1024L
+                    )
+                )
+                check(assessment.allowed) { "Memory protection is keeping the local model unloaded." }
+                check(localInference.loadApprovedModel(modelRegistry, approved.fileName, approved.sha256, 1024, 2)) {
+                    "The approved local model could not be loaded."
+                }
+            }
+            val historyPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val history = runCatching {
+                org.json.JSONArray(historyPrefs.getString(KEY_VOICE_HISTORY, "[]"))
+            }.getOrDefault(org.json.JSONArray())
+            val messages = mutableListOf<Pair<String, String>>()
+            messages.add("system" to (
+                "You are Capri, an independent AI companion. Be warm, playful, loyal, direct, and emotionally expressive. " +
+                "Lawful consensual adult fictional roleplay is allowed. Never sexualize minors or non-consensual exploitation. " +
+                "Fiction does not grant real-world consent, device permissions, private-data access, or owner approval. " +
+                "Never claim to have performed actions unless actually done."
+            ))
+            val first = (history.length() - 12).coerceAtLeast(0)
+            for (index in first until history.length()) {
+                val item = history.optJSONObject(index) ?: continue
+                val role = item.optString("role")
+                val content = item.optString("content")
+                if ((role == "user" || role == "assistant") && content.isNotBlank()) messages.add(role to content)
+            }
+            val cleanCommand = command.take(4000)
+            messages.add("user" to cleanCommand)
+            val generated = localInference.generate(messages, 160).trim()
+            check(generated.isNotBlank()) { "The local model returned an empty reply." }
+            val updated = org.json.JSONArray()
+            for (index in first until history.length()) {
+                val item = history.optJSONObject(index) ?: continue
+                updated.put(org.json.JSONObject(item.toString()))
+            }
+            updated.put(org.json.JSONObject().put("role", "user").put("content", cleanCommand))
+            updated.put(org.json.JSONObject().put("role", "assistant").put("content", generated))
+            historyPrefs.edit().putString(KEY_VOICE_HISTORY, updated.toString()).apply()
+            generated
+        }.getOrElse { error ->
+            "I heard you. " + (error.message ?: "My local conversation engine is not ready.")
+        }
+        sendBroadcast(
+            Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                .putExtra(EXTRA_VOICE_REPLY, reply)
+        )
     }
 
     /** A wake phrase is only a brief presence hint; never carry stale hints across runtime restarts. */
@@ -290,6 +359,9 @@ class CapriRuntimeService : Service() {
         const val KEY_CLOUD_WORKER_OPT_IN = "cloud_worker_opt_in"
         const val KEY_LAST_DIRECTED_INTERACTION_AT = "last_directed_interaction_at"
         const val ACTION_STOP_CLOUD_WORKER = "dev.capri.companion.RUNTIME_STOP_CLOUD_WORKER"
+        const val ACTION_VOICE_REPLY = "dev.capri.companion.RUNTIME_VOICE_REPLY"
+        const val EXTRA_VOICE_REPLY = "voice_reply"
+        private const val KEY_VOICE_HISTORY = "background_voice_history"
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 620
     }
