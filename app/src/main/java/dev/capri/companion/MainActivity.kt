@@ -306,6 +306,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun revokeImportedLocalModel() {
+        val imported = importedLocalModel
+        if (imported == null) {
+            localModelReviewStatus.text = "No imported model is selected."
+            return
+        }
+        localModelReviewStatus.text = "Revoking approval…"
+        modelImportExecutor.execute {
+            val revoked = runCatching {
+                localModelRegistry.revoke(imported.file.name, imported.sha256)
+            }.getOrDefault(false)
+            runOnUiThread {
+                localModelReviewConsent.isChecked = false
+                localModelReviewStatus.text = if (revoked) {
+                    "Approval revoked. This exact model file is no longer eligible for future loading."
+                } else {
+                    "No matching approved model record was found."
+                }
+            }
+        }
+    }
+
     private val chatMessages = mutableListOf<JSONObject>()
     @Volatile private var chatRequestInProgress = false
 
@@ -653,6 +675,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Record model review and approve"
             setOnClickListener { approveImportedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Revoke local model approval"
+            setOnClickListener { revokeImportedLocalModel() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         refreshLocalModelCatalogue()
         content.addView(TextView(this).apply {
