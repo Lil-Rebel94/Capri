@@ -33,6 +33,8 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onRemoteSend: ((String) -> Unit)? = null
     var onVoice: (() -> Unit)? = null
     var onPowerOff: (() -> Unit)? = null
+    var onManageModel: (() -> Unit)? = null
+    var onManageConnections: (() -> Unit)? = null
     var onLibidoChanged: ((Int) -> Unit)? = null
 
     private val avatarHost = CapriAvatarHostView(context)
@@ -334,6 +336,21 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
         addSection(panel, "STATUS", statusRows)
         addSection(panel, "CONNECTIONS", connectionRows)
+        val actions = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        actions.addView(
+            actionButton("MODEL", Color.rgb(28, 99, 115)) { onManageModel?.invoke() },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) }
+        )
+        actions.addView(
+            actionButton("LINKS", Color.rgb(91, 48, 100)) { onManageConnections?.invoke() },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) }
+        )
+        panel.addView(actions, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
+        ).apply { topMargin = dp(14) })
 
         popupOverlay.addView(
             panel,
