@@ -10,7 +10,7 @@
 - Capri's own TTS playback temporarily suppresses wake-word handling. TTS completion callbacks release the guard with a short post-speech grace period.
 - Background voice chat uses the exact owner-selected, owner-approved local model file and SHA-256. If a different model is already loaded, voice chat refuses rather than silently using the wrong model; unload and explicitly load the selected model first. It does not silently fall back to AI Horde.
 - The persistent runtime notification owns the master Power Off action. The listening notification also routes Power Off to that same master action; there is no independent microphone-stop control.
-- If Android blocks automatic runtime startup at boot, Capri posts an owner-tapped recovery notification. Its action requests runtime startup and wake listening without opening the Activity.
+- At boot, the receiver requests runtime startup with wake listening. A sticky runtime-process restart also requests wake listening. Android may block the microphone foreground-service start from either background path; Capri then remains visibly on with a notification action for owner-tapped recovery, without opening the Activity.
 
 ## Android lifecycle limits
 
@@ -30,7 +30,7 @@ Do not mark this feature device-tested until it has been verified on the target 
 6. Verify local replies use the selected, owner-approved model and append to the same encrypted chat history.
 7. Verify Capri's own TTS does not trigger her wake word.
 8. Verify Power Off from either persistent notification stops both runtime and listening.
-9. Reboot with Capri previously powered on. Verify automatic restoration where Android permits it, and verify the recovery notification path where it does not.
+9. Reboot with Capri previously powered on. Verify that boot restoration requests both runtime and wake listening; where Android blocks microphone foreground-service startup, verify the owner-tapped recovery path. Also test a sticky runtime process restart.
 10. Measure idle battery use, thermal behavior, microphone reliability, and recognition latency over an extended session.
 
 No APK build, automated test run, install, or target-phone verification is implied by this document.
