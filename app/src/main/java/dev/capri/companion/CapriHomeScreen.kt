@@ -5,6 +5,7 @@ import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -45,6 +46,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private val popupOverlay = FrameLayout(context)
     private val libidoDescription = TextView(context)
     private val conversationPreview = TextView(context)
+    private val secondaryImage = ImageView(context)
     private var selectedLibido = 1
 
     init {
@@ -92,6 +94,10 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     fun replaceAvatar(view: View) {
         avatarHost.replaceAvatar(view)
+    }
+
+    fun setSecondaryImageDrawable(drawable: Drawable?) {
+        secondaryImage.setImageDrawable(drawable)
     }
 
     fun setConversationText(value: String) {
@@ -177,7 +183,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             setOnClickListener { openStatusWindow() }
             contentDescription = "Open status and connections window"
         }
-        val secondaryImage = ImageView(context).apply {
+        secondaryImage.apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
