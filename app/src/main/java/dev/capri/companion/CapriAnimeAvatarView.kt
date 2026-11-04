@@ -95,21 +95,16 @@ class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRendere
     private fun loadManifest() {
         try {
             val manifestText = context.assets.open(MANIFEST_PATH).bufferedReader().use { it.readText() }
-            val manifest = JSONObject(manifestText)
-            val states = manifest.optJSONObject("states") ?: return
-            val allowedStates = setOf("IDLE", "LISTENING", "THINKING", "SPEAKING", "REACTING")
-            for (state in allowedStates) {
-                val names = states.optJSONArray(state) ?: continue
+            val manifest = CapriAvatarAssetManifest.parse(manifestText)
+            manifest.framesByState.forEach { (state, paths) ->
                 val decoded = mutableListOf<Bitmap>()
-                for (index in 0 until names.length()) {
-                    val relativePath = names.optString(index)
-                    if (!relativePath.startsWith("frames/") || relativePath.contains("..")) continue
+                paths.forEach { relativePath ->
                     val bitmap = context.assets.open("$ASSET_ROOT/$relativePath").use {
                         BitmapFactory.decodeStream(it)
                     }
                     if (bitmap != null) decoded += bitmap
                 }
-                if (decoded.isNotEmpty()) framesByState[state] = decoded
+                if (decoded.isNotEmpty()) framesByState[state.name] = decoded
             }
             assetMessage = if (framesByState.isEmpty()) {
                 "CAPRI FRAME SET EMPTY"
