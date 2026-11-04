@@ -9,16 +9,16 @@
   },
   "modes": {
     "NORMAL": {
-      "portrait": "portraits/normal.png"
+      "portrait": "portraits/normal/normal.png"
     },
     "MAID": {
-      "portrait": "portraits/maid.png"
+      "portrait": "portraits/maid/maid.png"
     },
     "CAT": {
-      "portrait": "portraits/cat.png"
+      "portrait": "portraits/cat/cat.png"
     },
     "NSFW": {
-      "portrait": "portraits/nsfw.png"
+      "portrait": "portraits/nsfw/nsfw.png"
     }
   }
 }
