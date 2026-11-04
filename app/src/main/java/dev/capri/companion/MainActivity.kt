@@ -49,6 +49,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var gatewayTokenInput: EditText
     private lateinit var aiHordeModelInput: EditText
     private lateinit var localModelImportStatus: TextView
+    private lateinit var localModelNameInput: EditText
+    private lateinit var localModelSourceInput: EditText
+    private lateinit var localModelLicenseInput: EditText
+    private lateinit var localModelLicenseUrlInput: EditText
+    private lateinit var localModelReviewConsent: CheckBox
+    private lateinit var localModelReviewStatus: TextView
+    private var importedLocalModel: CapriGgufModelImporter.ImportResult? = null
+    private val localModelRegistry by lazy { CapriLocalModelRegistry(applicationContext.filesDir) }
     private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
@@ -206,9 +214,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     java.io.File(applicationContext.filesDir, "models"),
                     displayName
                 )
+                localModelRegistry.registerImport(result)
                 runOnUiThread {
+                    importedLocalModel = result
+                    localModelNameInput.setText(result.file.name.removeSuffix(".gguf"))
+                    localModelSourceInput.text.clear()
+                    localModelLicenseInput.text.clear()
+                    localModelLicenseUrlInput.text.clear()
+                    localModelReviewConsent.isChecked = false
                     localModelImportStatus.text = "Imported " + result.file.name + " (" + result.sizeBytes +
                         " bytes). SHA-256: " + result.sha256 + ". Not loaded or approved yet."
+                    localModelReviewStatus.text = "Review the exact model source and model-weight license before approving."
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -216,6 +232,50 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+    }
+
+    private fun refreshLocalModelCatalogue() {
+        val record = runCatching { localModelRegistry.records().firstOrNull() }.getOrNull()
+        if (record == null) {
+            localModelReviewStatus.text = "No imported model is registered."
+            return
+        }
+        val file = java.io.File(java.io.File(applicationContext.filesDir, "models"), record.fileName)
+        importedLocalModel = CapriGgufModelImporter.ImportResult(file, record.sizeBytes, record.sha256)
+        if (localModelNameInput.text.isNullOrBlank()) localModelNameInput.setText(record.modelName)
+        if (localModelSourceInput.text.isNullOrBlank()) localModelSourceInput.setText(record.sourceUrl)
+        if (localModelLicenseInput.text.isNullOrBlank()) localModelLicenseInput.setText(record.licenseName)
+        if (localModelLicenseUrlInput.text.isNullOrBlank()) localModelLicenseUrlInput.setText(record.licenseUrl)
+        localModelReviewStatus.text = if (record.approved) {
+            "Owner review recorded for " + record.modelName + ". Hash-bound approval is rechecked before any future load. Model is not loaded."
+        } else {
+            "Latest import: " + record.fileName + ". Still unapproved and cannot be loaded."
+        }
+        localModelImportStatus.text = "Catalogue SHA-256: " + record.sha256 + " • " + record.sizeBytes + " bytes"
+    }
+
+    private fun approveImportedLocalModel() {
+        val imported = importedLocalModel
+        if (imported == null) {
+            localModelReviewStatus.text = "Import a GGUF file before reviewing it."
+            return
+        }
+        val result = runCatching {
+            localModelRegistry.approve(
+                fileName = imported.file.name,
+                expectedSha256 = imported.sha256,
+                modelName = localModelNameInput.text.toString(),
+                sourceUrl = localModelSourceInput.text.toString(),
+                licenseName = localModelLicenseInput.text.toString(),
+                licenseUrl = localModelLicenseUrlInput.text.toString(),
+                ownerConfirmedReview = localModelReviewConsent.isChecked
+            )
+        }.getOrElse {
+            localModelReviewStatus.text = "Review could not be saved: " + (it.message ?: it.javaClass.simpleName)
+            return
+        }
+        localModelReviewStatus.text = result.message
+        if (result.approved) localModelReviewConsent.isChecked = false
     }
 
     private val chatMessages = mutableListOf<JSONObject>()
@@ -525,6 +585,43 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 startActivityForResult(picker, REQUEST_IMPORT_GGUF)
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelNameInput = EditText(this).apply {
+            hint = "Model name (as published)"
+            setSingleLine(true)
+        }
+        content.addView(localModelNameInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelSourceInput = EditText(this).apply {
+            hint = "HTTPS model source / repository URL"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        content.addView(localModelSourceInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelLicenseInput = EditText(this).apply {
+            hint = "Model license (exact name / terms)"
+            setSingleLine(true)
+        }
+        content.addView(localModelLicenseInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelLicenseUrlInput = EditText(this).apply {
+            hint = "HTTPS license terms URL"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        content.addView(localModelLicenseUrlInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelReviewConsent = CheckBox(this).apply {
+            text = "I reviewed this exact model, its source, and its license. Approve this file hash for future local loading."
+            isChecked = false
+        }
+        content.addView(localModelReviewConsent)
+        localModelReviewStatus = TextView(this).apply {
+            text = "Imported models remain unapproved until their identity and license are reviewed."
+            textSize = 12f
+        }
+        content.addView(localModelReviewStatus)
+        content.addView(Button(this).apply {
+            text = "Record model review and approve"
+            setOnClickListener { approveImportedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        refreshLocalModelCatalogue()
         content.addView(TextView(this).apply {
             text = "Use one exact model ID that is also present in the gateway's CAPRI_AI_HORDE_ALLOWED_MODELS setting. Model discovery does not approve models."
             textSize = 12f
