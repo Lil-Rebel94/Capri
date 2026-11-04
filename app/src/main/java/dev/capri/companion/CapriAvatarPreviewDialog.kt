@@ -100,14 +100,8 @@ class CapriAvatarPreviewDialog(
         root.addView(controls)
 
         val scroll = ScrollView(context).apply { addView(root) }
-        approveButton.text = "APPROVE & APPLY"
         val canApprove = beforeBitmap != null && afterBitmap != null &&
             prepared.session.status == CapriAvatarPreviewStatus.READY
-        approveButton.setOnClickListener {
-            val approved = prepared.session.approve()
-            onApprove(approved)
-            dialog?.dismiss()
-        }
         dialog = AlertDialog.Builder(context)
             .setTitle("CAPRI // APPEARANCE REVIEW")
             .setView(scroll)
