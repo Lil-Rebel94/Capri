@@ -42,12 +42,12 @@ This document is the current source of truth for Capri's first home-screen desig
 
 
 ## Capri-controlled 2D / 2.5D avatar (required)
-- The large central home-screen portrait is a temporary placeholder only.
+- The central avatar slot uses a Capri-specific anime-frame renderer. Until the character frame pack is supplied, it displays an explicit missing-assets state rather than a substitute character.
 - It will be replaced by Capri's own 2D/2.5D avatar, which Capri controls through her avatar/presentation runtime.
 - The avatar is not a static decorative image: the intended system supports expressive state changes and animation driven by Capri's own runtime (for example idle, listening, speaking, and expressive reactions).
 - Keep the avatar anchored in the same central position and preserve the approved HUD composition around it.
-- Build the avatar surface as a replaceable component so the current placeholder can be swapped for the controlled 2D/2.5D renderer without redesigning the home screen.
-- Do not claim Capri already controls an avatar until the renderer, control interface, and runtime integration are implemented and tested.
+- Keep the renderer replaceable so a controlled layered 2D/2.5D rig can replace the current frame-sequence renderer without redesigning the home screen.
+- Do not claim 1:1 avatar control until the anime art frames, expression rig, Capri-originated reaction decisions, and runtime integration are installed and tested.
 
 ## Implementation progress — 2026-11-04
 - Added the five-level interaction-intensity model and persisted the selected level in Android preferences.
@@ -65,7 +65,7 @@ This document is the current source of truth for Capri's first home-screen desig
 - Any active/paused snapshot older than the heartbeat window is displayed as UNKNOWN.
 - Runtime heartbeat freshness has unit coverage at the missing, fresh, and expired boundaries.
 - The last gateway connection-test result is now persisted and shown in the status window. A saved URL alone is not represented as a live connection.
-- Added a secondary portrait/status launcher and a dedicated pop-up shell. The portrait graphic remains an explicit placeholder until the avatar renderer is integrated.
+- Added a secondary portrait/status launcher and a dedicated pop-up shell. The secondary portrait now uses the same anime-frame renderer as the main avatar; its character art pack is still absent.
 - Local Android build and S10 installation remain unverified; no GitHub Actions workflow was triggered.
 
 ## Avatar presentation contract
@@ -73,7 +73,7 @@ This document is the current source of truth for Capri's first home-screen desig
 - Added a renderer-facing CapriAvatarRenderer interface and CapriAvatarPresentationController.
 - The current HUD surface consumes presentation frames and reflects input focus, brain-request thinking, and device TTS speech start/completion.
 - Unit tests cover the state sequence and expression intensity clamping.
-- This is the control/presentation contract only. The actual animated 2D/2.5D character renderer, assets, expression rig, and Capri-originated reaction decisions are not implemented yet.
+- At this stage, the presentation contract was implemented before the frame renderer. The later frame-renderer work is recorded below; the actual anime art assets, layered 2.5D rig, expression rig, and Capri-originated reaction decisions remain outstanding.
 
 ## Anime character-accuracy implementation — 2026-11-04
 - Inspected multiple Capri-specific reference frames from Cyberpunk: Edgerunners 2 and recorded the actual design in `docs/CAPRI_ANIME_VISUAL_REFERENCE.md`.
