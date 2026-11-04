@@ -80,14 +80,20 @@ class CapriRuntimeService : Service() {
             if (voiceOutputReady) {
                 voiceOutput?.language = Locale.getDefault()
                 voiceOutput?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String) = Unit
+                    override fun onStart(utteranceId: String) {
+                        getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 120_000L)
+                            .apply()
+                    }
                     override fun onDone(utteranceId: String) {
                         getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
-                            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, 0L).apply()
+                            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 1_500L)
+                            .apply()
                     }
                     override fun onError(utteranceId: String) {
                         getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
-                            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, 0L).apply()
+                            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 500L)
+                            .apply()
                     }
                 })
                 pendingVoiceReply?.let { queued ->
