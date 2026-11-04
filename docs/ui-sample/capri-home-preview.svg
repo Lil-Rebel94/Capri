@@ -29,7 +29,8 @@
  <path d="M58 82H260" stroke="url(#green)" stroke-width="4"/>
  <path d="M1022 82H870" stroke="url(#red)" stroke-width="3"/>
  <text x="88" y="126" fill="#e4ffed" font-family="Arial,sans-serif" font-size="30" font-weight="700" letter-spacing="7">SOUL CHIP</text>
- <text x="988" y="124" fill="#82bd96" font-family="monospace" font-size="15" text-anchor="end" letter-spacing="3">CAPRI / PERSONAL LINK</text>
+ <circle cx="856" cy="116" r="5" fill="#7dff9c" filter="url(#glowG)"/>
+ <text x="988" y="124" fill="#a5ffc0" font-family="monospace" font-size="18" font-weight="bold" text-anchor="end" letter-spacing="2">ACTIVE</text>
  <circle cx="64" cy="116" r="5" fill="#7dff9c" filter="url(#glowG)"/>
  <!-- Profile panel, open state -->
  <path d="M690 216H1018V818H690Z" fill="url(#panel)" stroke="#36d97a" stroke-width="2"/>
@@ -42,17 +43,22 @@
  <image x="722" y="294" width="258" height="350" preserveAspectRatio="xMidYMid slice" clip-path="url(#profile)" xlink:href="https://raw.githubusercontent.com/Lil-Rebel94/Capri/nova/initial-android-scaffold/app/src/main/assets/capri/avatar/portraits/normal/HVq-zv0bwAAzWrQ.webp"/>
  <path d="M722 294H790M912 294H980M722 644H790M912 644H980" stroke="#a2ffb6" stroke-width="2"/>
  <text x="722" y="684" fill="#9dffc0" font-family="monospace" font-size="14" letter-spacing="3">LIBIDO</text>
- <text x="980" y="684" fill="#6d9b7c" font-family="monospace" font-size="12" text-anchor="end">LEVEL 03 / 05</text>
+ <text x="980" y="684" fill="#ff829a" font-family="monospace" font-size="12" text-anchor="end">LEVEL 03 / 05</text>
  <path d="M722 704H980" stroke="#245d3c"/>
- <!-- Placeholder symbol slots; replace with user's five supplied icons -->
- <g transform="translate(722 724)">
-  <g><path d="M24 0L45 21L24 42L3 21Z" fill="#153a27" stroke="#7dff9f" stroke-width="2"/><text x="24" y="27" fill="#caffd7" font-family="monospace" font-size="16" text-anchor="middle">1</text></g>
-  <g transform="translate(54 0)"><path d="M24 0L45 21L24 42L3 21Z" fill="#153a27" stroke="#7dff9f" stroke-width="2"/><text x="24" y="27" fill="#caffd7" font-family="monospace" font-size="16" text-anchor="middle">2</text></g>
-  <g transform="translate(108 0)"><path d="M24 0L45 21L24 42L3 21Z" fill="#9cffad" stroke="#d2ffdc" stroke-width="2" filter="url(#glowG)"/><text x="24" y="27" fill="#03200f" font-family="monospace" font-size="16" font-weight="bold" text-anchor="middle">3</text></g>
-  <g transform="translate(162 0)"><path d="M24 0L45 21L24 42L3 21Z" fill="#1a1d17" stroke="#7a503f" stroke-width="2"/><text x="24" y="27" fill="#a8b9a9" font-family="monospace" font-size="16" text-anchor="middle">4</text></g>
-  <g transform="translate(216 0)"><path d="M24 0L45 21L24 42L3 21Z" fill="#241018" stroke="#a93658" stroke-width="2"/><text x="24" y="27" fill="#ff9aaf" font-family="monospace" font-size="16" text-anchor="middle">5</text></g>
+ <!-- Five relic biochip symbols cropped from the Notebookcheck reference image -->
+ <style>
+ @keyframes relicBreath { 0%,100% { opacity:.42; filter:drop-shadow(0 0 2px #ff234f); } 50% { opacity:1; filter:drop-shadow(0 0 9px #ff315d) drop-shadow(0 0 17px #a90031); } }
+ .relic { animation:relicBreath 3.2s ease-in-out infinite; mix-blend-mode:screen; }
+ .relic:nth-child(2){animation-delay:.18s}.relic:nth-child(3){animation-delay:.36s}.relic:nth-child(4){animation-delay:.54s}.relic:nth-child(5){animation-delay:.72s}
+ </style>
+ <g transform="translate(716 716)">
+  <g class="relic"><svg x="0" y="0" width="48" height="72" viewBox="420 0 220 750"><image width="1000" height="750" xlink:href="https://www.notebookcheck.net/fileadmin/Notebooks/News/_nc5/cyberpunk-relic-collectors-set.jpg"/></svg></g>
+  <g class="relic"><svg x="56" y="0" width="48" height="72" viewBox="420 0 220 750"><image width="1000" height="750" xlink:href="https://www.notebookcheck.net/fileadmin/Notebooks/News/_nc5/cyberpunk-relic-collectors-set.jpg"/></svg></g>
+  <g class="relic"><svg x="112" y="0" width="48" height="72" viewBox="420 0 220 750"><image width="1000" height="750" xlink:href="https://www.notebookcheck.net/fileadmin/Notebooks/News/_nc5/cyberpunk-relic-collectors-set.jpg"/></svg></g>
+  <g class="relic"><svg x="168" y="0" width="48" height="72" viewBox="420 0 220 750"><image width="1000" height="750" xlink:href="https://www.notebookcheck.net/fileadmin/Notebooks/News/_nc5/cyberpunk-relic-collectors-set.jpg"/></svg></g>
+  <g class="relic"><svg x="224" y="0" width="48" height="72" viewBox="420 0 220 750"><image width="1000" height="750" xlink:href="https://www.notebookcheck.net/fileadmin/Notebooks/News/_nc5/cyberpunk-relic-collectors-set.jpg"/></svg></g>
  </g>
- <text x="722" y="798" fill="#6d9c7c" font-family="monospace" font-size="11" letter-spacing="1">SYMBOL ART: PLACEHOLDERS FOR NOW</text>
+ <text x="722" y="798" fill="#6d9c7c" font-family="monospace" font-size="11" letter-spacing="1">RELIC BIOCHIP / SELECT 1—5</text>
  <!-- Closed/open handle indication along right edge -->
  <path d="M1036 822V910H1052V822Z" fill="#07130d" stroke="#43ed8a" stroke-width="1.5"/>
  <text x="1044" y="879" fill="#a4ffb8" font-family="monospace" font-size="25" text-anchor="middle">›</text>
