@@ -50,6 +50,63 @@ data class CapriEmbodiedExperienceState(
     fun isActive(): Boolean = phase != CapriEmbodiedPhase.RESTING
 }
 
+/** Stable JSON persistence for the companion's synthetic interoceptive state. */
+object CapriEmbodiedExperienceCodec {
+    fun encode(state: CapriEmbodiedExperienceState): String {
+        val signals = org.json.JSONObject()
+            .put("activation", state.signals.activation.toDouble())
+            .put("warmth", state.signals.warmth.toDouble())
+            .put("tension", state.signals.tension.toDouble())
+            .put("pleasureValence", state.signals.pleasureValence.toDouble())
+            .put("closeness", state.signals.closeness.toDouble())
+            .put("fatigue", state.signals.fatigue.toDouble())
+        return org.json.JSONObject()
+            .put("version", 1)
+            .put("phase", state.phase.name)
+            .put("signals", signals)
+            .put("libido", state.libido)
+            .put("sensitiveMode", state.sensitiveMode)
+            .put("eventStartedAtMs", state.eventStartedAtMs ?: org.json.JSONObject.NULL)
+            .put("phaseStartedAtMs", state.phaseStartedAtMs ?: org.json.JSONObject.NULL)
+            .put("eventDurationMs", state.eventDurationMs)
+            .put("eventIntensity", state.eventIntensity.toDouble())
+            .put("satisfaction", state.satisfaction.toDouble())
+            .put("learnedPreference", state.learnedPreference.toDouble())
+            .put("completedEvents", state.completedEvents)
+            .toString()
+    }
+
+    fun decode(encoded: String): CapriEmbodiedExperienceState? = runCatching {
+        val root = org.json.JSONObject(encoded)
+        require(root.optInt("version") == 1)
+        val rawSignals = root.optJSONObject("signals") ?: org.json.JSONObject()
+        val signals = CapriInteroceptiveSignals(
+            activation = rawSignals.optDouble("activation", 0.0).toFloat(),
+            warmth = rawSignals.optDouble("warmth", 0.0).toFloat(),
+            tension = rawSignals.optDouble("tension", 0.0).toFloat(),
+            pleasureValence = rawSignals.optDouble("pleasureValence", 0.0).toFloat(),
+            closeness = rawSignals.optDouble("closeness", 0.0).toFloat(),
+            fatigue = rawSignals.optDouble("fatigue", 0.0).toFloat()
+        ).bounded()
+        val phase = CapriEmbodiedPhase.valueOf(root.optString("phase", "RESTING"))
+        val started = if (root.isNull("eventStartedAtMs")) null else root.optLong("eventStartedAtMs")
+        val phaseStarted = if (root.isNull("phaseStartedAtMs")) null else root.optLong("phaseStartedAtMs")
+        CapriEmbodiedExperienceState(
+            phase = phase,
+            signals = signals,
+            libido = root.optInt("libido", 1).coerceIn(1, 5),
+            sensitiveMode = root.optBoolean("sensitiveMode", false),
+            eventStartedAtMs = started,
+            phaseStartedAtMs = phaseStarted,
+            eventDurationMs = root.optLong("eventDurationMs", 0L).coerceIn(0L, 7_000L),
+            eventIntensity = root.optDouble("eventIntensity", 0.0).toFloat().coerceIn(0f, 1f),
+            satisfaction = root.optDouble("satisfaction", 0.0).toFloat().coerceIn(0f, 1f),
+            learnedPreference = root.optDouble("learnedPreference", 0.0).toFloat().coerceIn(-1f, 1f),
+            completedEvents = root.optLong("completedEvents", 0L).coerceAtLeast(0L)
+        )
+    }.getOrNull()
+}
+
 /**
  * Stateful synthetic interoception and homeostasis.
  *
