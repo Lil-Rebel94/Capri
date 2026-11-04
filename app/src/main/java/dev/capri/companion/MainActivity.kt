@@ -39,6 +39,7 @@ import java.io.ByteArrayOutputStream
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var homeScreen: CapriHomeScreen
     private var currentLibidoLevel = 1
+    private var ambientListeningRequested = false
     private lateinit var sampleText: TextView
     private lateinit var modeText: TextView
     private lateinit var speechStatus: TextView
@@ -1070,6 +1071,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             homeScreen.setAvatarPresence(CapriAvatarPresence.LISTENING)
             startVoiceInput()
         }
+        homeScreen.onAmbientListening = { toggleAmbientListening() }
         homeScreen.onPowerToggle = { currentlyOn -> if (currentlyOn) confirmPowerOff() else startCapriRuntime() }
         homeScreen.onManageModel = { showModelManagerDialog() }
         homeScreen.onManageConnections = { showConnectionsDialog() }
@@ -1166,7 +1168,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     startAmbientListeningService()
                 } else {
                     chatStatus.text = "Microphone permission denied. Capri is not listening."
-                    if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+                    ambientListeningRequested = false
+                    if (::homeScreen.isInitialized) {
+                        homeScreen.setAmbientListening(false)
+                        homeScreen.setConversationText(chatStatus.text.toString())
+                    }
                 }
             }
         }
@@ -1394,6 +1400,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    private fun toggleAmbientListening() {
+        if (ambientListeningRequested) {
+            stopService(Intent(this, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP))
+            ambientListeningRequested = false
+            homeScreen.setAmbientListening(false)
+            homeScreen.setConversationText("Ambient microphone stopped. Capri's main runtime is unchanged.")
+        } else {
+            requestAmbientListening()
+        }
+    }
+
     private fun requestAmbientListening() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
@@ -1407,9 +1424,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
             else startService(serviceIntent)
+            ambientListeningRequested = true
+            homeScreen.setAmbientListening(true)
             chatStatus.text = "Ambient listening requested. Android's microphone indicator and persistent stop notification remain visible."
+            homeScreen.setConversationText(chatStatus.text.toString())
         } catch (_: SecurityException) {
+            ambientListeningRequested = false
+            homeScreen.setAmbientListening(false)
             chatStatus.text = "Android blocked microphone background access. Open Capri and grant microphone permission first."
+            homeScreen.setConversationText(chatStatus.text.toString())
+        } catch (_: IllegalStateException) {
+            ambientListeningRequested = false
+            homeScreen.setAmbientListening(false)
+            chatStatus.text = "Android blocked the microphone service start. Keep Capri open and try again."
+            homeScreen.setConversationText(chatStatus.text.toString())
         }
     }
 
@@ -1624,6 +1652,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 localModelRuntime.cancelGeneration()
                 startService(Intent(this, CapriRuntimeService::class.java).setAction(CapriRuntimeService.ACTION_STOP))
                 startService(Intent(this, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP))
+                ambientListeningRequested = false
+                homeScreen.setAmbientListening(false)
                 speech?.stop()
                 modelImportExecutor.execute {
                     localModelRuntime.unloadModel()
@@ -1673,6 +1703,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
+        ambientListeningRequested = getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE)
+            .getBoolean(CapriListeningService.KEY_ACTIVE, false)
+        if (::homeScreen.isInitialized) homeScreen.setAmbientListening(ambientListeningRequested)
         refreshRuntimeStatus()
         refreshCloudWorkerStatus()
         if (!listeningReceiverRegistered) {
