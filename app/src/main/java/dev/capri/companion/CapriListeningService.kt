@@ -60,7 +60,10 @@ class CapriListeningService : Service() {
     }
 
     private fun startRecognition() {
-        if (listening) return
+        // onReadyForSpeech may arrive asynchronously. Guard the recognizer object
+        // too, otherwise a repeated start command can create a second engine while
+        // the first engine is still initializing.
+        if (listening || recognizer != null) return
         if (stopping) return
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             stopping = true
