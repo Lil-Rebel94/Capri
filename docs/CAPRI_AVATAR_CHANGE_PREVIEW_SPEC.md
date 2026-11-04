@@ -43,3 +43,6 @@ This document defines the required behavior. The current Android avatar renderer
 
 ## Viewport interaction foundation
 The platform-independent viewport model now provides bounded zoom and pan, pitch clamping, yaw wrapping, reset-to-default, and synchronized comparison camera state. Orbit calls fail closed when the active renderer reports no real orbit support. This is camera-state logic only: it is not yet connected to an Android preview surface, gesture handling, a 3D/2.5D rig, or rendered before/after images.
+
+
+The preparation layer now includes a renderer contract and factory. It requests separate renders for the exact before/proposed snapshots, rejects mismatched or reused render artifacts, and exposes only the intersection of capabilities supported by both renders. This prevents the comparison UI from offering orbit/zoom/pan unless both sides can honor the same control. No concrete Android renderer currently implements this contract.
