@@ -43,7 +43,7 @@ When there is no internet route, the gateway is unreachable, or the upstream pro
 
 Offline mode must never pretend that a remote action, model inference, device command, or queued request succeeded. Pending work must be visibly pending, cancellable, and re-authorized when necessary.
 
-**Local model decision:** Capri's first on-device inference path is planned around llama.cpp + GGUF embedded in the Android app through NDK/JNI. Local lawful, consensual adult NSFW fiction is a hard acceptance requirement. The first model to evaluate is Novaciano's Dolphin 3.0 L3.2 1B RP Uncensored GGUF, with Huihui Qwen3 1.7B Abliterated v2 as a comparison candidate. Neither has passed Capri's test set or been installed. AI Horde remains a separate remote provider for explicitly public requests; it is not an automatic fallback for private local requests. See [LOCAL_MODEL_RUNTIME.md](LOCAL_MODEL_RUNTIME.md).
+**Local model decision:** Capri's first on-device inference path is planned around llama.cpp + GGUF embedded in the Android app through NDK/JNI. Local lawful, consensual adult NSFW fiction is a hard acceptance requirement. The provisional first hardware candidate is Gemmasutra Mini 2B v1 ARM Q4_0; it has not been installed, evaluated, or tested on the S10. AI Horde remains a separate remote provider for explicitly public requests; it is not an automatic fallback for private local requests. See [LOCAL_MODEL_RUNTIME.md](LOCAL_MODEL_RUNTIME.md).
 
 **Current truth:** The app already has local UI, explicit local notes, local preference storage, Android TTS, and device discovery code. However, chat currently requires an HTTPS gateway URL and session token; a failed request displays an error. There is no embedded local inference runtime, no offline LLM fallback, no durable chat transcript, and no implemented offline request queue. See [LOCAL_MODEL_RUNTIME.md](LOCAL_MODEL_RUNTIME.md) for the staged implementation decision and device safeguards.
 
@@ -51,7 +51,7 @@ Offline mode must never pretend that a remote action, model inference, device co
 
 | Workload | Intended primary location | Current implementation truth |
 |---|---|---|
-| Main language-model inference | Remote AI Horde for owner-approved public requests; local llama.cpp GGUF for private/offline requests | AI Horde gateway route source-integrated but not Android-wired; local runtime planned, not implemented |
+| Main language-model inference | Local llama.cpp GGUF for private/offline requests; optional AI Horde for owner-approved public requests | Android chat is source-wired to the dedicated AI Horde route with model-ID input and one-request public confirmation; live inference unverified. Local runtime planned, not implemented |
 | Capri identity/personality prompt | Gateway plus endpoint settings | Server-side prompt and local acting/profanity settings exist; unified cross-device identity sync is not implemented |
 | Chat UI and endpoint interaction | Android phone initially | Implemented in the Android app |
 | Explicit local notes | Android local storage initially | Implemented, bounded to 50 notes |
@@ -366,4 +366,4 @@ This document's earlier description of remote inference as the normal/primary br
 
 Local learning means maintaining permitted local memories, studying approved local material, and preparing proposals. It does not mean automatic model-weight training or self-authorized code, settings, identity, or capability changes. Those upgrades remain subject to owner approval.
 
-Implementation truth remains unchanged: the llama.cpp/GGUF NDK/JNI runtime, model import, and Android local-chat routing are not implemented. The provisional Gemmasutra Mini 2B v1 ARM Q4_0 candidate has not been device-tested. Until local inference is operational, remote chat is an explicit temporary path with fresh per-request public-context confirmation and no saved local memory in its payload. The optional conversation-starter request now sends a generic prompt only, without chat history or saved memory.
+Implementation truth: the llama.cpp/GGUF NDK/JNI runtime, model import, and Android local-chat routing are not implemented. The provisional Gemmasutra Mini 2B v1 ARM Q4_0 candidate has not been device-tested. Android remote chat is now source-wired to the dedicated AI Horde route, with a manual exact model-ID field, optional public model discovery, and fresh per-request public-context confirmation. The gateway allowlist remains authoritative; model discovery does not approve a model. No live end-to-end inference has been verified, and the remote payload excludes saved local memory and device context. The optional conversation-starter request now sends a generic prompt only, without chat history or saved memory.
