@@ -32,7 +32,7 @@ class FakeAsyncClient:
 class FakeAIHordeClient:
     submitted = None
 
-    def __init__(self):
+    def __init__(self, **kwargs):
         pass
 
     async def submit_chat(self, **kwargs):
