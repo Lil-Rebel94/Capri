@@ -31,6 +31,7 @@ from .consent_store import ConsentStore
 from .initiative import request_initiative_candidate
 from .improvement_proposals import ImprovementProposalStore, ProposalIntegrityError
 from .free_provider_policy import FreeProviderPolicyError, validate_free_upstream, validate_model_independence
+from .aihorde_client import AIHordeClient, AIHordeError
 
 MAX_REQUEST_BODY_BYTES = 1_048_576
 MAX_ACTIVE_BACKGROUND_TASKS = 24
@@ -152,6 +153,17 @@ class ChatRequest(BaseModel):
         if any(len(note) > 1000 for note in notes):
             raise ValueError("Each memory note must be 1000 characters or fewer.")
         return notes
+
+
+class AIHordeChatRequest(BaseModel):
+    """A single request explicitly approved for public volunteer-worker processing."""
+
+    messages: list[ChatMessage] = Field(min_length=1, max_length=20)
+    models: list[str] = Field(min_length=1, max_length=5)
+    public_context_confirmed: Literal[True]
+    capri_profanity_style: str = "NATURAL"
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    max_tokens: int = Field(default=1024, ge=16, le=4096)
 
 
 def _require_gateway_token(authorization: str | None) -> None:
@@ -395,6 +407,72 @@ async def gateway_status(authorization: str | None = Header(default=None)) -> di
         "background_worker_enabled": worker_running,
         "background_worker_running": worker_running,
     }
+
+
+@app.post("/v1/aihorde/chat")
+async def aihorde_chat(
+    request: AIHordeChatRequest,
+    authorization: str | None = Header(default=None),
+) -> JSONResponse:
+    """Submit only explicitly public context to AI Horde volunteer workers."""
+    _require_gateway_token(authorization)
+    if os.getenv("CAPRI_BRAIN_PROVIDER", "").strip().lower() != "aihorde":
+        raise HTTPException(status_code=503, detail="AI Horde is not the selected brain provider.")
+    if request.public_context_confirmed is not True:
+        raise HTTPException(status_code=422, detail="Explicit public-context confirmation is required.")
+    style = request.capri_profanity_style.upper()
+    try:
+        system_prompt = build_system_prompt(style)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Unknown Capri profanity style.") from None
+
+    # This endpoint has no memory field by design. The caller must explicitly
+    # attest that the supplied conversation is public/unclassified.
+    messages = [{"role": "system", "content": system_prompt}]
+    for message in request.messages:
+        if message.role == "system":
+            continue
+        messages.append(message.model_dump())
+
+    try:
+        client = AIHordeClient()
+        queued = await client.submit_chat(
+            model=request.models,
+            messages=messages,
+            data_scope="public",
+            max_tokens=request.max_tokens,
+            temperature=request.temperature,
+        )
+        request_id = queued["id"]
+        deadline = asyncio.get_running_loop().time() + 600.0
+        while asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(2.0)
+            status = await client.get_chat_status(request_id)
+            if status.get("faulted"):
+                raise HTTPException(status_code=502, detail="AI Horde worker failed to complete the request.")
+            if status.get("done"):
+                generations = status.get("generations")
+                if not isinstance(generations, list) or not generations:
+                    raise HTTPException(status_code=502, detail="AI Horde completed without a chat generation.")
+                message = generations[0].get("message")
+                content = message.get("content") if isinstance(message, dict) else None
+                if not isinstance(content, str):
+                    raise HTTPException(status_code=502, detail="AI Horde returned an unsupported response.")
+                return JSONResponse(content={
+                    "id": request_id,
+                    "object": "chat.completion",
+                    "model": request.models[0],
+                    "choices": [{"index": 0, "message": {"role": "assistant", "content": content},
+                                 "finish_reason": generations[0].get("finish_reason", "stop")}],
+                })
+        await client.cancel_chat(request_id)
+        raise HTTPException(status_code=504, detail="AI Horde request exceeded the 10-minute wait limit.")
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except AIHordeError:
+        raise HTTPException(status_code=502, detail="AI Horde request failed.") from None
 
 
 @app.post("/v1/chat/completions")
