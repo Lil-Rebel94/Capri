@@ -193,10 +193,11 @@ class MainActivity : Activity() {
                                     .putString(KEY_VOICE_PACK_SHA, installed.archiveSha256)
                                     .putLong(KEY_VOICE_PACK_BYTES, installed.extractedBytes)
                                     .putInt(KEY_VOICE_PACK_FILES, installed.extractedFiles).apply()
+                                CapriSpeechOutput.initialize(applicationContext)
                                 "Verified and installed " + CapriVoicePackImporter.PACK_NAME + ".\n" +
                                     "SHA-256: " + installed.archiveSha256 + "\n" +
                                     installed.extractedFiles + " files • " + installed.extractedBytes + " extracted bytes.\n" +
-                                    "Stored privately on this device. Kokoro playback is not connected yet."
+                                    "Stored privately. Initializing Capri's original Kokoro speaker 53…"
                             },
                             { error -> "Voice pack import failed: " + (error.message ?: error.javaClass.simpleName) }
                         )
@@ -3088,11 +3089,19 @@ class MainActivity : Activity() {
 
     private fun showVoicePackManagerDialog(statusOverride: String? = null) {
         val voiceDirectory = java.io.File(applicationContext.filesDir, "voice/" + CapriVoicePackImporter.PACK_NAME)
-        val installed = voiceDirectory.isDirectory && java.io.File(voiceDirectory, "model.onnx").isFile && java.io.File(voiceDirectory, "voices.bin").isFile
+        val requiredAssets = listOf(
+            "model.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt",
+            "lexicon-gb-en.txt", "espeak-ng-data/phontab"
+        )
+        val installed = voiceDirectory.isDirectory && requiredAssets.all {
+            java.io.File(voiceDirectory, it).isFile && java.io.File(voiceDirectory, it).length() > 0L
+        }
         val savedHash = getSharedPreferences(VOICE_PACK_PREFS, MODE_PRIVATE).getString(KEY_VOICE_PACK_SHA, null)
         val status = statusOverride ?: when {
             voicePackImportInProgress -> "Import is running. Keep Capri open until verification finishes."
-            installed && savedHash.equals(CapriVoicePackImporter.EXPECTED_ARCHIVE_SHA256, true) -> "Official voice pack installed and verified.\nKokoro Android playback is not connected yet."
+            installed && savedHash.equals(CapriVoicePackImporter.EXPECTED_ARCHIVE_SHA256, true) ->
+                if (CapriSpeechOutput.isReady()) "Original Kokoro voice installed. Speaker 53 is ready."
+                else "Original Kokoro voice pack verified. Initializing speaker 53…"
             installed -> "Voice files exist, but the official archive verification record is missing. Re-import the official ZIP."
             else -> "Not installed. Choose the original capri-voice-1.zip from Capri Desktop. The importer verifies its exact size and SHA-256 before extracting anything."
         }
