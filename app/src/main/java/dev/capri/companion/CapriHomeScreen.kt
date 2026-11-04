@@ -69,16 +69,27 @@ class CapriHomeScreen(
             setPadding(0, dp(10), 0, dp(6))
         }
         portraitRow.addView(label("SOUL CHIP", 11f, green, true), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        val portraitLauncher = TextView(context).apply {
-            text = "◈  STATUS"
-            textSize = 10f
-            typeface = Typeface.MONOSPACE
-            setTextColor(red)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+        val portraitLauncher = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             background = outline(red)
-            contentDescription = "Open Capri portrait and live status window"
+            setPadding(dp(8), dp(5), dp(10), dp(5))
+            contentDescription = "Open Capri secondary portrait and live status window"
             setOnClickListener { showStatusWindow() }
         }
+        portraitLauncher.addView(TextView(context).apply {
+            text = "◉"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(green)
+            setPadding(dp(4), 0, dp(8), 0)
+        })
+        portraitLauncher.addView(TextView(context).apply {
+            text = "PORTRAIT  /  STATUS"
+            textSize = 9f
+            typeface = Typeface.MONOSPACE
+            setTextColor(red)
+        })
         portraitRow.addView(portraitLauncher)
         addView(portraitRow)
 
@@ -196,6 +207,22 @@ class CapriHomeScreen(
                 setStroke(dp(1), green)
             }
         }
+        val portraitPreview = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(18), dp(12), dp(18))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(8, 25, 18), Color.rgb(7, 10, 13), Color.rgb(25, 8, 14))
+            ).apply {
+                cornerRadius = dp(7).toFloat()
+                setStroke(dp(1), Color.rgb(38, 100, 68))
+            }
+        }
+        portraitPreview.addView(label("◉", 30f, green, true))
+        portraitPreview.addView(label("SECONDARY PORTRAIT", 9f, muted, true))
+        portraitPreview.addView(label("Live avatar renderer pending", 9f, red, false))
+        details.addView(portraitPreview)
         details.addView(label("CAPRI // SOUL CHIP", 17f, green, true))
         details.addView(label("LIVE RUNTIME", 10f, muted, true))
         details.addView(label(runtimeStatus(), 12f, Color.WHITE, false))
