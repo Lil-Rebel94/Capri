@@ -596,6 +596,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 startActivityForResult(picker, REQUEST_IMPORT_GGUF)
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Choose from imported models"
+            setOnClickListener { chooseRegisteredLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         localModelNameInput = EditText(this).apply {
             hint = "Model name (as published)"
             setSingleLine(true)
@@ -1872,6 +1876,48 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+    }
+
+    private fun chooseRegisteredLocalModel() {
+        val records = runCatching { localModelRegistry.records() }.getOrElse {
+            localModelReviewStatus.text = "Could not read the local model catalogue."
+            return
+        }
+        if (records.isEmpty()) {
+            localModelReviewStatus.text = "No imported models are registered."
+            return
+        }
+        val labels = records.map { record ->
+            val state = if (record.approved) "APPROVED" else "NOT APPROVED"
+            "${record.modelName.ifBlank { record.fileName }} — $state"
+        }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Select an imported model")
+            .setItems(labels) { _, index ->
+                val record = records[index]
+                val file = java.io.File(java.io.File(applicationContext.filesDir, "models"), record.fileName)
+                importedLocalModel = CapriGgufModelImporter.ImportResult(file, record.sizeBytes, record.sha256)
+                localModelNameInput.setText(record.modelName)
+                localModelSourceInput.setText(record.sourceUrl)
+                localModelLicenseInput.setText(record.licenseName)
+                localModelLicenseUrlInput.setText(record.licenseUrl)
+                localModelReviewConsent.isChecked = false
+                localModelReviewStatus.text = if (record.approved) {
+                    "Selected approved model: ${record.modelName}. Its exact hash is rechecked before loading."
+                } else {
+                    "Selected unapproved model: ${record.fileName}. Review and approve this exact file before loading."
+                }
+                localModelImportStatus.text = "Selected ${record.fileName} • ${record.sizeBytes} bytes • SHA-256: ${record.sha256}"
+                localModelMetadataStatus.text = runCatching {
+                    val metadata = CapriGgufMetadataReader.read(file)
+                    "GGUF v${metadata.version} • ${metadata.architecture ?: "unknown architecture"} • " +
+                        (metadata.contextLength?.let { "context $it" } ?: "context unspecified") + " • " +
+                        if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — cannot load"
+                }.getOrElse { "GGUF metadata inspection failed: ${it.message ?: "unknown error"}" }
+                refreshHomeStatus()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun refreshLocalModelCatalogue() {
