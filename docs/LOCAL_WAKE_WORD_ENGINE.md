@@ -125,4 +125,4 @@ The AAR's 47.2 MB download size is not the same as the final arm64 APK size. No 
 
 ## Current status
 
-Research and architecture only. No sherpa-onnx dependency, native library, model weights, keyword file, AudioRecord pipeline, or local ASR pipeline has been added. The existing Android SpeechRecognizer loop remains active in source. No APK build, automated test, GitHub Actions run, install, or target-phone test was performed.
+Research and architecture plus a small testable wake-phrase parsing extraction. The existing SpeechRecognizer service now delegates leading-phrase parsing to `CapriWakePhraseParser`, with four JVM unit tests covering wake-only, wake-plus-command, non-leading mentions, and blank input. These tests were added but not executed. No sherpa-onnx dependency, native library, model weights, keyword file, AudioRecord pipeline, or local ASR pipeline has been added; the existing Android SpeechRecognizer loop remains active in source. No APK build, automated test run, GitHub Actions run, install, or target-phone test was performed.
