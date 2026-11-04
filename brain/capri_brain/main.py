@@ -491,7 +491,6 @@ async def aihorde_chat(
                 return JSONResponse(content={
                     "id": request_id,
                     "object": "chat.completion",
-                    "model": request.models[0],
                     "choices": [{"index": 0, "message": {"role": "assistant", "content": content},
                                  "finish_reason": generations[0].get("finish_reason", "stop")}],
                 })
