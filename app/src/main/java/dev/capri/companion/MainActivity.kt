@@ -1028,7 +1028,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
 
-                // Route explicit embodied-state commands through the persistent engine.
+                // Only exact, explicit feedback phrases update learned preference.
+        val experienceFeedback = CapriIntimacyEvents.parseExperienceFeedback(text)
+        if (experienceFeedback != null) {
+            val current = CapriEmbodiedExperienceStore.read(this)
+            CapriEmbodiedExperienceStore.recordOutcome(
+                context = this,
+                moment = "shared_moment",
+                userFeedback = experienceFeedback.signal,
+                mutualCloseness = current.signals.closeness,
+                nowMs = System.currentTimeMillis()
+            )
+            val reply = if (experienceFeedback == CapriExperienceFeedback.POSITIVE)
+                "I’ll remember that this was a positive experience."
+            else "I’ll remember that this was not a positive experience and adjust accordingly."
+            chatMessages.add(JSONObject().put("role", "user").put("content", text))
+            chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
+            while (chatMessages.size > 40) chatMessages.removeAt(0)
+            chatInput.text.clear()
+            renderChatHistory()
+            chatStatus.text = "Feedback saved locally to Capri’s experience memory."
+            if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-feedback-" + System.currentTimeMillis())
+            return
+        }
+
+        // Route explicit embodied-state commands through the persistent engine.
         // These are typed triggers, not inferred from arbitrary conversation text.
         when (CapriIntimacyEvents.parseSensitiveModeCommand(text)) {
             CapriSensitiveModeCommand.ENABLE -> {
