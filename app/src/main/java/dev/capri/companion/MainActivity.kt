@@ -1512,12 +1512,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val editor = prefs.edit().putString(CapriGatewayCredentials.KEY_URL, endpoint)
                 val token = gatewayTokenInput.text.toString()
                 if (rememberGatewayToken.isChecked && token.isNotBlank()) {
-                    runCatching { CapriChatCipher.encrypt(token, "gateway") }
-                        .onSuccess { editor.putString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, it) }
-                        .onFailure {
-                            homeScreen.setStatusItems(listOf("AI Horde" to "Token encryption failed; token was not saved."))
-                            return@setPositiveButton
-                        }
+                    val encrypted = runCatching { CapriChatCipher.encrypt(token, "gateway") }.getOrNull()
+                    if (encrypted == null) {
+                        homeScreen.setStatusItems(listOf("AI Horde" to "Token encryption failed; token was not saved."))
+                        return@setPositiveButton
+                    }
+                    editor.putString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, encrypted)
                 } else if (!rememberGatewayToken.isChecked) {
                     editor.remove(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN)
                 }
