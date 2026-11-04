@@ -193,3 +193,30 @@ providers (primary reasoning, specialist analysis, public research/retrieval),
 with server-side credentials, deterministic routing, bounded timeouts/quotas,
 and owner-approved provider configuration. No extra provider is enabled by
 this architecture note. See `docs/MULTI_SERVER_ARCHITECTURE.md`.
+
+
+
+## AI Horde selection
+
+Raven selected AI Horde as Capri's only remote inference provider for now,
+until further notice. The gateway now exposes an authenticated
+`POST /v1/aihorde/chat` route. Each request must include
+`public_context_confirmed: true`, one to five exact model IDs from
+`CAPRI_AI_HORDE_ALLOWED_MODELS`, and only the messages intended for public
+volunteer-worker processing. The request schema rejects extra fields, so
+private memory cannot be silently included through this endpoint.
+
+The example environment selects `CAPRI_BRAIN_PROVIDER=aihorde`, allows the
+AI Horde host under the free-only guard, and leaves the exact model allowlist
+blank. This is intentionally fail-closed: Raven must review current model
+provenance and select the exact model IDs before chat requests can be submitted.
+The Android app has not yet been wired to this dedicated route; existing
+`/v1/chat/completions` remains the separate local/self-hosted upstream path.
+Anarchys is not selected and is not an automatic fallback.
+
+AI Horde is a public volunteer network. Do not send private conversation
+history, owner memories, credentials, health information, device observations,
+or identifying context. A user confirmation is required for every request.
+Requests queue asynchronously and may time out when no compatible worker is
+available. No live provider request, test, build, deployment, or device install
+has been performed by this source change.
