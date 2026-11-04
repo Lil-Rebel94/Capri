@@ -133,6 +133,7 @@ class CapriHomeScreen(
             CapriAvatarMode.valueOf(context.getSharedPreferences(AVATAR_PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_AVATAR_MODE, CapriAvatarMode.NORMAL.name) ?: CapriAvatarMode.NORMAL.name)
         }.getOrDefault(CapriAvatarMode.NORMAL)
+        animeAvatar.setMode(selectedAvatarMode)
         avatarModeButton = TextView(context).apply {
             textSize = 10f
             typeface = Typeface.MONOSPACE
@@ -228,6 +229,7 @@ class CapriHomeScreen(
             .setSingleChoiceItems(modes.map { it.label }.toTypedArray(), modes.indexOf(selectedAvatarMode)) { dialog, which ->
                 val chosen = modes[which]
                 selectedAvatarMode = chosen
+                animeAvatar.setMode(chosen)
                 context.getSharedPreferences(AVATAR_PREFS, Context.MODE_PRIVATE).edit()
                     .putString(KEY_AVATAR_MODE, chosen.name).apply()
                 refreshAvatarModeLabel()
@@ -274,6 +276,7 @@ class CapriHomeScreen(
             }
         }
         val secondaryAvatar = CapriAnimeAvatarView(context).apply {
+            setMode(selectedAvatarMode)
             render(latestAvatarFrame)
         }
         portraitPreview.addView(
