@@ -21,6 +21,15 @@ The app must not require AI Horde or another hosted provider to complete local a
 
 ## Candidate shortlist
 
+### Quality-first candidate to evaluate: Qwen3.5 4B RP Finetune
+
+Repository: https://huggingface.co/minas2025/Qwen-3.5-4B-RP-Finetune
+
+This is a 4B-class roleplay fine-tune described by its publisher as based on Qwen3.5-4B-Uncensored. The model card claims immersive, descriptive, character-card roleplay and reduced in-scene refusals. It is a more serious quality candidate than a 1B model, but those are publisher claims and it has not been independently tested by Capri. The visible card lists a roughly 4.5 GB Q8 GGUF; identify and verify a suitable smaller quant, exact file, checksum, tokenizer/template, and upstream license before any download or import.
+
+**Decision:** evaluate this candidate for quality first, not as an assumed S10 fit. A 4B model may exceed the S10's safe live-memory budget or run too slowly on its Snapdragon 855 CPU. If it fails resource or latency gates, test smaller candidates against the same quality rubric; do not silently accept a weak 1B model as the final brain.
+
+
 ### 1. Primary candidate to evaluate: Novaciano Dolphin 3.0 L3.2 1B RP Uncensored GGUF
 
 Repository: https://huggingface.co/Novaciano/DOLPHIN3.0-L3.2-1B_RP_UNCENSORED-GGUF
