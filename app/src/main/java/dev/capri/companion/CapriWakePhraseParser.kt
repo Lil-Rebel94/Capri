@@ -12,7 +12,7 @@ internal object CapriWakePhraseParser {
     )
 
     private val wakePattern = Regex(
-        """^capri[,.!?;:]?\\s*(.*)$""",
+        """^capri[,.!?;:]?\s*(.*)$""",
         RegexOption.IGNORE_CASE
     )
 
