@@ -18,7 +18,7 @@
 <g clip-path="url(#screen)">
  <rect width="1080" height="1920" fill="#020303"/>
  <!-- Main Capri avatar sample uses the existing NSFW portrait asset -->
- <image x="0" y="0" width="1080" height="1485" preserveAspectRatio="xMidYMid meet" xlink:href="https://raw.githubusercontent.com/Lil-Rebel94/Capri/2b55fea7b70e7521d99ccd74448d2bbe86dc30a8/app/src/main/assets/capri/avatar/portraits/nsfw/90350a8726b0a76f0c03ea54e41bf7e0.jpeg"/>
+ <image x="0" y="0" width="1080" height="1485" preserveAspectRatio="xMidYMid meet" href="../../app/src/main/assets/capri/avatar/portraits/nsfw/90350a8726b0a76f0c03ea54e41bf7e0.jpeg"/>
 
  <!-- Clean black interface canvas; portrait remains only inside the profile window -->
  <rect width="1080" height="1920" fill="url(#greenAtmos)"/>
@@ -47,7 +47,7 @@
  <text x="722" y="255" fill="#d8ffe4" font-family="monospace" font-size="19" letter-spacing="3">PROFILE LINK</text>
  <text x="984" y="255" fill="#ff6b83" font-family="monospace" font-size="27" text-anchor="end">›</text>
  <rect x="722" y="294" width="258" height="350" rx="5" fill="#020504" stroke="#a82a49" stroke-width="1.5"/>
- <image x="722" y="294" width="258" height="350" preserveAspectRatio="xMidYMid meet" clip-path="url(#profile)" xlink:href="https://raw.githubusercontent.com/Lil-Rebel94/Capri/2b55fea7b70e7521d99ccd74448d2bbe86dc30a8/app/src/main/assets/capri/avatar/portraits/nsfw/90350a8726b0a76f0c03ea54e41bf7e0.jpeg"/>
+ <image x="722" y="294" width="258" height="350" preserveAspectRatio="xMidYMid meet" clip-path="url(#profile)" href="../../app/src/main/assets/capri/avatar/portraits/nsfw/90350a8726b0a76f0c03ea54e41bf7e0.jpeg"/>
  <path d="M722 294H790M912 294H980M722 644H790M912 644H980" stroke="#ff7189" stroke-width="2"/>
  <text x="722" y="684" fill="#9dffc0" font-family="monospace" font-size="14" letter-spacing="3">LIBIDO</text>
  <text x="980" y="684" fill="#ff829a" font-family="monospace" font-size="12" text-anchor="end">LEVEL 03 / 05</text>
