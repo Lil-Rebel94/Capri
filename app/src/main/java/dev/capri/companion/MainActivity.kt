@@ -592,7 +592,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 connectionStatus = {
                     val savedAddress = getPreferences(MODE_PRIVATE).getString(KEY_GATEWAY_URL, "").orEmpty()
                     if (savedAddress.isBlank()) "No brain gateway address saved."
-                    else "Gateway address saved. Live connectivity is not assumed; use the connection test."
+                    else getPreferences(MODE_PRIVATE).getString(
+                        KEY_GATEWAY_STATUS,
+                        "Gateway address saved. Connection has not been tested yet."
+                    ) ?: "Gateway address saved. Connection has not been tested yet."
                 }
             )
         )
@@ -828,6 +831,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
         if (!endpoint.startsWith("https://", ignoreCase = true)) {
             chatStatus.text = "Enter an HTTPS gateway address first."
+            getPreferences(MODE_PRIVATE).edit().putString(KEY_GATEWAY_STATUS, "Not tested: an HTTPS gateway address is required.").apply()
             return
         }
         val healthUrl = CapriGatewayUrl.health(endpoint)
@@ -880,7 +884,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 connection?.disconnect()
             }
             runOnUiThread {
-                if (!isFinishing && !isDestroyed) chatStatus.text = result
+                if (!isFinishing && !isDestroyed) {
+                    getPreferences(MODE_PRIVATE).edit().putString(KEY_GATEWAY_STATUS, result).apply()
+                    chatStatus.text = result
+                }
             }
         }.start()
     }
@@ -1051,6 +1058,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_PROFANITY = "selected_profanity_style"
         const val KEY_MOOD_LEVEL = "capri_mood_level"
         const val KEY_GATEWAY_URL = "capri_brain_gateway_url"
+        const val KEY_GATEWAY_STATUS = "capri_brain_gateway_last_status"
         const val MEMORY_PREFS = "capri_local_memory"
         const val KEY_MEMORIES = "explicit_notes"
         const val MAX_MEMORIES = 50
