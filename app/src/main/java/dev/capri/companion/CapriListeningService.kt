@@ -225,6 +225,7 @@ class CapriListeningService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        const val ACTION_START = "dev.capri.companion.START_LISTENING"
         const val ACTION_STOP = "dev.capri.companion.STOP_LISTENING"
         const val ACTION_TRANSCRIPT = "dev.capri.companion.LISTENING_TRANSCRIPT"
         const val EXTRA_TRANSCRIPT = "transcript"
