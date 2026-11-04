@@ -173,6 +173,10 @@ class CapriListeningService : Service() {
             this, 1, Intent(this, CapriListeningService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val openIntent = PendingIntent.getActivity(
+            this, 2, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
@@ -181,7 +185,8 @@ class CapriListeningService : Service() {
         }
         return builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Capri is listening")
-            .setContentText("Microphone active. Tap Stop to end this session.")
+            .setContentText("Tap to review a wake-phrase request. Stop ends microphone access.")
+            .setContentIntent(openIntent)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop listening", stopIntent).build())
             .build()
