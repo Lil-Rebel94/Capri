@@ -182,25 +182,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     /**
-     * Consume the one-shot, app-private wake phrase whether the Activity was
-     * already visible or was reopened after Android delivered the microphone result.
-     * A short expiry prevents stale spoken text appearing much later.
+     * Handle a wake-word command only if the normal conversation screen is
+     * already active. Voice recognition never launches the Activity.
      */
     private fun consumePendingWakePhrase() {
         val state = getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE)
         val phrase = state.getString(CapriListeningService.KEY_PENDING_TRANSCRIPT, null)
         val capturedAt = state.getLong(CapriListeningService.KEY_PENDING_TRANSCRIPT_AT, 0L)
-        if (phrase == null && capturedAt == 0L) return
+        if (phrase.isNullOrBlank() || capturedAt <= 0L) return
         state.edit()
             .remove(CapriListeningService.KEY_PENDING_TRANSCRIPT)
             .remove(CapriListeningService.KEY_PENDING_TRANSCRIPT_AT)
             .apply()
         val age = System.currentTimeMillis() - capturedAt
-        if (capturedAt <= 0L || age < 0L || age > 120_000L) return
+        if (age < 0L || age > 30_000L) return
         val decision = CapriConversationPresencePolicy().evaluateSpeech(
             CapriInteractionMode.WAKE_PHRASE,
             CapriSpeechContext(
-                transcript = if (phrase.isNullOrBlank()) "Capri" else "Capri $phrase",
+                transcript = "Capri $phrase",
                 localRecognition = false,
                 directednessScore = 1.0,
                 userActivity = CapriUserActivity.SPEAKING_TO_CAPRI,
@@ -208,23 +207,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             )
         )
         if (decision != CapriConversationDecision.ACCEPT_AS_DIRECTED) return
-        // Store only the time of an explicitly directed wake phrase. The text
-        // remains a one-shot local handoff for the owner to review before sending.
         getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
             .putLong(CapriRuntimeService.KEY_LAST_DIRECTED_INTERACTION_AT, capturedAt)
             .apply()
-        if (!phrase.isNullOrBlank()) {
-            chatInput.setText(phrase)
-            chatInput.setSelection(chatInput.text.length)
-            if (::homeScreen.isInitialized) {
-                homeScreen.setDraft(phrase)
-                homeScreen.setConversationText("I heard: " + phrase)
-            }
-            chatStatus.text = "Capri heard you. Review the request, then send it."
-        } else {
-            chatStatus.text = "Capri heard her name. Go ahead; the current version still needs you to send the request."
-            if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
-        }
+        chatInput.setText(phrase)
+        chatInput.setSelection(chatInput.text.length)
+        homeScreen.setDraft(phrase)
+        homeScreen.setConversationText("You called. I'm listening.")
+        // Wake-word speech enters the same local chat pipeline as typed chat.
+        // It is never silently forwarded to AI Horde or another remote provider.
+        sendLocalChatMessage()
     }
 
     @Deprecated("Uses platform Activity results for compatibility with the current AndroidX dependency set.")
