@@ -46,6 +46,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var profanityStatus: TextView
     private lateinit var gatewayUrlInput: EditText
     private lateinit var gatewayTokenInput: EditText
+    private lateinit var aiHordeModelInput: EditText
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
@@ -467,8 +468,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isChecked = false
         }
         content.addView(remoteChatPublicConsent)
+        aiHordeModelInput = EditText(this).apply {
+            hint = "Exact owner-approved AI Horde model ID"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+        }
+        content.addView(aiHordeModelInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(TextView(this).apply {
+            text = "Use one exact model ID that is also present in the gateway's CAPRI_AI_HORDE_ALLOWED_MODELS setting. Model discovery does not approve models."
+            textSize = 12f
+        })
         content.addView(Button(this).apply {
-            text = "Send to Capri (remote)"
+            text = "Send to Capri via AI Horde"
             setOnClickListener { sendChatMessage() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
@@ -1291,6 +1302,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
         val token = gatewayTokenInput.text.toString()
+        val modelId = aiHordeModelInput.text.toString().trim()
         val text = chatInput.text.toString().trim()
         if (!endpoint.startsWith("https://", ignoreCase = true)) {
             chatStatus.text = "Set a valid HTTPS brain address first."
@@ -1300,37 +1312,47 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             chatStatus.text = "Enter the gateway token. It is kept only in memory for this app session."
             return
         }
+        if (modelId.isBlank() || modelId.length > 200 || modelId.contains(',')) {
+            chatStatus.text = "Enter one exact AI Horde model ID approved in the gateway configuration."
+            return
+        }
         if (text.isBlank()) {
             chatStatus.text = "Type a message first."
             return
         }
-        if (text.length > 32000) {
-            chatStatus.text = "That message is too long. Keep it under 32,000 characters."
+        if (text.length > 16000) {
+            chatStatus.text = "That message is too long. Keep it under 16,000 characters."
             return
         }
         val userMessage = JSONObject().put("role", "user").put("content", text)
         val outgoing = JSONArray()
-        chatMessages.forEach { outgoing.put(JSONObject(it.toString())) }
+        // The Horde route accepts at most 19 caller messages; reserve one server
+        // message for Capri's system prompt and keep the most recent context.
+        chatMessages.takeLast(18).forEach { outgoing.put(JSONObject(it.toString())) }
         outgoing.put(userMessage)
-        // Remote chat intentionally excludes saved local memory. The owner has
-        // confirmed only that this conversation is public/non-sensitive.
-        val payload = CapriRemoteChatPayload.create(outgoing, selectedProfanityStyle.name)
-        val chatUrl = CapriGatewayUrl.chat(endpoint)
-        // Consume consent only after validation and payload construction succeed.
-        // It remains one-request-only and is cleared immediately before dispatch.
+        val payload = CapriRemoteChatPayload.createAiHorde(outgoing, modelId, selectedProfanityStyle.name)
+        val chatUrl = CapriGatewayUrl.aiHordeChat(endpoint)
+        val uri = runCatching { java.net.URI(chatUrl) }.getOrNull()
+        if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
+            chatStatus.text = "The AI Horde gateway URL is invalid. No request was sent."
+            return
+        }
+        // Consume consent only after all local validation and payload creation.
         remoteChatPublicConsent.isChecked = false
         chatRequestInProgress = true
         chatInput.isEnabled = false
-        chatStatus.text = "Sending the confirmed public conversation to the remote provider over HTTPS…"
+        chatStatus.text = "Sending the confirmed public conversation to the selected AI Horde model…"
         Thread {
             var answer: String? = null
             var failure: String? = null
+            var connection: HttpURLConnection? = null
             try {
-                val connection = URL(chatUrl).openConnection() as HttpURLConnection
+                connection = URL(uri.toASCIIString()).openConnection() as HttpURLConnection
                 connection.requestMethod = "POST"
                 connection.connectTimeout = 10000
-                connection.readTimeout = 95000
+                connection.readTimeout = 650000
                 connection.doOutput = true
+                connection.instanceFollowRedirects = false
                 connection.setRequestProperty("Authorization", "Bearer $token")
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 connection.setRequestProperty("Accept", "application/json")
@@ -1342,9 +1364,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     failure = when (statusCode) {
                         401 -> "Gateway rejected the token. Check it and try again."
                         413 -> "The gateway rejected this request because it was too large."
-                        503 -> "The gateway or brain provider is not configured yet."
-                        504 -> "The brain took too long to answer."
-                        else -> "Brain request failed (HTTP $statusCode)."
+                        422 -> "AI Horde rejected the request. Check the model ID and public-context confirmation."
+                        503 -> "AI Horde is not selected/configured or the model is not owner-approved by the gateway."
+                        504 -> "AI Horde took too long to answer; no automatic fallback was attempted."
+                        else -> "AI Horde request failed (HTTP $statusCode)."
                     }
                 } else {
                     val json = JSONObject(responseText)
@@ -1353,29 +1376,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         ?.optJSONObject("message")
                         ?.optString("content")
                         ?.takeIf { !it.isNullOrBlank() }
-                    if (answer == null) failure = "The brain returned a response format Capri could not read."
+                    if (answer == null) failure = "AI Horde returned a response format Capri could not read."
                 }
-                connection.disconnect()
             } catch (_: Exception) {
-                failure = "Could not reach the brain. Check the HTTPS address and network connection."
+                failure = "Could not reach the AI Horde gateway. No automatic fallback was attempted."
+            } finally {
+                connection?.disconnect()
             }
             runOnUiThread {
-            try {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                chatRequestInProgress = false
-                chatInput.isEnabled = true
-                val reply = answer
-                if (reply != null) {
-                    chatMessages.add(userMessage)
-                    chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
-                    while (chatMessages.size > 40) chatMessages.removeAt(0)
-                    persistChatHistory()
-                    chatInput.text.clear()
-                    renderChatHistory()
-                    chatStatus.text = "Connected. Recent conversation is saved on this device; the provider may process requests."
-                    if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
-                } else {
-                    chatStatus.text = failure ?: "Unknown brain error."
+                try {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    chatRequestInProgress = false
+                    chatInput.isEnabled = true
+                    val reply = answer
+                    if (reply != null) {
+                        chatMessages.add(userMessage)
+                        chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
+                        while (chatMessages.size > 40) chatMessages.removeAt(0)
+                        persistChatHistory()
+                        chatInput.text.clear()
+                        renderChatHistory()
+                        chatStatus.text = "AI Horde replied. This public conversation was processed by volunteer infrastructure."
+                        if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
+                    } else {
+                        chatStatus.text = failure ?: "Unknown AI Horde error."
+                    }
+                } finally {
+                    chatRequestInProgress = false
+                    chatInput.isEnabled = true
                 }
             }
         }.start()
