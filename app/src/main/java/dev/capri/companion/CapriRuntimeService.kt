@@ -11,6 +11,8 @@ import android.os.IBinder
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.os.Binder
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -38,6 +40,8 @@ class CapriRuntimeService : Service() {
         Thread(task, "Capri-Background-Conversation").apply { isDaemon = true }
     }
     private var speechReceiverRegistered = false
+    @Volatile private var voiceOutput: TextToSpeech? = null
+    @Volatile private var voiceOutputReady = false
     private val spokenCommandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != CapriListeningService.ACTION_TRANSCRIPT ||
@@ -63,6 +67,10 @@ class CapriRuntimeService : Service() {
         super.onCreate()
         isRuntimeAlive = true
         createNotificationChannel()
+        voiceOutput = TextToSpeech(applicationContext) { status ->
+            voiceOutputReady = status == TextToSpeech.SUCCESS
+            if (voiceOutputReady) voiceOutput?.language = Locale.getDefault()
+        }
         val speechFilter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(spokenCommandReceiver, speechFilter, Context.RECEIVER_NOT_EXPORTED)
@@ -82,6 +90,9 @@ class CapriRuntimeService : Service() {
                     .remove(KEY_LAST_DIRECTED_INTERACTION_AT)
                     .apply()
                 stopCloudWorker()
+                stopService(Intent(this, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP))
+                localInference.cancelGeneration()
+                localInference.unloadModel()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -184,6 +195,10 @@ class CapriRuntimeService : Service() {
             generated
         }.getOrElse { error ->
             "I heard you. " + (error.message ?: "My local conversation engine is not ready.")
+        }
+        val speech = voiceOutput
+        if (speech != null && voiceOutputReady) {
+            speech.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "capri-background-" + System.currentTimeMillis())
         }
         sendBroadcast(
             Intent(ACTION_VOICE_REPLY).setPackage(packageName)
@@ -340,6 +355,16 @@ class CapriRuntimeService : Service() {
     override fun onDestroy() {
         isRuntimeAlive = false
         workerControlFuture?.cancel(false)
+        localInference.cancelGeneration()
+        localInference.unloadModel()
+        conversationExecutor.shutdownNow()
+        if (speechReceiverRegistered) {
+            runCatching { unregisterReceiver(spokenCommandReceiver) }
+            speechReceiverRegistered = false
+        }
+        voiceOutput?.stop()
+        voiceOutput?.shutdown()
+        voiceOutput = null
         workerControlFuture = null
         // Graceful shutdown lets an already-queued explicit remote stop finish.
         workerControlExecutor.shutdown()
