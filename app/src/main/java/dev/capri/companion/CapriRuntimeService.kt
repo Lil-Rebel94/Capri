@@ -156,16 +156,7 @@ class CapriRuntimeService : Service() {
                     .putBoolean(KEY_ACTIVE, true)
                     .apply()
                 if (intent?.getBooleanExtra(EXTRA_START_LISTENING, false) == true) {
-                    try {
-                        val listeningIntent = Intent(this, CapriListeningService::class.java)
-                            .setAction(CapriListeningService.ACTION_START)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(listeningIntent)
-                        else startService(listeningIntent)
-                    } catch (_: IllegalStateException) {
-                        // The runtime notification will offer a separate owner-tapped listening retry.
-                    } catch (_: SecurityException) {
-                        // Keep the runtime available; microphone permission is never bypassed.
-                    }
+                    requestListeningServiceStart()
                 }
                 checkSavedGateway()
                 syncCloudWorker()
@@ -185,6 +176,11 @@ class CapriRuntimeService : Service() {
                     .apply()
                 startForeground(NOTIFICATION_ID, buildNotification())
                 state.edit().putBoolean(KEY_ACTIVE, true).apply()
+                // START_STICKY may restart this service with a null intent after
+                // process death. Restore wake listening too; Android may reject
+                // the microphone FGS start, in which case the notification keeps
+                // its explicit owner-tapped Resume action.
+                requestListeningServiceStart()
                 checkSavedGateway()
                 syncCloudWorker()
                 return START_STICKY
@@ -204,6 +200,19 @@ class CapriRuntimeService : Service() {
                 return START_NOT_STICKY
             }
             else -> return START_NOT_STICKY
+        }
+    }
+
+    private fun requestListeningServiceStart() {
+        val listeningIntent = Intent(this, CapriListeningService::class.java)
+            .setAction(CapriListeningService.ACTION_START)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(listeningIntent)
+            else startService(listeningIntent)
+        } catch (_: IllegalStateException) {
+            // Android's foreground-service policy wins; notification offers owner-tapped recovery.
+        } catch (_: SecurityException) {
+            // Missing/revoked microphone permission is never bypassed.
         }
     }
 
