@@ -10,7 +10,7 @@
  <pattern id="scan" width="3" height="9" patternUnits="userSpaceOnUse"><path d="M0 8.5H3" stroke="#baffd1" stroke-opacity=".035"/></pattern>
  <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M42 0H0V42" fill="none" stroke="#58ffac" stroke-opacity=".045" stroke-width="1"/></pattern>
  <clipPath id="avatar"><path d="M170 270H730V1030H170Z"/></clipPath>
- <clipPath id="thumb"><rect x="714" y="168" width="112" height="132" rx="7"/></clipPath>
+ <clipPath id="thumb"><rect x="708" y="332" width="116" height="136" rx="5"/></clipPath>
 </defs>
 <rect width="900" height="1600" fill="url(#bg)"/>
 <rect width="900" height="1600" fill="url(#grid)"/>
