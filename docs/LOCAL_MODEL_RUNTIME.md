@@ -166,12 +166,14 @@ as application working memory.
 
 The Android source now contains an initial pure Kotlin admission policy:
 `CapriModelResourcePolicy`. It estimates peak model footprint from weights,
-KV/context cache, and native-runtime overhead; reserves physical memory; and
-blocks loads when Android reports low memory or the live OS-reported available
-physical-memory budget is insufficient. `CapriAndroidMemorySnapshot` reads
-`ActivityManager.MemoryInfo` and the app memory-class value. The configured
-storage-expansion amount is retained as informational telemetry only and is
-never added to the safe load budget.
+KV/context cache, and native-runtime overhead; reserves memory; and blocks
+loads when Android reports low memory or the live OS-reported available-memory
+estimate is insufficient. `CapriAndroidMemorySnapshot` reads
+`ActivityManager.MemoryInfo` and the app memory-class value. Android does not
+expose Samsung RAM Plus through a portable public API; the helper accepts an
+optional manually configured expansion value for informational telemetry only.
+It is not currently wired to a settings screen and is never added to the safe
+load budget.
 
 This is a conservative preflight guard, not a completed memory manager. It is
 not yet connected to a native inference engine, model loader, chat UI, or
@@ -181,5 +183,7 @@ during inference, watch low-memory callbacks/thermal state, cancel generation,
 and unload the model cleanly when necessary.
 
 Current owner hardware profile for planning: 8 GB physical RAM + approximately
-8 GB storage-backed expansion. Model admission must use live telemetry rather
-than a hard-coded assumption that all 16 GB are equally fast or available.
+8 GB storage-backed expansion. The 8 GB expansion is owner-provided device
+configuration, not an automatically detected value in Capri's current source.
+Model admission must use live Android memory telemetry rather than a hard-coded
+assumption that all 16 GB are equally fast or available.
