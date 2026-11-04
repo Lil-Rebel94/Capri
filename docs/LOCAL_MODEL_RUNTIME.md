@@ -217,3 +217,33 @@ Current owner hardware profile for planning: 8 GB physical RAM + approximately
 configuration, not an automatically detected value in Capri's current source.
 Model admission must use live Android memory telemetry rather than a hard-coded
 assumption that all 16 GB are equally fast or available.
+
+
+## Local-first architecture decision (owner-confirmed, 2026-11-03)
+
+Capri's target operating model is **local-first with optional remote assistance**.
+A validated on-device model should handle ordinary conversation, private
+roleplay, reasoning, and local memory without a server. AI Horde is an optional
+remote provider for explicitly approved public-context tasks; it is not needed
+for local chat, memory, or routine operation. No automatic local-to-remote
+fallback is allowed.
+
+The current Android chat screen still has no local inference runtime. Until
+that runtime is implemented, remote chat is a separate, clearly labeled path:
+the owner must freshly confirm that the current conversation is public and
+non-sensitive for each request. The remote chat payload must not contain
+`capri_memory` or saved local notes. Conversation messages are still included,
+so the owner must review the conversation itself before confirming. The
+confirmation is one-request only and defaults off.
+
+Local learning means retaining and organizing explicitly permitted local
+memory, studying approved local material, and preparing improvement proposals.
+It does not imply automatic model-weight training or permission to modify
+Capri's code, settings, identity, or capabilities. Such upgrades remain
+owner-approved operations.
+
+**Current implementation checkpoint:** a one-request remote-chat consent gate
+and payload-level omission of saved local memory are implemented in Android
+source. The local llama.cpp/JNI runtime and local chat routing remain
+unimplemented. Tests for the consent policy are authored but have not been
+run; no APK build or physical-device validation has been performed.
