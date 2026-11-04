@@ -1144,6 +1144,275 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         session.start()
     }
 
+    @Deprecated("Uses the platform permission callback for compatibility with older Android versions.")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        when (requestCode) {
+            REQUEST_BLE_PERMISSIONS -> {
+                if (grantResults.isNotEmpty() && grantResults.all {
+                        it == PackageManager.PERMISSION_GRANTED
+                    }) {
+                    bleStatus.text = "Bluetooth permission granted. Start the scan again."
+                } else {
+                    bleStatus.text = "Bluetooth discovery permission denied; no scan was started."
+                }
+            }
+            REQUEST_MICROPHONE -> {
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                    startAmbientListeningService()
+                } else {
+                    chatStatus.text = "Microphone permission denied. Capri is not listening."
+                    if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+                }
+            }
+        }
+    }
+
+
+    private fun startLocalNetworkDiscovery() {
+        nsdDiscovery?.stop()
+        nsdResults.text = "Listening for local service advertisements…"
+        nsdStatus.text = "Starting mDNS/DNS-SD discovery."
+        val session = CapriNsdDiscovery(
+            context = this,
+            onServiceFound = { service ->
+                runOnUiThread {
+                    val current = nsdResults.text.toString()
+                    val entry = "${service.name}\n${service.serviceType}  ${service.host}:${service.port}"
+                    recordSecurityObservation(
+                        CapriObservationSource.NSD, CapriObservationKind.SERVICE_RESOLVED,
+                        "${service.name} (${service.host}:${service.port})",
+                        "${service.serviceType} at ${service.host}:${service.port}"
+                    )
+                    nsdResults.text = if (current.startsWith("No services") ||
+                        current.startsWith("Listening")) entry else current + "\n\n" + entry
+                }
+            },
+            onServiceLost = { service ->
+                runOnUiThread {
+                    nsdStatus.text = "A service advertisement disappeared: ${service.name}"
+                }
+            },
+            onStatus = { status ->
+                runOnUiThread { nsdStatus.text = status }
+            }
+        )
+        nsdDiscovery = session
+        try {
+            session.start()
+        } catch (error: RuntimeException) {
+            nsdDiscovery = null
+            session.stop()
+            nsdStatus.text = "Could not start discovery: ${error.message ?: error.javaClass.simpleName}"
+        }
+    }
+
+    private fun recordSecurityObservation(
+        source: CapriObservationSource, kind: CapriObservationKind,
+        subject: String, evidence: String, approved: Boolean = false
+    ) {
+        runCatching {
+            securityObservations.record(
+                CapriSecurityObservation(source, kind, subject, evidence, System.currentTimeMillis(), approved)
+            )
+            refreshSecurityObservations()
+        }
+    }
+
+    private fun refreshSecurityObservations() {
+        if (!::securityObservationResults.isInitialized) return
+        val observations = securityObservations.snapshot()
+        securityObservationResults.text = if (observations.isEmpty()) {
+            "No observations recorded in this session."
+        } else {
+            observations.asReversed().joinToString("\n\n") { it.displayLine() } +
+                "\n\nInventory observations are not automatically suspicious."
+        }
+    }
+
+    private fun scanUsbDevices() {
+        val devices = runCatching { CapriUsbInspector.devices(this) }.getOrElse {
+            usbStatus.text = "USB inspection failed: ${it.javaClass.simpleName}"
+            return
+        }
+        devices.forEach { device ->
+            recordSecurityObservation(
+                CapriObservationSource.USB, CapriObservationKind.USB_ATTACHED,
+                "${device.vendorId}:${device.productId}",
+                "USB inventory: ${device.displayName()}; interfaces: ${device.interfaceSummary}"
+            )
+        }
+        usbStatus.text = if (devices.isEmpty()) {
+            "No USB host devices are currently attached. Use a USB-OTG adapter where needed."
+        } else {
+            devices.joinToString("\n\n") { device ->
+                "${device.displayName()}\\nName: ${device.deviceName}\\nInterfaces: ${device.interfaceSummary}"
+            } + "\n\nThis is inventory only. A device-specific protocol is required to operate it."
+        }
+    }
+
+    private fun requestUsbAccess() {
+        val manager = getSystemService(Context.USB_SERVICE) as UsbManager
+        val device = manager.deviceList.values.firstOrNull { !manager.hasPermission(it) }
+        if (device == null) {
+            usbStatus.text = if (manager.deviceList.isEmpty()) {
+                "No USB devices are attached."
+            } else {
+                "Android has already granted access to all currently attached USB devices. Scan to inspect them."
+            }
+            return
+        }
+        val intent = PendingIntent.getBroadcast(
+            this, 4107, Intent(ACTION_USB_PERMISSION).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        usbStatus.text = "Waiting for Android's USB permission prompt for ${device.vendorId}:${device.productId}…"
+        CapriUsbInspector.requestAccess(this, device, intent)
+    }
+
+    override fun onInit(status: Int) {
+        val engine = speech
+        if (status == TextToSpeech.SUCCESS && engine != null) {
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    runOnUiThread {
+                        if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
+                    }
+                }
+
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread {
+                        if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                    }
+                }
+
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread {
+                        if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                    }
+                }
+            })
+            val languageResult = engine.setLanguage(Locale.getDefault())
+            speechReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+            speechStatus.text = if (speechReady) {
+                "Device speech is ready. Voice and accent depend on your installed TTS engine."
+            } else {
+                "No supported voice for the device language. Install a compatible TTS voice in Android settings."
+            }
+        } else {
+            speechReady = false
+            speechStatus.text = "Speech engine unavailable. Acting modes still work as text."
+        }
+    }
+
+    private fun showMode(mode: ActingMode) {
+        selectedMode = mode
+        getPreferences(MODE_PRIVATE).edit().putString(KEY_MODE, mode.name).apply()
+        modeText.text = mode.label + "\n" + mode.direction
+        sampleText.text = "“${CapriPersonality.sample(mode, selectedProfanityStyle)}”"
+    }
+
+    private fun showProfanityStyle(style: ProfanityStyle) {
+        selectedProfanityStyle = style
+        getPreferences(MODE_PRIVATE).edit().putString(KEY_PROFANITY, style.name).apply()
+        profanityStatus.text = "Selected: ${style.label}. ${style.description}. This changes the sample now and is saved for future brain integration."
+        sampleText.text = "“${CapriPersonality.sample(selectedMode, selectedProfanityStyle)}”"
+    }
+
+    private fun speakSelectedMode() {
+        val engine = speech
+        if (!speechReady || engine == null) {
+            speechStatus.text = "Speech is not ready yet. Check Android Text-to-speech settings."
+            return
+        }
+        engine.speak(CapriPersonality.sample(selectedMode, selectedProfanityStyle), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
+    }
+
+    private fun testGatewayConnection() {
+        val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
+        if (!endpoint.startsWith("https://", ignoreCase = true)) {
+            chatStatus.text = "Enter an HTTPS gateway address first."
+            return
+        }
+        val healthUrl = CapriGatewayUrl.health(endpoint)
+        val token = gatewayTokenInput.text.toString().trim()
+        chatStatus.text = "Checking gateway and brain setup…"
+        Thread {
+            var result = "Could not reach the gateway. Check the address and network."
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL(healthUrl).openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 8000
+                connection.readTimeout = 8000
+                connection.setRequestProperty("Accept", "application/json")
+                val code = connection.responseCode
+                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val health = if (code in 200..299) runCatching { JSONObject(body).optString("service") }.getOrNull() else null
+                connection.disconnect()
+                connection = null
+                if (health == "capri-brain-gateway") {
+                    if (token.isBlank()) {
+                        result = "Gateway reachable over HTTPS. Enter the token to test authentication and provider setup."
+                    } else {
+                        val statusUrl = CapriGatewayUrl.status(endpoint)
+                        connection = URL(statusUrl).openConnection() as HttpURLConnection
+                        connection.requestMethod = "GET"
+                        connection.connectTimeout = 8000
+                        connection.readTimeout = 8000
+                        connection.setRequestProperty("Authorization", "Bearer $token")
+                        connection.setRequestProperty("Accept", "application/json")
+                        val statusCode = connection.responseCode
+                        val statusBody = (if (statusCode in 200..299) connection.inputStream else connection.errorStream)
+                            ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                        result = when (statusCode) {
+                            200 -> if (runCatching { JSONObject(statusBody).optString("status") }.getOrNull() == "ready")
+                                "Gateway, token, and provider configuration all look ready."
+                                else "Gateway responded, but the setup status was not recognized."
+                            401 -> "Gateway reachable, but the token was rejected."
+                            503 -> "Gateway reachable and token accepted, but the provider is not configured."
+                            else -> "Gateway setup check failed (HTTP $statusCode)."
+                        }
+                    }
+                } else {
+                    result = "Gateway responded (HTTP $code), but its health response was not recognized."
+                }
+            } catch (_: Exception) {
+                // Keep diagnostics free of URLs, tokens, and server error bodies.
+            } finally {
+                connection?.disconnect()
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) chatStatus.text = result
+            }
+        }.start()
+    }
+
+    private fun requestAmbientListening() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
+            return
+        }
+        startAmbientListeningService()
+    }
+
+    private fun startAmbientListeningService() {
+        val serviceIntent = Intent(this, CapriListeningService::class.java)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+            chatStatus.text = "Ambient listening requested. Android's microphone indicator and persistent stop notification remain visible."
+        } catch (_: SecurityException) {
+            chatStatus.text = "Android blocked microphone background access. Open Capri and grant microphone permission first."
+        }
+    }
+
 
     private fun refreshCloudWorkerStatus() {
         if (!::cloudWorkerStatus.isInitialized || !::cloudWorkerOptIn.isInitialized) return
