@@ -92,17 +92,29 @@ class CapriListeningService : Service() {
                 override fun onError(error: Int) {
                     listening = false
                     if (recognizer === engine) {
-                        setListeningActive(false)
                         engine.destroy()
                         recognizer = null
-                        if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                            val delay = retryDelayMs
-                            retryDelayMs = (retryDelayMs * 2).coerceAtMost(30000L)
-                            scheduleRecognitionRestart(delay)
-                        } else {
-                            stopping = true
-                            mainHandler.removeCallbacksAndMessages(null)
-                            stopSelf()
+                        when (error) {
+                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+                            SpeechRecognizer.ERROR_NO_MATCH -> {
+                                // Silence/no-match is normal during wake-word standby. Keep
+                                // the listening state and restart promptly instead of backing
+                                // off to 30 seconds and leaving long wake-word blind spots.
+                                retryDelayMs = 1000L
+                                scheduleRecognitionRestart(250L)
+                            }
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                                setListeningActive(false)
+                                stopping = true
+                                mainHandler.removeCallbacksAndMessages(null)
+                                stopSelf()
+                            }
+                            else -> {
+                                setListeningActive(false)
+                                val delay = retryDelayMs
+                                retryDelayMs = (retryDelayMs * 2).coerceAtMost(30000L)
+                                scheduleRecognitionRestart(delay)
+                            }
                         }
                     }
                 }
