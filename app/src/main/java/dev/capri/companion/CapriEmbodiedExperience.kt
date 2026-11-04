@@ -210,7 +210,16 @@ class CapriEmbodiedExperience(
     }
 
     private fun settleHomeostasis(nowMs: Long): CapriEmbodiedExperienceState {
-        if (state.phase != CapriEmbodiedPhase.RESTING) return advance(nowMs)
+        // A recovered/corrupt snapshot may retain a non-resting phase without
+        // an event timestamp. Normalize it instead of recursively advancing forever.
+        if (state.phase != CapriEmbodiedPhase.RESTING) {
+            state = state.copy(
+                phase = CapriEmbodiedPhase.RESTING,
+                phaseStartedAtMs = null,
+                eventDurationMs = 0L,
+                eventIntensity = 0f
+            )
+        }
         val s = state.signals
         state = state.copy(signals = CapriInteroceptiveSignals(
             activation = max(0f, s.activation - 0.02f),
