@@ -25,9 +25,35 @@ Important speaker validation: desktop code queries the model's speaker count and
 - Model: exact local desktop Kokoro pack, after owner-initiated import, full archive hash verification, safe ZIP path validation, and required-file validation.
 - Voice: speaker ID 53, speed 1.1, US English.
 - Output: locally generated PCM through Android audio output.
-- Android system TTS may remain an explicitly identified fallback, never a silent substitute.
+- Android system TTS is not an acceptable fallback voice. If the canonical Kokoro voice cannot initialize, Capri must report that speech is unavailable rather than speak in a different voice.
 
 The Kotlin API exposes `OfflineTts`, `OfflineTtsKokoroModelConfig`, `GenerationConfig`, `generate(text, sid, speed)`, `numSpeakers()`, and `release()`.
+
+## Voice identity lock and future evolution
+
+Capri has one voice, not a selectable voice library:
+- Canonical preset: `Her own`
+- Canonical model pack: `capri-voice-1`
+- Engine family: local sherpa-onnx Kokoro
+- Speaker ID: `53`
+- Speed: `1.1`
+- Locale: `en-US`
+
+The Android source now contains `CapriVoiceIdentity`, a single immutable profile and speaker-count gate. A runtime must confirm at least 54 speakers before synthesis. If speaker 53 is unavailable, it must fail visibly; it must never fall back to speaker 0, Android system TTS, or another preset. Unit tests cover the identity values and the no-substitution rule (authored, not executed).
+
+### Evolution means refinement, not replacement
+
+Future voice enhancement should improve naturalness while preserving the recognizable identity Raven selected. The baseline is the exact original voice pack and its approved reference samples. Candidate improvements may explore better prosody, breath and pause timing, expressive range, pronunciation, smoother transitions, and a higher-quality compatible synthesis pipeline.
+
+A candidate is not accepted merely because it sounds more realistic. It must:
+1. Be compared against the original baseline using the same text and conditions.
+2. Preserve the recognizable vocal identity, not just the same speaker number.
+3. Be evaluated across ordinary conversation, questions, excitement, tenderness, frustration, and longer speech.
+4. Keep voice generation local; do not upload private dialogue or voice samples to hosted TTS services.
+5. Be presented to Raven for explicit approval before becoming the active voice.
+6. Keep the original voice pack and a rollback path intact.
+
+Capri may research and propose improvements, but must not silently retrain, replace, or activate a new voice. A different speaker, voice pack, or synthetic identity is not an enhancement and is not permitted by this design.
 
 ## Required Android work
 
@@ -45,6 +71,6 @@ The Kotlin API exposes `OfflineTts`, `OfflineTtsKokoroModelConfig`, `GenerationC
 - Speaker 53 still requires validation against the exact model's reported speaker count.
 - `CapriVoicePackImporter` verifies the exact desktop archive size and SHA-256, copies the verified archive before extraction to avoid source-stream changes, extracts only model/eSpeak assets into app-private staging, rejects unsafe paths, enforces size limits, and atomically activates the imported pack.
 - The home status panel now has a VOICE entry. Its owner-triggered manager opens Android's document picker, imports the selected official ZIP on a worker thread, and displays verification/install status. The app records the verified archive hash and extraction totals locally. Import is never automatic and does not download anything.
-- The Android app still uses Android `TextToSpeech` in foreground and background; it does not yet run Kokoro.
+- The Android app still uses Android `TextToSpeech` in foreground and background; it does not yet run Kokoro. This is temporary existing behavior, not an approved alternate Capri voice; replace it with the canonical Kokoro engine and fail visibly if that engine is unavailable.
 - No sherpa-onnx Android AAR, Kokoro model assets, or shared speech-output adapter has been added. The current foreground and background speech paths still use Android system TTS.
 - No model has been downloaded, and no build, test, or Android device verification has been performed.
