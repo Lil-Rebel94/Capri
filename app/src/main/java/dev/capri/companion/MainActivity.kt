@@ -1668,6 +1668,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             startActivityForResult(intent, REQUEST_VOICE_INPUT)
         } catch (_: android.content.ActivityNotFoundException) {
+            homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
             chatStatus.text = "No speech-recognition service is installed. Text chat is still available."
         }
     }
@@ -1736,6 +1737,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             while (chatMessages.size > 40) chatMessages.removeAt(0)
                             persistChatHistory()
                             chatInput.text.clear()
+                            homeScreen.clearDraft()
                             renderChatHistory()
                             chatStatus.text = "Answered by the local model. No network request or AI Horde fallback was used."
                             homeScreen.setConversationText(reply)
