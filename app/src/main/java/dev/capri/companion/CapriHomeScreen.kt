@@ -36,6 +36,7 @@ class CapriHomeScreen(
     private val moodCaption = TextView(context)
     private val avatarStateLabel = TextView(context)
     private lateinit var animeAvatar: CapriAnimeAvatarView
+    private var latestAvatarFrame = CapriAvatarFrame(CapriAvatarState.IDLE, "neutral")
     private var selectedMood = initialMood
 
     init {
@@ -198,6 +199,7 @@ class CapriHomeScreen(
     }
 
     override fun render(frame: CapriAvatarFrame) {
+        latestAvatarFrame = frame
         animeAvatar.render(frame)
         avatarStateLabel.text = "STATE  //  ${frame.state.name}  ·  ${frame.expression.uppercase()}"
         avatarStateLabel.alpha = 0.65f + (frame.intensity * 0.35f)
@@ -235,8 +237,11 @@ class CapriHomeScreen(
                 setStroke(dp(1), Color.rgb(38, 100, 68))
             }
         }
+        val secondaryAvatar = CapriAnimeAvatarView(context).apply {
+            render(latestAvatarFrame)
+        }
         portraitPreview.addView(
-            CapriAnimeAvatarView(context),
+            secondaryAvatar,
             LayoutParams(LayoutParams.MATCH_PARENT, dp(148))
         )
         portraitPreview.addView(label("CAPRI // SECONDARY ANIME VIEW", 9f, muted, true))
