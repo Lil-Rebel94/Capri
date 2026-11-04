@@ -2,8 +2,11 @@
 #include <llama.h>
 
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace {
 constexpr jint kAbiVersion = 1;
@@ -15,6 +18,61 @@ std::mutex g_runtime_mutex;
 llama_model * g_model = nullptr;
 llama_context * g_context = nullptr;
 bool g_backend_ready = false;
+std::atomic_bool g_cancel_requested{false};
+
+bool abort_if_cancelled(void *) {
+    return g_cancel_requested.load();
+}
+
+void throw_state(JNIEnv * env, const char * message) {
+    jclass type = env->FindClass("java/lang/IllegalStateException");
+    if (type != nullptr) env->ThrowNew(type, message);
+}
+
+jstring to_java_string(JNIEnv * env, const std::string & input) {
+    std::vector<jchar> utf16;
+    utf16.reserve(input.size());
+    size_t i = 0;
+    while (i < input.size()) {
+        const auto c0 = static_cast<uint8_t>(input[i]);
+        uint32_t codepoint = 0xfffd;
+        size_t count = 1;
+        if (c0 < 0x80) {
+            codepoint = c0;
+        } else if ((c0 & 0xe0) == 0xc0 && i + 1 < input.size()) {
+            const auto c1 = static_cast<uint8_t>(input[i + 1]);
+            if ((c1 & 0xc0) == 0x80) { codepoint = ((c0 & 0x1f) << 6) | (c1 & 0x3f); count = 2; }
+        } else if ((c0 & 0xf0) == 0xe0 && i + 2 < input.size()) {
+            const auto c1 = static_cast<uint8_t>(input[i + 1]);
+            const auto c2 = static_cast<uint8_t>(input[i + 2]);
+            if ((c1 & 0xc0) == 0x80 && (c2 & 0xc0) == 0x80) {
+                codepoint = ((c0 & 0x0f) << 12) | ((c1 & 0x3f) << 6) | (c2 & 0x3f); count = 3;
+            }
+        } else if ((c0 & 0xf8) == 0xf0 && i + 3 < input.size()) {
+            const auto c1 = static_cast<uint8_t>(input[i + 1]);
+            const auto c2 = static_cast<uint8_t>(input[i + 2]);
+            const auto c3 = static_cast<uint8_t>(input[i + 3]);
+            if ((c1 & 0xc0) == 0x80 && (c2 & 0xc0) == 0x80 && (c3 & 0xc0) == 0x80) {
+                codepoint = ((c0 & 0x07) << 18) | ((c1 & 0x3f) << 12) | ((c2 & 0x3f) << 6) | (c3 & 0x3f); count = 4;
+            }
+        }
+        if (codepoint > 0x10ffff || (codepoint >= 0xd800 && codepoint <= 0xdfff) ||
+            (count == 2 && codepoint < 0x80) || (count == 3 && codepoint < 0x800) ||
+            (count == 4 && codepoint < 0x10000)) {
+            codepoint = 0xfffd;
+            count = 1;
+        }
+        if (codepoint <= 0xffff) {
+            utf16.push_back(static_cast<jchar>(codepoint));
+        } else {
+            codepoint -= 0x10000;
+            utf16.push_back(static_cast<jchar>(0xd800 + (codepoint >> 10)));
+            utf16.push_back(static_cast<jchar>(0xdc00 + (codepoint & 0x3ff)));
+        }
+        i += count;
+    }
+    return env->NewString(utf16.data(), static_cast<jsize>(utf16.size()));
+}
 
 void release_model_locked() {
     if (g_context != nullptr) {
@@ -108,6 +166,7 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeLoadModel(
     context_params.n_threads = std::clamp(requested_threads, 1, 2);
     context_params.n_threads_batch = std::clamp(requested_threads, 1, 2);
     context_params.offload_kqv = false;
+    context_params.abort_callback = abort_if_cancelled;
 
     llama_context * context = llama_init_from_model(model, context_params);
     if (context == nullptr) {
@@ -123,6 +182,209 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeLoadModel(
 extern "C" JNIEXPORT void JNICALL
 Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeUnloadModel(
     JNIEnv *, jobject) {
+    g_cancel_requested.store(true);
     std::lock_guard<std::mutex> lock(g_runtime_mutex);
     release_model_locked();
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeGenerate(
+    JNIEnv * env, jobject, jobjectArray jroles, jobjectArray jcontents, jint requested_tokens) {
+    std::lock_guard<std::mutex> lock(g_runtime_mutex);
+    if (g_model == nullptr || g_context == nullptr) {
+        throw_state(env, "No approved local model is loaded.");
+        return nullptr;
+    }
+    if (jroles == nullptr || jcontents == nullptr) {
+        throw_state(env, "Local chat messages are missing.");
+        return nullptr;
+    }
+    const jsize count = env->GetArrayLength(jroles);
+    if (count < 1 || count > 32 || env->GetArrayLength(jcontents) != count) {
+        throw_state(env, "Local chat must contain 1 to 32 matching role/content messages.");
+        return nullptr;
+    }
+
+    std::vector<std::string> roles;
+    std::vector<std::string> contents;
+    roles.reserve(static_cast<size_t>(count));
+    contents.reserve(static_cast<size_t>(count));
+    size_t total_chars = 0;
+    for (jsize i = 0; i < count; ++i) {
+        auto role_value = static_cast<jstring>(env->GetObjectArrayElement(jroles, i));
+        auto content_value = static_cast<jstring>(env->GetObjectArrayElement(jcontents, i));
+        if (role_value == nullptr || content_value == nullptr) {
+            throw_state(env, "Local chat contains a null message.");
+            return nullptr;
+        }
+        const char * role_chars = env->GetStringUTFChars(role_value, nullptr);
+        const char * content_chars = env->GetStringUTFChars(content_value, nullptr);
+        if (role_chars == nullptr || content_chars == nullptr) {
+            if (role_chars != nullptr) env->ReleaseStringUTFChars(role_value, role_chars);
+            if (content_chars != nullptr) env->ReleaseStringUTFChars(content_value, content_chars);
+            return nullptr;
+        }
+        std::string role(role_chars);
+        std::string content(content_chars);
+        env->ReleaseStringUTFChars(role_value, role_chars);
+        env->ReleaseStringUTFChars(content_value, content_chars);
+        env->DeleteLocalRef(role_value);
+        env->DeleteLocalRef(content_value);
+        if (role != "system" && role != "user" && role != "assistant") {
+            throw_state(env, "Unsupported local chat role.");
+            return nullptr;
+        }
+        if (content.size() > 16000 || total_chars > 48000 - content.size()) {
+            throw_state(env, "Local conversation exceeds the safe input limit.");
+            return nullptr;
+        }
+        total_chars += content.size();
+        roles.push_back(std::move(role));
+        contents.push_back(std::move(content));
+    }
+
+    const char * chat_template = llama_model_chat_template(g_model, nullptr);
+    if (chat_template == nullptr || chat_template[0] == '\\0') {
+        throw_state(env, "This GGUF has no embedded chat template. Review its model card and template before use.");
+        return nullptr;
+    }
+
+    std::vector<llama_chat_message> messages;
+    messages.reserve(roles.size());
+    for (size_t i = 0; i < roles.size(); ++i) {
+        messages.push_back({roles[i].c_str(), contents[i].c_str()});
+    }
+    size_t prompt_capacity = std::max<size_t>(1024, total_chars * 4 + 1024);
+    if (prompt_capacity > static_cast<size_t>(INT32_MAX)) {
+        throw_state(env, "Local prompt is too large.");
+        return nullptr;
+    }
+    std::vector<char> prompt_buffer(prompt_capacity);
+    int32_t prompt_size = llama_chat_apply_template(
+        chat_template, messages.data(), messages.size(), true,
+        prompt_buffer.data(), static_cast<int32_t>(prompt_buffer.size()));
+    if (prompt_size < 0) {
+        throw_state(env, "llama.cpp could not apply this model's chat template.");
+        return nullptr;
+    }
+    if (static_cast<size_t>(prompt_size) >= prompt_buffer.size()) {
+        prompt_buffer.resize(static_cast<size_t>(prompt_size) + 1);
+        prompt_size = llama_chat_apply_template(
+            chat_template, messages.data(), messages.size(), true,
+            prompt_buffer.data(), static_cast<int32_t>(prompt_buffer.size()));
+        if (prompt_size < 0 || static_cast<size_t>(prompt_size) >= prompt_buffer.size()) {
+            throw_state(env, "Formatted local prompt exceeded the supported size.");
+            return nullptr;
+        }
+    }
+    const std::string prompt(prompt_buffer.data(), static_cast<size_t>(prompt_size));
+    const llama_vocab * vocab = llama_model_get_vocab(g_model);
+    int32_t token_count = llama_tokenize(vocab, prompt.c_str(), static_cast<int32_t>(prompt.size()), nullptr, 0, true, true);
+    if (token_count == INT32_MIN) {
+        throw_state(env, "Local prompt tokenization overflowed.");
+        return nullptr;
+    }
+    if (token_count < 0) token_count = -token_count;
+    if (token_count <= 0 || token_count > 8192) {
+        throw_state(env, "Local prompt token count is invalid or exceeds the safety limit.");
+        return nullptr;
+    }
+    std::vector<llama_token> prompt_tokens(static_cast<size_t>(token_count));
+    token_count = llama_tokenize(
+        vocab, prompt.c_str(), static_cast<int32_t>(prompt.size()),
+        prompt_tokens.data(), static_cast<int32_t>(prompt_tokens.size()), true, true);
+    if (token_count <= 0) {
+        throw_state(env, "Local prompt tokenization failed.");
+        return nullptr;
+    }
+    prompt_tokens.resize(static_cast<size_t>(token_count));
+
+    const uint32_t context_capacity = llama_n_ctx(g_context);
+    const int32_t max_output = std::clamp(requested_tokens, 1, 256);
+    if (prompt_tokens.size() + static_cast<size_t>(max_output) >= context_capacity) {
+        throw_state(env, "Conversation is too long for the loaded context. Shorten the local history.");
+        return nullptr;
+    }
+
+    g_cancel_requested.store(false);
+    llama_memory_clear(llama_get_memory(g_context), false);
+    llama_batch batch = llama_batch_init(128, 0, 1);
+    if (batch.token == nullptr || batch.pos == nullptr || batch.n_seq_id == nullptr ||
+        batch.seq_id == nullptr || batch.logits == nullptr) {
+        llama_batch_free(batch);
+        throw_state(env, "Could not allocate the local inference batch.");
+        return nullptr;
+    }
+
+    bool decode_failed = false;
+    for (size_t offset = 0; offset < prompt_tokens.size(); offset += 128) {
+        const size_t batch_count = std::min<size_t>(128, prompt_tokens.size() - offset);
+        batch.n_tokens = static_cast<int32_t>(batch_count);
+        for (size_t j = 0; j < batch_count; ++j) {
+            const size_t position = offset + j;
+            batch.token[j] = prompt_tokens[position];
+            batch.pos[j] = static_cast<llama_pos>(position);
+            batch.n_seq_id[j] = 1;
+            batch.seq_id[j][0] = 0;
+            batch.logits[j] = position + 1 == prompt_tokens.size() ? 1 : 0;
+        }
+        if (g_cancel_requested.load() || llama_decode(g_context, batch) != 0) {
+            decode_failed = true;
+            break;
+        }
+    }
+
+    std::string generated;
+    llama_sampler_chain_params sampler_params = llama_sampler_chain_default_params();
+    llama_sampler * sampler = llama_sampler_chain_init(sampler_params);
+    if (sampler == nullptr) {
+        llama_batch_free(batch);
+        throw_state(env, "Could not initialize local sampling.");
+        return nullptr;
+    }
+    llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40));
+    llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.9f, 1));
+    llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.75f));
+    llama_sampler_chain_add(sampler, llama_sampler_init_dist(42));
+
+    int32_t generated_tokens = 0;
+    while (!decode_failed && generated_tokens < max_output && !g_cancel_requested.load()) {
+        const llama_token token = llama_sampler_sample(sampler, g_context, -1);
+        if (llama_vocab_is_eog(vocab, token)) break;
+        llama_sampler_accept(sampler, token);
+
+        std::vector<char> piece(256);
+        int32_t piece_size = llama_token_to_piece(vocab, token, piece.data(), static_cast<int32_t>(piece.size()), 0, false);
+        if (piece_size < 0) {
+            piece.resize(static_cast<size_t>(-piece_size));
+            piece_size = llama_token_to_piece(vocab, token, piece.data(), static_cast<int32_t>(piece.size()), 0, false);
+        }
+        if (piece_size > 0) generated.append(piece.data(), static_cast<size_t>(piece_size));
+
+        batch.n_tokens = 1;
+        batch.token[0] = token;
+        batch.pos[0] = static_cast<llama_pos>(prompt_tokens.size() + static_cast<size_t>(generated_tokens));
+        batch.n_seq_id[0] = 1;
+        batch.seq_id[0][0] = 0;
+        batch.logits[0] = 1;
+        if (g_cancel_requested.load() || llama_decode(g_context, batch) != 0) {
+            decode_failed = true;
+            break;
+        }
+        ++generated_tokens;
+    }
+
+    llama_sampler_free(sampler);
+    llama_batch_free(batch);
+    if (decode_failed && generated.empty()) {
+        throw_state(env, g_cancel_requested.load() ? "Local generation was cancelled." : "llama.cpp failed while decoding.");
+        return nullptr;
+    }
+    return to_java_string(env, generated);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeCancelGeneration(
+    JNIEnv *, jobject) {
+    g_cancel_requested.store(true);
 }
