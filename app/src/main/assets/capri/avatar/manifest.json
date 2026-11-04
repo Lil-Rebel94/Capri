@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "states": {
+    "IDLE": [],
+    "LISTENING": [],
+    "THINKING": [],
+    "SPEAKING": [],
+    "REACTING": []
+  }
+}
