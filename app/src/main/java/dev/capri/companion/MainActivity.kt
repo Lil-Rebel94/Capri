@@ -174,39 +174,59 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var listeningReceiverRegistered = false
     private val listeningReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != CapriListeningService.ACTION_TRANSCRIPT) return
-            if (!intent.getBooleanExtra(CapriListeningService.EXTRA_WAKE_DETECTED, false)) return
-            val phrase = intent.getStringExtra(CapriListeningService.EXTRA_TRANSCRIPT).orEmpty()
-            val decision = CapriConversationPresencePolicy().evaluateSpeech(
-                CapriInteractionMode.WAKE_PHRASE,
-                CapriSpeechContext(
-                    transcript = if (phrase.isBlank()) "Capri" else "Capri $phrase",
-                    localRecognition = false,
-                    directednessScore = 1.0,
-                    userActivity = CapriUserActivity.SPEAKING_TO_CAPRI,
-                    capturedAtEpochMillis = System.currentTimeMillis()
-                )
-            )
-            if (decision != CapriConversationDecision.ACCEPT_AS_DIRECTED) return
-            // Record only the time of an explicitly directed wake phrase.
-            // No ambient transcript is persisted or forwarded by this signal.
-            getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
-                .putLong(CapriRuntimeService.KEY_LAST_DIRECTED_INTERACTION_AT, System.currentTimeMillis())
-                .apply()
-            if (phrase.isNotBlank()) {
-                chatInput.setText(phrase)
-                chatInput.setSelection(chatInput.text.length)
-                if (::homeScreen.isInitialized) {
-                    homeScreen.setDraft(phrase)
-                    homeScreen.setConversationText("I heard: " + phrase)
-                }
-                chatStatus.text = "Capri heard you. Review the request, then send it."
-            } else {
-                chatStatus.text = "Capri heard her name. Go ahead; the current version still needs you to send the request."
-                if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+            if (intent.action == CapriListeningService.ACTION_TRANSCRIPT &&
+                intent.getBooleanExtra(CapriListeningService.EXTRA_WAKE_DETECTED, false)) {
+                consumePendingWakePhrase()
             }
         }
     }
+
+    /**
+     * Consume the one-shot, app-private wake phrase whether the Activity was
+     * already visible or was reopened after Android delivered the microphone result.
+     * A short expiry prevents stale spoken text appearing much later.
+     */
+    private fun consumePendingWakePhrase() {
+        val state = getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE)
+        val phrase = state.getString(CapriListeningService.KEY_PENDING_TRANSCRIPT, null)
+        val capturedAt = state.getLong(CapriListeningService.KEY_PENDING_TRANSCRIPT_AT, 0L)
+        if (phrase == null && capturedAt == 0L) return
+        state.edit()
+            .remove(CapriListeningService.KEY_PENDING_TRANSCRIPT)
+            .remove(CapriListeningService.KEY_PENDING_TRANSCRIPT_AT)
+            .apply()
+        val age = System.currentTimeMillis() - capturedAt
+        if (capturedAt <= 0L || age < 0L || age > 120_000L) return
+        val decision = CapriConversationPresencePolicy().evaluateSpeech(
+            CapriInteractionMode.WAKE_PHRASE,
+            CapriSpeechContext(
+                transcript = if (phrase.isNullOrBlank()) "Capri" else "Capri $phrase",
+                localRecognition = false,
+                directednessScore = 1.0,
+                userActivity = CapriUserActivity.SPEAKING_TO_CAPRI,
+                capturedAtEpochMillis = capturedAt
+            )
+        )
+        if (decision != CapriConversationDecision.ACCEPT_AS_DIRECTED) return
+        // Store only the time of an explicitly directed wake phrase. The text
+        // remains a one-shot local handoff for the owner to review before sending.
+        getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+            .putLong(CapriRuntimeService.KEY_LAST_DIRECTED_INTERACTION_AT, capturedAt)
+            .apply()
+        if (!phrase.isNullOrBlank()) {
+            chatInput.setText(phrase)
+            chatInput.setSelection(chatInput.text.length)
+            if (::homeScreen.isInitialized) {
+                homeScreen.setDraft(phrase)
+                homeScreen.setConversationText("I heard: " + phrase)
+            }
+            chatStatus.text = "Capri heard you. Review the request, then send it."
+        } else {
+            chatStatus.text = "Capri heard her name. Go ahead; the current version still needs you to send the request."
+            if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+        }
+    }
+
     @Deprecated("Uses platform Activity results for compatibility with the current AndroidX dependency set.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -1739,6 +1759,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             listeningReceiverRegistered = true
         }
+        // Also recover phrases delivered while this Activity was not resumed.
+        consumePendingWakePhrase()
     }
 
     override fun onTrimMemory(level: Int) {
