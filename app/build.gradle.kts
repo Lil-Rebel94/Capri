@@ -33,6 +33,8 @@ android {
 }
 dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
+    // Pinned upstream Android AAR; Gradle dependency verification pins its SHA-256.
+    implementation("com.k2fsa:sherpa-onnx:2.0.1@aar")
     testImplementation("junit:junit:4.13.2")
     // Android's built-in org.json is a stub in local JVM tests; use a real implementation.
     testImplementation("org.json:json:20240303")
