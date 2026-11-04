@@ -51,6 +51,24 @@ class CapriCommandEndpointingTest {
             // Expected.
         }
     }
+    @Test
+    fun lowLevelNoiseDoesNotCountAsSpeech() {
+        val policy = CapriCommandEndpointing()
+        val noiseFrame = ShortArray(CapriCommandEndpointing.SAMPLES_PER_FRAME) { 100 }
+        policy.begin(0L)
+        assertEquals(CapriCommandEndpointing.Outcome.CONTINUE, policy.acceptPcm16(noiseFrame, 7_900L))
+        assertEquals(CapriCommandEndpointing.Outcome.NO_SPEECH_TIMEOUT, policy.acceptPcm16(noiseFrame, 8_000L))
+    }
+
+    @Test
+    fun silenceDurationCanBeConfiguredWithinTwoToFiveSeconds() {
+        val policy = CapriCommandEndpointing(silenceToCompleteMs = 5_000L)
+        policy.begin(0L)
+        assertEquals(CapriCommandEndpointing.Outcome.CONTINUE, policy.acceptPcm16(loudFrame, 100L))
+        assertEquals(CapriCommandEndpointing.Outcome.CONTINUE, policy.acceptPcm16(quietFrame, 5_000L))
+        assertEquals(CapriCommandEndpointing.Outcome.COMPLETE, policy.acceptPcm16(quietFrame, 5_100L))
+    }
+
 }
 
 class CapriPcm16RingBufferTest {
