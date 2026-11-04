@@ -217,15 +217,17 @@ class CapriRuntimeService : Service() {
             val selectedFile = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_FILE, null)
             val selectedHash = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_SHA, null)
             val records = modelRegistry.records()
-            val approved = if (!selectedFile.isNullOrBlank() && !selectedHash.isNullOrBlank()) {
-                records.firstOrNull {
+            val hasPartialSelection = !selectedFile.isNullOrBlank() || !selectedHash.isNullOrBlank()
+            val approved = if (hasPartialSelection) {
+                if (selectedFile.isNullOrBlank() || selectedHash.isNullOrBlank()) null
+                else records.firstOrNull {
                     it.approved && it.fileName == selectedFile &&
                         it.sha256.equals(selectedHash, ignoreCase = true)
                 }
             } else {
                 records.firstOrNull { it.approved }
             } ?: throw IllegalStateException(
-                if (!selectedFile.isNullOrBlank()) "The selected local model is not owner-approved or its file hash changed."
+                if (hasPartialSelection) "The selected local model identity is incomplete, unapproved, or its file hash changed."
                 else "No owner-approved local model is ready."
             )
             val runtimePreferences = getSharedPreferences(PREFS, MODE_PRIVATE)
