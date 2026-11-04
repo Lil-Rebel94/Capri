@@ -59,3 +59,11 @@ This document is the current source of truth for Capri's first home-screen desig
 - The status window reads the persisted runtime snapshot and saved gateway configuration. It does not claim a live brain connection merely because an address is saved.
 - The current central avatar surface is still a visual placeholder. Capri's controllable 2D/2.5D renderer and expressive animation states remain outstanding, as does on-device validation.
 - No CI workflow was run for these changes.
+
+## Follow-up implementation — runtime and connection truthfulness
+- The foreground runtime now refreshes its persisted status heartbeat while paused, so a paused service can remain distinguishable from a process that has disappeared.
+- Any active/paused snapshot older than the heartbeat window is displayed as UNKNOWN.
+- Runtime heartbeat freshness has unit coverage at the missing, fresh, and expired boundaries.
+- The last gateway connection-test result is now persisted and shown in the status window. A saved URL alone is not represented as a live connection.
+- Added a secondary portrait/status launcher and a dedicated pop-up shell. The portrait graphic remains an explicit placeholder until the avatar renderer is integrated.
+- Local Android build and S10 installation remain unverified; no GitHub Actions workflow was triggered.
