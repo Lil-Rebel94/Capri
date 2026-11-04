@@ -50,7 +50,7 @@ The event router—not the UI—decides whether a source is permitted and invoke
 - [ ] Voice/prosody integration.
 - [ ] Avatar/HUD driven from engine state.
 - [ ] Event router and audited source permissions.
-- [ ] Unit tests and local Android build.
+- [x] JVM unit tests added for phase progression, recovery, duplicate-start rejection, bounded preference learning, and state settings. Tests have not yet been executed; local Android build remains outstanding.
 - [ ] S10 runtime validation.
 
 No build, APK, or phone test is claimed by this document.
