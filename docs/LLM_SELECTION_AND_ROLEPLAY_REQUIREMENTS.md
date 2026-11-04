@@ -61,16 +61,13 @@ candidate is approved as the final local model. Qwen3's Apache-2.0 license does
 not guarantee permissive NSFW behavior, so adult-fiction tolerance must be
 measured rather than assumed.
 
-The Galaxy S10 5G has Snapdragon 855 and 8 GB RAM on the relevant configuration,
-but usable memory is lower and the owner's daily device has a degraded battery
-and physical damage. No model download, build, benchmark, or install may be
+The Galaxy S10 5G has Snapdragon 855 and 8 GB physical RAM on the relevant configuration, plus the owner's configured approximately 8 GB storage-backed RAM expansion. The expansion is not equivalent to DRAM and must not be counted as 8 GB of guaranteed working memory. Usable physical memory is lower, and the owner's daily device has a degraded battery and physical damage. No model download, build, benchmark, or install may be
 performed on that daily phone without fresh explicit permission. First develop
 the native runtime and test on a host; device measurements should use a spare
 or explicitly approved repair-safe device.
 
 The authoritative implementation plan and safeguards are in
-`docs/LOCAL_MODEL_RUNTIME.md`. Current source has no embedded local LLM,
-GGUF loader, JNI bridge, model manager, or offline inference fallback.
+`docs/LOCAL_MODEL_RUNTIME.md`. Current source has an initial standalone memory-admission policy and Android telemetry reader, but no embedded local LLM, GGUF loader, JNI bridge, model manager, or offline inference fallback.
 
 ## Multi-provider and multi-server architecture
 
