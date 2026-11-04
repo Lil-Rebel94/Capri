@@ -8,7 +8,7 @@
 - Saying `Capri` followed by a request in one utterance sends the request after the speech provider finalizes it.
 - Saying only `Capri` opens a five-second command window. The speech-recognition request asks the provider to finalize after approximately two to three seconds of silence.
 - Capri's own TTS playback temporarily suppresses wake-word handling. TTS completion callbacks release the guard with a short post-speech grace period.
-- Background voice chat uses the exact owner-selected local model file and SHA-256 when one is selected. It does not silently fall back to AI Horde.
+- Background voice chat uses the exact owner-selected, owner-approved local model file and SHA-256. If a different model is already loaded, voice chat refuses rather than silently using the wrong model; unload and explicitly load the selected model first. It does not silently fall back to AI Horde.
 - The persistent runtime notification owns the master Power Off action. The listening notification also routes Power Off to that same master action; there is no independent microphone-stop control.
 - If Android blocks automatic runtime startup at boot, Capri posts an owner-tapped recovery notification. Its action requests runtime startup and wake listening without opening the Activity.
 
@@ -16,7 +16,7 @@
 
 This is a best-effort foreground-service design, not a guarantee of uninterrupted 24/7 operation. Android, the device manufacturer, force-stop, reboot, revoked permissions, battery restrictions, and speech-provider failures can interrupt service. A notification action is an owner-initiated recovery path, not a bypass of Android restrictions.
 
-The current microphone implementation uses Android `SpeechRecognizer`. The selected recognition provider controls availability, latency, language behavior, and whether audio is processed remotely. Capri does not claim offline wake-word recognition. The silence-duration extras are requests to the provider and may not be honored exactly.
+The current microphone implementation uses Android `SpeechRecognizer`. The selected recognition provider controls availability, latency, language behavior, and whether audio is processed remotely. Capri does not claim offline wake-word recognition. The silence-duration extras are requests to the provider and may not be honored exactly. Normal no-speech and no-match results restart recognition after a short 250 ms delay; other recognition failures use bounded exponential backoff up to 30 seconds. This reduces ordinary-silence wake-word gaps but does not make the provider continuously available or guarantee uninterrupted capture.
 
 ## Device verification still required
 
