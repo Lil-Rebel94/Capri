@@ -33,7 +33,7 @@ data class CapriRuntimeSnapshot(
             val active = prefs.getBoolean(CapriRuntimeService.KEY_ACTIVE, false)
             val paused = prefs.getBoolean(CapriRuntimeService.KEY_PAUSED, false)
             val bootstrapped = prefs.getBoolean(CapriRuntimeService.KEY_BOOTSTRAPPED, false)
-            return if (stale && active && !paused) {
+            return if (stale && active) {
                 CapriRuntimeSnapshot(false, false, false, "No recent runtime heartbeat; state is unknown.", updated)
             } else {
                 CapriRuntimeSnapshot(active, paused, bootstrapped,
