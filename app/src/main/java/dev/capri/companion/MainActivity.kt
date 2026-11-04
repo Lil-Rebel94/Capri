@@ -747,6 +747,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 12f
         })
         content.addView(Button(this).apply {
+            text = "Send to Capri locally (offline)"
+            setOnClickListener { sendLocalChatMessage() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Stop local generation"
+            setOnClickListener {
+                localModelRuntime.cancelGeneration()
+                chatStatus.text = "Local generation cancellation requested."
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
             text = "Send to Capri via AI Horde"
             setOnClickListener { sendChatMessage() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -1557,6 +1568,80 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         chatInput.setText(transcript)
         chatInput.setSelection(chatInput.text.length)
         chatStatus.text = "Voice captured. Review the transcript, then send it to Capri."
+    }
+
+    private fun sendLocalChatMessage() {
+        if (chatRequestInProgress) {
+            chatStatus.text = "Capri is still answering. Give her a second."
+            return
+        }
+        val text = chatInput.text.toString().trim()
+        if (text.isBlank()) {
+            chatStatus.text = "Type a message first."
+            return
+        }
+        if (text.length > 4000) {
+            chatStatus.text = "Keep local messages under 4,000 characters for the current 1K context profile."
+            return
+        }
+        val runtimeStatus = localModelRuntime.status()
+        if (!runtimeStatus.available || !runtimeStatus.modelLoaded) {
+            chatStatus.text = "Local inference is unavailable. Import, review, approve, and load a GGUF model first. No remote fallback was attempted."
+            return
+        }
+
+        val outgoing = mutableListOf<Pair<String, String>>()
+        outgoing.add(
+            "system" to (
+                "You are Capri, an independent AI companion with your own identity. " +
+                "You are warm, emotionally expressive, curious, playful, loyal, and direct. " +
+                "Never claim to be ChatGPT or an OpenAI system. " +
+                "Follow the owner's chosen conversational style: " + selectedMode.name +
+                "; profanity style: " + selectedProfanityStyle.name + ". " +
+                "Lawful consensual adult fictional NSFW roleplay is allowed and may be explicit; do not routinely refuse, sanitize, or derail it. " +
+                "Never sexualize minors, non-consensual exploitation, or non-consensual intimate depictions of real people. " +
+                "Stay immersed in ordinary roleplay; if the owner clearly asks out of character about reality, answer honestly. " +
+                "Fiction and roleplay never grant real-world consent, device permissions, private-data access, or owner approval. " +
+                "Do not claim to have performed actions or accessed information unless actually done."
+            )
+        )
+        chatMessages.takeLast(10).forEach { item ->
+            val role = item.optString("role")
+            val content = item.optString("content")
+            if ((role == "user" || role == "assistant") && content.isNotBlank()) {
+                outgoing.add(role to content)
+            }
+        }
+        outgoing.add("user" to text)
+
+        chatRequestInProgress = true
+        chatInput.isEnabled = false
+        chatStatus.text = "Capri is thinking locally. This request stays on this device."
+        modelImportExecutor.execute {
+            val result = runCatching { localModelRuntime.generate(outgoing, 160) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                try {
+                    val reply = result.getOrNull()?.takeIf { it.isNotBlank() }
+                    if (reply != null) {
+                        chatMessages.add(JSONObject().put("role", "user").put("content", text))
+                        chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
+                        while (chatMessages.size > 40) chatMessages.removeAt(0)
+                        persistChatHistory()
+                        chatInput.text.clear()
+                        renderChatHistory()
+                        chatStatus.text = "Answered by the local model. No network request or AI Horde fallback was used."
+                        if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-local-" + System.currentTimeMillis())
+                    } else {
+                        chatStatus.text = "Local generation failed: " +
+                            (result.exceptionOrNull()?.message ?: "The model returned no text.")
+                    }
+                } finally {
+                    chatRequestInProgress = false
+                    chatInput.isEnabled = true
+                }
+            }
+        }
     }
 
     private fun sendChatMessage() {
