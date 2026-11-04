@@ -5,7 +5,7 @@ package dev.capri.companion
  *
  * Storage-backed RAM expansion is telemetry only. It is deliberately excluded
  * from the usable-memory calculation: only live OS-reported physical-memory
- * availability can admit a model load. The native engine remains responsible
+ * available-memory estimates can admit a model load. The native engine remains responsible
  * for reporting a realistic peak footprint, including weights, KV cache,
  * compute buffers, and allocator overhead.
  */
@@ -41,9 +41,8 @@ data class CapriModelFootprint(
 
 enum class CapriModelLoadBlock {
     NONE,
-    INVALID_FOOTPRINT,
     OS_LOW_MEMORY,
-    INSUFFICIENT_PHYSICAL_MEMORY
+    INSUFFICIENT_AVAILABLE_MEMORY
 }
 
 data class CapriModelLoadAssessment(
@@ -80,7 +79,6 @@ class CapriModelResourcePolicy(
         )
         val safeBudget = (snapshot.availableSystemBytes - reserve).coerceAtLeast(0L)
         val block = when {
-            footprint.estimatedPeakBytes <= 0L -> CapriModelLoadBlock.INVALID_FOOTPRINT
             snapshot.lowMemory -> CapriModelLoadBlock.OS_LOW_MEMORY
             footprint.estimatedPeakBytes > safeBudget ->
                 CapriModelLoadBlock.INSUFFICIENT_PHYSICAL_MEMORY
