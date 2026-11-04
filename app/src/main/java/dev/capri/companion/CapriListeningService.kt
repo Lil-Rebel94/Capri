@@ -82,6 +82,8 @@ class CapriListeningService : Service() {
                             retryDelayMs = (retryDelayMs * 2).coerceAtMost(30000L)
                             scheduleRecognitionRestart(delay)
                         } else {
+                            stopping = true
+                            mainHandler.removeCallbacksAndMessages(null)
                             stopSelf()
                         }
                     }
