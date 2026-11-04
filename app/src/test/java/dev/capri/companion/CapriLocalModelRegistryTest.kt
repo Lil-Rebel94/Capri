@@ -37,7 +37,7 @@ class CapriLocalModelRegistryTest {
         val root = Files.createTempDirectory("capri-registry-test").toFile()
         try {
             val models = File(root, "models").apply { mkdirs() }
-            val model = File(models, "candidate.gguf").apply { writeBytes(byteArrayOf(0x47, 0x47, 0x55, 0x46, 1, 2, 3)) }
+            val model = File(models, "candidate.gguf").apply { writeBytes(validGguf()) }
             val hash = model.sha256()
             val registry = CapriLocalModelRegistry(root)
             registry.registerImport(CapriGgufModelImporter.ImportResult(model, model.length(), hash))
