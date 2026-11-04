@@ -1316,9 +1316,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         outgoing.put(userMessage)
         // Remote chat intentionally excludes saved local memory. The owner has
         // confirmed only that this conversation is public/non-sensitive.
-        val payload = JSONObject()
-            .put("messages", outgoing)
-            .put("capri_profanity_style", selectedProfanityStyle.name)
+        val payload = CapriRemoteChatPayload.create(outgoing, selectedProfanityStyle.name)
         val chatUrl = CapriGatewayUrl.chat(endpoint)
         chatRequestInProgress = true
         chatInput.isEnabled = false
