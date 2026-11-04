@@ -133,11 +133,10 @@ class CapriListeningService : Service() {
                         }
                         return
                     }
-                    val wakePattern = Regex("""^capri[,.!?;:]?\s*(.*)$""", RegexOption.IGNORE_CASE)
-                    val wakeMatch = wakePattern.matchEntire(phrase)
+                    val wakeMatch = CapriWakePhraseParser.parse(phrase)
                     val command = when {
                         awaitingWakeCommand && phrase.isNotBlank() -> phrase
-                        wakeMatch != null && wakeMatch.groupValues.getOrNull(1).orEmpty().isNotBlank() -> wakeMatch.groupValues[1].trim()
+                        wakeMatch.wakeDetected && wakeMatch.command.isNotBlank() -> wakeMatch.command
                         else -> ""
                     }
                     if (command.isNotBlank()) {
@@ -153,7 +152,7 @@ class CapriListeningService : Service() {
                             .putExtra(EXTRA_TRANSCRIPT, command)
                             .putExtra(EXTRA_WAKE_DETECTED, true)
                             .putExtra(EXTRA_CAPTURED_AT, capturedAt))
-                    } else if (wakeMatch != null && !awaitingWakeCommand) {
+                    } else if (wakeMatch.wakeDetected && !awaitingWakeCommand) {
                         // The wake word alone starts a five-second command window.
                         awaitingWakeCommand = true
                         wakeWindowTimeout?.let(mainHandler::removeCallbacks)
