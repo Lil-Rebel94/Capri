@@ -19,10 +19,6 @@ Implemented in `CapriEmbodiedExperience.kt`:
 
 The engine is provider-independent and does not generate dialogue. This is deliberate: the model should remain valid if the language model, voice provider, avatar renderer, or network connection changes.
 
-## Voice research
-
-The desktop Capri project's offline Kokoro voice and Android adaptation options are documented separately in [`CAPRI_VOICE_RESEARCH.md`](CAPRI_VOICE_RESEARCH.md). The current Android app still uses the device TTS engine; no dedicated Kokoro engine is integrated yet.
-
 ## Required integration path
 
 1. **Runtime ownership:** chat and the user-started foreground runtime now use one synchronized process-wide state store. Each operation restores, advances or mutates, and persists state under the same lock.
@@ -59,13 +55,13 @@ The event router—not the UI—decides whether a source is permitted and invoke
 - [x] Android sends consolidated experience memory with chat requests.
 - [x] Gateway validates and injects consolidated experience memory.
 - [x] Gateway tests added for memory injection and request bounds.
-- [ ] Connect approved event outcomes to `recordOutcome()`.
+- [ ] Connect approved non-manual interaction outcomes to `recordOutcome()`.
 - [ ] Add user-visible review, correction, and deletion for consolidated experience memories.
 - [ ] Validate that the configured model actually uses state and memory consistently.
 - [ ] Run JVM and Python tests locally.
 - [ ] Build the Android app and validate on the S10.
 - [ ] Connect internal phases to voice and avatar behavior.
 
-The memory pipeline now supports two paths: explicitly evaluated outcomes can update preference learning, and completed moments started through `CapriEmbodiedExperienceStore.beginMoment()` are automatically consolidated into bounded, transcript-free memory. Both are persisted locally and sent through the Android chat payload into validated gateway context. The event router and actual interaction sources do not yet call `beginMoment()` consistently, so not every interaction is currently remembered.
+The memory pipeline now supports two paths: explicitly evaluated outcomes can update preference learning, and completed moments started through `CapriEmbodiedExperienceStore.beginMoment()` are automatically consolidated into bounded, transcript-free memory. Both are persisted locally and sent through the Android chat payload into validated gateway context. The normal chat input now recognizes the existing explicit manual-event command and routes it into `beginMoment()`, using the configured libido level and bounded event result. Sensitive-mode enable/disable commands also update the persisted mode; enable still uses the configured 50% activation roll and explicitly leaves the mode off on failure. This is the first live event-source integration, not full event coverage: conversational detection, solo/spontaneous/motion sources, and automatic outcome feedback are not wired yet.
 
 No build, APK, CI run, or phone test is claimed by this document.
