@@ -15,7 +15,7 @@ class CapriModelResourcePolicyTest {
         storageExpansionMb: Int = 8192
     ) = CapriMemorySnapshot(
         totalPhysicalBytes = 8L * gib,
-        availablePhysicalBytes = available,
+        availableSystemBytes = available,
         appMemoryClassMb = 256,
         lowMemory = lowMemory,
         storageBackedExpansionMb = storageExpansionMb
@@ -41,7 +41,7 @@ class CapriModelResourcePolicyTest {
         val result = policy.assess(snapshot(available = 3L * gib), footprint(1L * gib))
         assertTrue(result.allowed)
         assertEquals(CapriModelLoadBlock.NONE, result.block)
-        assertEquals(3L * gib, result.availablePhysicalBytes)
+        assertEquals(3L * gib, result.availableSystemBytes)
         assertTrue(result.safeBudgetBytes >= result.estimatedPeakBytes)
     }
 
