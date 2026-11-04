@@ -197,186 +197,78 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
     }
-    @Deprecated("Use the Activity Result API when the app's AndroidX Activity dependency is introduced.")
+    @Deprecated("Uses platform Activity results for compatibility with the current AndroidX dependency set.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_IMPORT_GGUF || resultCode != RESULT_OK) return
-        val uri = data?.data ?: return
-        runCatching {
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        localModelImportStatus.text = "Importing selected GGUF into Capri's private storage…"
-        modelImportExecutor.execute {
-            try {
-                val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-                    ?: "selected-model.gguf"
-                val result = CapriGgufModelImporter.import(
-                    applicationContext.contentResolver,
-                    uri,
-                    java.io.File(applicationContext.filesDir, "models"),
-                    displayName
-                )
-                val metadata = try {
-                    CapriGgufMetadataReader.read(result.file)
-                } catch (error: Exception) {
-                    result.file.delete()
-                    throw error
+        when (requestCode) {
+            REQUEST_IMPORT_GGUF -> {
+                if (resultCode != RESULT_OK) return
+                val uri = data?.data ?: return
+                runCatching {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                localModelRegistry.registerImport(result)
-                runOnUiThread {
-                    importedLocalModel = result
-                    localModelNameInput.setText(metadata.modelName ?: result.file.name.removeSuffix(".gguf"))
-                    localModelSourceInput.text.clear()
-                    localModelLicenseInput.text.clear()
-                    localModelLicenseUrlInput.text.clear()
-                    localModelReviewConsent.isChecked = false
-                    localModelImportStatus.text = "Imported " + result.file.name + " (" + result.sizeBytes +
-                        " bytes). SHA-256: " + result.sha256 + ". Not loaded or approved yet."
-                    localModelMetadataStatus.text = "GGUF v" + metadata.version + " • " +
-                        (metadata.architecture ?: "unknown architecture") + " • " +
-                        (metadata.contextLength?.let { "context " + it } ?: "context unspecified") + " • " +
-                        (metadata.parameterCount?.let { it.toString() + " parameters" } ?: "parameter count unspecified") +
-                        " • " + if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — template review required"
-                    localModelReviewStatus.text = "Review the exact model source and model-weight license before approving."
-                }
-            } catch (error: Exception) {
-                runOnUiThread {
-                    localModelImportStatus.text = "Model import failed: " + (error.message ?: error.javaClass.simpleName)
-                }
-            }
-        }
-    }
-
-    private fun refreshLocalModelCatalogue() {
-        val record = runCatching { localModelRegistry.records().firstOrNull() }.getOrNull()
-        if (record == null) {
-            localModelReviewStatus.text = "No imported model is registered."
-            return
-        }
-        val file = java.io.File(java.io.File(applicationContext.filesDir, "models"), record.fileName)
-        importedLocalModel = CapriGgufModelImporter.ImportResult(file, record.sizeBytes, record.sha256)
-        if (localModelNameInput.text.isNullOrBlank()) localModelNameInput.setText(record.modelName)
-        if (localModelSourceInput.text.isNullOrBlank()) localModelSourceInput.setText(record.sourceUrl)
-        if (localModelLicenseInput.text.isNullOrBlank()) localModelLicenseInput.setText(record.licenseName)
-        if (localModelLicenseUrlInput.text.isNullOrBlank()) localModelLicenseUrlInput.setText(record.licenseUrl)
-        localModelReviewStatus.text = if (record.approved) {
-            "Owner review recorded for " + record.modelName + ". Hash-bound approval is rechecked before any future load. Model is not loaded."
-        } else {
-            "Latest import: " + record.fileName + ". Still unapproved and cannot be loaded."
-        }
-        localModelImportStatus.text = "Catalogue SHA-256: " + record.sha256 + " • " + record.sizeBytes + " bytes"
-        localModelMetadataStatus.text = runCatching {
-            val metadata = CapriGgufMetadataReader.read(file)
-            "GGUF v" + metadata.version + " • " + (metadata.architecture ?: "unknown architecture") +
-                " • " + (metadata.contextLength?.let { "context " + it } ?: "context unspecified") +
-                " • " + if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — template review required"
-        }.getOrElse { "GGUF metadata inspection failed: " + (it.message ?: "unknown error") }
-    }
-
-    private fun approveImportedLocalModel() {
-        val imported = importedLocalModel
-        if (imported == null) {
-            localModelReviewStatus.text = "Import a GGUF file before reviewing it."
-            return
-        }
-        val confirmed = localModelReviewConsent.isChecked
-        val modelName = localModelNameInput.text.toString()
-        val sourceUrl = localModelSourceInput.text.toString()
-        val licenseName = localModelLicenseInput.text.toString()
-        val licenseUrl = localModelLicenseUrlInput.text.toString()
-        localModelReviewStatus.text = "Verifying the complete model hash and recording owner review…"
-        modelImportExecutor.execute {
-            val result = runCatching {
-                localModelRegistry.approve(
-                    fileName = imported.file.name,
-                    expectedSha256 = imported.sha256,
-                    modelName = modelName,
-                    sourceUrl = sourceUrl,
-                    licenseName = licenseName,
-                    licenseUrl = licenseUrl,
-                    ownerConfirmedReview = confirmed
-                )
-            }
-            runOnUiThread {
-                val outcome = result.getOrNull()
-                localModelReviewStatus.text = outcome?.message
-                    ?: ("Review could not be saved: " + (result.exceptionOrNull()?.message
-                        ?: result.exceptionOrNull()?.javaClass?.simpleName.orEmpty()))
-                if (outcome?.approved == true) localModelReviewConsent.isChecked = false
-            }
-        }
-    }
-
-    private fun loadApprovedLocalModel() {
-        val imported = importedLocalModel
-        if (imported == null) {
-            localModelReviewStatus.text = "Import and review a model before loading."
-            return
-        }
-        localModelReviewStatus.text = "Checking live memory and verifying the approved file hash…"
-        modelImportExecutor.execute {
-            val outcome = runCatching {
-                val snapshot = CapriAndroidMemorySnapshot.read(applicationContext)
-                val footprint = CapriModelFootprint(
-                    weightsBytes = imported.sizeBytes,
-                    contextAndKvBytes = 256L * 1024L * 1024L,
-                    nativeRuntimeOverheadBytes = 512L * 1024L * 1024L
-                )
-                val assessment = localModelResourcePolicy.assess(snapshot, footprint)
-                if (!assessment.allowed) {
-                    "Load blocked by memory protection (" + assessment.block.name +
-                        "). Available: " + assessment.availableSystemBytes +
-                        " bytes; safe budget: " + assessment.safeBudgetBytes +
-                        " bytes; estimated peak: " + assessment.estimatedPeakBytes + " bytes."
-                } else if (localModelRuntime.loadApprovedModel(
-                        localModelRegistry, imported.file.name, imported.sha256, 1024, 2
-                    )
-                ) {
-                    localModelRuntime.status().message
-                } else {
-                    "Local model load failed or the model is not owner-approved. Check the catalogue and native runtime."
-                }
-            }.getOrElse {
-                "Local model load failed: " + (it.message ?: it.javaClass.simpleName)
-            }
-            runOnUiThread { localModelReviewStatus.text = outcome }
-        }
-    }
-
-    private fun unloadLocalModel() {
-        localModelReviewStatus.text = "Unloading local model…"
-        modelImportExecutor.execute {
-            val unloaded = localModelRuntime.unloadModel()
-            val status = localModelRuntime.status()
-            runOnUiThread {
-                localModelReviewStatus.text = if (unloaded) {
-                    "Local model unloaded. " + status.message
-                } else {
-                    "Unload could not be confirmed. " + status.message
+                localModelImportStatus.text = "Importing selected GGUF into Capri's private storage…"
+                modelImportExecutor.execute {
+                    try {
+                        val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                            ?: "selected-model.gguf"
+                        val result = CapriGgufModelImporter.import(
+                            applicationContext.contentResolver,
+                            uri,
+                            java.io.File(applicationContext.filesDir, "models"),
+                            displayName
+                        )
+                        val metadata = try {
+                            CapriGgufMetadataReader.read(result.file)
+                        } catch (error: Exception) {
+                            result.file.delete()
+                            throw error
+                        }
+                        localModelRegistry.registerImport(result)
+                        runOnUiThread {
+                            importedLocalModel = result
+                            localModelNameInput.setText(metadata.modelName ?: result.file.name.removeSuffix(".gguf"))
+                            localModelSourceInput.text.clear()
+                            localModelLicenseInput.text.clear()
+                            localModelLicenseUrlInput.text.clear()
+                            localModelReviewConsent.isChecked = false
+                            localModelImportStatus.text = "Imported " + result.file.name + " (" + result.sizeBytes +
+                                " bytes). SHA-256: " + result.sha256 + ". Not loaded or approved yet."
+                            localModelMetadataStatus.text = "GGUF v" + metadata.version + " • " +
+                                (metadata.architecture ?: "unknown architecture") + " • " +
+                                (metadata.contextLength?.let { "context " + it } ?: "context unspecified") + " • " +
+                                (metadata.parameterCount?.let { it.toString() + " parameters" } ?: "parameter count unspecified") +
+                                " • " + if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — template review required"
+                            localModelReviewStatus.text = "Review the exact model source and model-weight license before approving."
+                            if (::homeScreen.isInitialized) refreshHomeStatus()
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            localModelImportStatus.text = "Model import failed: " + (error.message ?: error.javaClass.simpleName)
+                            if (::homeScreen.isInitialized) refreshHomeStatus()
+                        }
+                    }
                 }
             }
-        }
-    }
-
-    private fun revokeImportedLocalModel() {
-        val imported = importedLocalModel
-        if (imported == null) {
-            localModelReviewStatus.text = "No imported model is selected."
-            return
-        }
-        localModelReviewStatus.text = "Revoking approval…"
-        modelImportExecutor.execute {
-            val revoked = runCatching {
-                localModelRegistry.revoke(imported.file.name, imported.sha256)
-            }.getOrDefault(false)
-            runOnUiThread {
-                localModelReviewConsent.isChecked = false
-                localModelReviewStatus.text = if (revoked) {
-                    "Approval revoked. This exact model file is no longer eligible for future loading."
-                } else {
-                    "No matching approved model record was found."
+            REQUEST_VOICE_INPUT -> {
+                if (resultCode != RESULT_OK) return
+                val transcript = data
+                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+                    ?.trim()
+                if (transcript.isNullOrBlank()) {
+                    chatStatus.text = "No speech was recognized. Try again or type your message."
+                    if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                    return
                 }
+                chatInput.setText(transcript)
+                chatInput.setSelection(chatInput.text.length)
+                if (::homeScreen.isInitialized) {
+                    homeScreen.setDraft(transcript)
+                    homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                }
+                chatStatus.text = "Voice captured. Review the transcript, then send it to Capri."
             }
         }
     }
@@ -1558,22 +1450,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    @Deprecated("Uses the platform speech-recognition activity for compatibility with older Android versions.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_VOICE_INPUT || resultCode != RESULT_OK) return
-        val transcript = data
-            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull()
-            ?.trim()
-        if (transcript.isNullOrBlank()) {
-            chatStatus.text = "No speech was recognized. Try again or type your message."
-            return
-        }
-        chatInput.setText(transcript)
-        chatInput.setSelection(chatInput.text.length)
-        chatStatus.text = "Voice captured. Review the transcript, then send it to Capri."
-    }
 
     private fun sendLocalChatMessage() {
         if (chatRequestInProgress) {
