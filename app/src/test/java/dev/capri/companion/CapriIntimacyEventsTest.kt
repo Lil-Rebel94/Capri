@@ -43,6 +43,18 @@ class CapriIntimacyEventsTest {
     }
 
     @Test
+    fun lowLibidoStillHasAChanceToReachSevenSeconds() {
+        val durations = (0..500).map { seed ->
+            CapriIntimacyEvents.createResult(
+                CapriIntimacyEvent.MANUAL,
+                libido = 1,
+                random = Random(seed)
+            ).durationMs
+        }
+        assertTrue(durations.any { it == 7_000L })
+    }
+
+    @Test
     fun sensitiveModeActivationRollIsBoolean() {
         assertNotNull(CapriIntimacyEvents.rollSensitiveModeActivation(Random(42)))
     }
