@@ -262,6 +262,11 @@ class CapriRuntimeService : Service() {
     }
 
     private fun buildNotification(): Notification {
+        val resumeListening = PendingIntent.getForegroundService(
+            this, 6212, Intent(this, CapriListeningService::class.java)
+                .setAction(CapriListeningService.ACTION_START),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val powerOff = PendingIntent.getService(
             this, 6211, Intent(this, CapriRuntimeService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -278,6 +283,7 @@ class CapriRuntimeService : Service() {
             .setContentTitle("Capri runtime is on")
             .setContentText("Wake-word listening: " + (if (micActive) "active" else "not active") + ". $gatewayStatus. Cloud worker: $workerStatus.")
             .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Resume wake listening", resumeListening).build())
             .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
             .build()
     }
