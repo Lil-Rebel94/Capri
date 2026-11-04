@@ -266,19 +266,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(taskQueueStatus)
 
         content.addView(TextView(this).apply {
-            text = "CAPRI PREFERENCE INBOX"; textSize = 20f
+            text = "CHAT CUSTOMIZATION HISTORY"; textSize = 20f
             setPadding(0, padding, 0, padding / 2)
         })
         content.addView(TextView(this).apply {
-            text = "Write customization instructions in your own words. Capri keeps the original text on this device for later review; saving does not send it to a server or apply a change."
+            text = "Customization requests belong in Capri's normal chat. This panel is only for reviewing or removing previously saved requests; it is not a second message box."
             textSize = 14f
         })
-        val preferenceInput = EditText(this).apply {
-            hint = "Your instructions for Capri…"
-            minLines = 3
-            gravity = Gravity.TOP
-        }
-        content.addView(preferenceInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val preferenceInboxStatus = TextView(this).apply {
             textSize = 14f
             setPadding(0, padding / 3, 0, padding / 3)
@@ -288,49 +282,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val items = readPreferenceSubmissions()
             val visible = items.takeLast(10).asReversed()
             preferenceInboxHistory.text = if (items.isEmpty()) {
-                "No instructions saved yet."
+                "No chat customization requests have been saved yet."
             } else {
                 visible.joinToString("\n\n") { item ->
                     val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                         .format(Date(item.createdAtEpochMs))
                     "$time — ${item.stage} / ${item.domain}\n${item.originalText}"
-                } + if (items.size > visible.size) "\n\nShowing 10 newest of ${items.size}. Use Manage to remove older entries." else ""
+                } + if (items.size > visible.size) "\n\nShowing 10 newest of ${items.size}." else ""
             }
         }
-        content.addView(Button(this).apply {
-            text = "Save preference for Capri"
-            setOnClickListener {
-                val originalText = preferenceInput.text.toString()
-                if (originalText.isBlank()) {
-                    preferenceInboxStatus.text = "Write an instruction first. Nothing was saved."
-                } else if (originalText.length > 32000) {
-                    preferenceInboxStatus.text = "Keep each submission under 32,000 characters."
-                } else {
-                    runCatching {
-                        val inbox = preferenceInboxStore().add(CapriPreferenceSubmission(
-                            id = java.util.UUID.randomUUID().toString(),
-                            originalText = originalText,
-                            createdAtEpochMs = System.currentTimeMillis()
-                        ))
-                        inbox.size
-                    }.onSuccess { count ->
-                        preferenceInput.text.clear()
-                        preferenceInboxStatus.text = "Saved locally. $count instruction(s) in Capri's inbox. Not yet interpreted or applied."
-                        refreshPreferenceInboxHistory()
-                    }.onFailure { error ->
-                        preferenceInboxStatus.text = "Could not save instruction: ${error.message ?: error.javaClass.simpleName}"
-                    }
-                }
-            }
-        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(preferenceInboxStatus)
         content.addView(preferenceInboxHistory)
         content.addView(Button(this).apply {
-            text = "Manage saved instructions"
+            text = "Manage saved requests"
             setOnClickListener {
                 val items = readPreferenceSubmissions().asReversed()
                 if (items.isEmpty()) {
-                    preferenceInboxStatus.text = "There are no saved instructions to manage."
+                    preferenceInboxStatus.text = "There are no saved requests to manage."
                 } else {
                     val labels = items.map { item ->
                         val preview = item.originalText.replace("\n", " ").take(90)
@@ -338,12 +306,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }.toTypedArray()
                     var selected = 0
                     AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Choose an instruction to remove")
+                        .setTitle("Choose a request to remove")
                         .setSingleChoiceItems(labels, 0) { _, which -> selected = which }
                         .setNegativeButton("Delete selected") { _, _ ->
                             val target = items.getOrNull(selected)
                             if (target != null && preferenceInboxStore().delete(target.id)) {
-                                preferenceInboxStatus.text = "Instruction removed from this device."
+                                preferenceInboxStatus.text = "Request removed from this device."
                             }
                             refreshPreferenceInboxHistory()
                         }
@@ -353,15 +321,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
-            text = "Clear saved instructions"
+            text = "Clear saved requests"
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Clear Capri's preference inbox?")
-                    .setMessage("This permanently removes the locally saved instruction submissions from this device.")
+                    .setTitle("Clear saved chat requests?")
+                    .setMessage("This permanently removes the locally saved request history from this device.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Clear") { _, _ ->
                         preferenceInboxStore().clear()
-                        preferenceInboxStatus.text = "Saved instruction inbox cleared."
+                        preferenceInboxStatus.text = "Saved request history cleared."
                         refreshPreferenceInboxHistory()
                     }
                     .show()
