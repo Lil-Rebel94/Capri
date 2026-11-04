@@ -162,7 +162,7 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeStatusMessage(
     std::string message = "llama.cpp ";
     message += llama_version();
     message += g_model != nullptr && g_context != nullptr
-        ? " ready; a local model is loaded, but generation is not wired yet."
+        ? " ready; a local model is loaded and can generate offline."
         : " ready; no local model is loaded.";
     return env->NewStringUTF(message.c_str());
 }
