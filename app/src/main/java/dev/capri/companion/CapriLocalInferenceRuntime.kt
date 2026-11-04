@@ -63,6 +63,28 @@ class CapriLocalInferenceRuntime {
         }.getOrDefault(false)
     }
 
+    fun generate(messages: List<Pair<String, String>>, maxTokens: Int = 160): String {
+        check(libraryLoaded) { "Native llama.cpp library is not packaged." }
+        check(status().modelLoaded) { "No local model is loaded." }
+        require(messages.isNotEmpty() && messages.size <= 32) { "Local chat must contain 1 to 32 messages." }
+        var totalChars = 0
+        messages.forEach { (role, content) ->
+            require(role == "system" || role == "user" || role == "assistant") { "Unsupported local chat role." }
+            require(content.length <= 16000) { "A local chat message is too long." }
+            totalChars += content.length
+        }
+        require(totalChars <= 48000) { "Local conversation exceeds the safe input limit." }
+        return nativeGenerate(
+            messages.map { it.first }.toTypedArray(),
+            messages.map { it.second }.toTypedArray(),
+            maxTokens.coerceIn(1, 256)
+        )
+    }
+
+    fun cancelGeneration() {
+        if (libraryLoaded) runCatching { nativeCancelGeneration() }
+    }
+
     fun unloadModel(): Boolean {
         if (!libraryLoaded) return false
         return runCatching {
@@ -77,4 +99,6 @@ class CapriLocalInferenceRuntime {
     private external fun nativeEngineVersion(): String
     private external fun nativeLoadModel(path: String, contextTokens: Int, threads: Int): Boolean
     private external fun nativeUnloadModel()
+    private external fun nativeGenerate(roles: Array<String>, contents: Array<String>, maxTokens: Int): String
+    private external fun nativeCancelGeneration()
 }
