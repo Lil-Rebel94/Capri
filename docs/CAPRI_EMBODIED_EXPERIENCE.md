@@ -13,7 +13,8 @@ Implemented in `CapriEmbodiedExperience.kt`:
 - **Interoceptive signals:** activation, warmth, tension, positive/negative valence, closeness, and fatigue.
 - **Phases:** resting, anticipating, building, peak, settling, and recovering.
 - **Homeostasis:** signals evolve over time and return toward baseline rather than disappearing when a UI animation ends.
-- **Outcome learning:** user feedback and closeness update a bounded preference signal.
+- **Outcome learning:** explicitly recorded feedback and closeness update a bounded preference signal.
+- **Consolidated experience memory:** the Android store can retain the 20 most recent compact, transcript-free outcome records. Only allow-listed moment categories and numeric feedback signals are saved; arbitrary dialogue is not copied into this memory.
 - **Libido and sensitive-mode state:** stored in the experience state so downstream policy can consider them.
 
 The engine is provider-independent and does not generate dialogue. This is deliberate: the model should remain valid if the language model, voice provider, avatar renderer, or network connection changes.
@@ -27,10 +28,10 @@ The desktop Capri project's offline Kokoro voice and Android adaptation options 
 1. **Runtime ownership:** chat and the user-started foreground runtime now use one synchronized process-wide state store. Each operation restores, advances or mutates, and persists state under the same lock.
 2. **Persistence:** a versioned JSON codec now serializes the complete state, and Android restores/saves it in local preferences. No secrets or raw intimate transcripts are stored in this state.
 3. **Time advancement:** the foreground runtime advances and persists the state on its existing five-second worker cycle. Chat requests also advance it. Pausing/stopping the runtime pauses the background clock; no separate high-frequency timer was added.
-4. **Brain context:** Android now sends a compact state snapshot with each chat request. The FastAPI gateway validates the fields and adds them to Capri's system context as structured runtime data. The provider's actual behavioral use still needs live validation.
+4. **Brain context:** Android sends both the current embodied-state snapshot and the recent consolidated experience records with each chat request. The FastAPI gateway validates and injects both into Capri's system context as structured runtime data. The provider's actual behavioral use still needs live validation.
 5. **Voice:** send state and phase metadata to the voice/prosody layer (pace, breathiness, pitch range, pauses). Avoid hard-coded erotic dialogue; the language model remains responsible for contextual wording within user boundaries.
 6. **Avatar and HUD:** map phase/intensity to expression and the whole-screen effect. The UI is a renderer of internal state, not the source of that state.
-7. **Memory consolidation:** after an event, store a compact event summary and outcome signal only when memory policy permits. Support correction and deletion.
+7. **Memory consolidation:** `CapriEmbodiedExperienceStore.recordOutcome()` now updates the learned preference and stores a bounded, transcript-free outcome record. The latest 20 records are sent to the brain. The event system does not yet call this method automatically; event-to-memory wiring, user review, correction, and deletion controls remain outstanding.
 8. **Safety and consent:** event sources must be explicit and auditable. Phone motion or random events must never override a user boundary, a disabled mode, or a request to stop. Sensitive mode must be genuinely off after a failed activation roll. No event should block ordinary chat, listening, or emergency controls.
 
 ## Event sources
@@ -46,15 +47,23 @@ The event router—not the UI—decides whether a source is permitted and invoke
 
 ## Current implementation status
 
-- [x] Initial synthetic interoception/state engine committed.
+- [x] Initial synthetic interoception/state engine.
 - [x] Time-evolving phases and homeostatic recovery.
-- [x] Feedback-based preference update.
-- [x] Android-local state restore/save via versioned JSON codec.\n- [x] Advance and persist embodied state from the user-started foreground runtime.\n- [ ] Consolidate chat/runtime access behind one shared state repository to avoid duplicated engine instances.
-- [x] Typed, bounded gateway model and system-context injection for embodied state and interaction preference.
-- [ ] Voice/prosody integration.
-- [ ] Avatar/HUD driven from engine state.
-- [ ] Event router and audited source permissions.
-- [x] JVM unit tests added for phase progression, recovery, duplicate-start rejection, bounded preference learning, and state settings. Tests have not yet been executed; local Android build remains outstanding.
-- [ ] S10 runtime validation.\n\nThe app advances the time-based model both when preparing a chat request and on the user-started runtime's five-second worker cycle. Both paths use the synchronized store, preventing in-process read/modify/write races. Event creation, voice/prosody, and avatar/HUD synchronization remain unconnected.
+- [x] Versioned JSON state persistence on Android.
+- [x] Shared synchronized store used by chat and the foreground runtime.
+- [x] Foreground runtime advances state on its existing five-second worker cycle.
+- [x] Typed, bounded gateway context for the current embodied state.
+- [x] Compact outcome-memory store with a 20-record limit and no raw transcripts.
+- [x] Android sends consolidated experience memory with chat requests.
+- [x] Gateway validates and injects consolidated experience memory.
+- [x] Gateway tests added for memory injection and request bounds.
+- [ ] Connect approved event outcomes to `recordOutcome()`.
+- [ ] Add user-visible review, correction, and deletion for consolidated experience memories.
+- [ ] Validate that the configured model actually uses state and memory consistently.
+- [ ] Run JVM and Python tests locally.
+- [ ] Build the Android app and validate on the S10.
+- [ ] Connect internal phases to voice and avatar behavior.
 
-No build, APK, or phone test is claimed by this document.
+The memory pipeline is now implemented end-to-end as an available path: explicit outcome recording → persistent compact memory → Android chat payload → validated gateway context. Automatic event recording is not yet connected, so no claim is made that every interaction is currently remembered.
+
+No build, APK, CI run, or phone test is claimed by this document.
