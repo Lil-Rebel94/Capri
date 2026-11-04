@@ -1,12 +1,27 @@
 # Capri anime avatar assets
 
-This directory is the runtime asset slot for Capri's **actual Cyberpunk: Edgerunners 2 appearance**.
+This is the runtime asset slot for Capri's actual Cyberpunk: Edgerunners 2 appearance.
 
-The Android renderer reads `manifest.json` and cycles the listed PNG frames for each presentation state and appearance mode. Place frame images in `frames/` and list their paths relative to this directory.
+## Temporary portrait drop spots
 
-## Manifest version 2
+You can add the four temporary images directly to these folders:
 
-Version 2 separates each appearance so Capri never displays the wrong outfit as a fallback:
+| Appearance | Folder | Exact filename |
+|---|---|---|
+| Normal | `portraits/normal/` | `normal.png` |
+| Maid | `portraits/maid/` | `maid.png` |
+| Cat | `portraits/cat/` | `cat.png` |
+| NSFW | `portraits/nsfw/` | `nsfw.png` |
+
+The Android image decoder accepts PNG, JPEG, and WebP image data. Keep the exact filenames shown above; the file extension in the manifest is only a path label, while Android detects the actual image format from its contents. The app already points to these four locations, so adding a correctly named image does not require editing the manifest.
+
+Each folder contains its own short README with the same instructions. The portrait is fitted inside Capri's avatar window without stretching. Both the main avatar and secondary portrait/status window use the selected appearance mode.
+
+These are temporary still images. When animated frames are added, the renderer uses that mode's animation frames and falls back to its own portrait if a particular state has no frame. A missing outfit never displays another mode's image.
+
+## Animated frame packs (later)
+
+The Android renderer also supports manifest version 2 frame sequences:
 
 ```json
 {
@@ -19,40 +34,34 @@ Version 2 separates each appearance so Capri never displays the wrong outfit as 
     "REACTING": ["frames/normal_reacting.png"]
   },
   "modes": {
-    "NORMAL": {},
+    "NORMAL": {"portrait": "portraits/normal/normal.png"},
     "MAID": {
-      "IDLE": ["frames/maid_idle_01.png"],
-      "SPEAKING": ["frames/maid_speaking.png"]
+      "portrait": "portraits/maid/maid.png",
+      "IDLE": ["frames/maid_idle_01.png"]
     },
-    "CAT": {
-      "IDLE": ["frames/cat_idle_01.png"]
-    },
-    "NSFW": {
-      "IDLE": ["frames/nsfw_idle_01.png"]
-    }
+    "CAT": {"portrait": "portraits/cat/cat.png"},
+    "NSFW": {"portrait": "portraits/nsfw/nsfw.png"}
   }
 }
 ```
 
-The top-level `states` object is the NORMAL/base set. A mode can supply its own state frames under `modes`. A missing state may fall back to that mode's own IDLE frames. A missing non-NORMAL mode does **not** fall back to NORMAL; the renderer displays an explicit "`MODE ART NOT INSTALLED`" state instead.
+The top-level `states` object is the NORMAL/base set. Each mode can supply its own state frames. Missing states fall back to that mode's own IDLE frames, then to that mode's temporary portrait.
 
-Version 1 manifests remain supported as NORMAL-only assets.
+Version 1 manifests remain supported as NORMAL-only frame assets.
 
 ## Character and asset requirements
 
-Use transparent PNG character cut-outs or full-frame anime stills with consistent framing. Keep Capri's original silhouette, mask, eye geometry, colors, and sharp fragmented edges. Do not redraw Capri as a conventional human girl, replace her with Lucy, or invent a different face/body.
+Keep Capri's original angular silhouette, neon-green mask, oversized blue/cyan eyes, black lower face, sharp grin, red/hot-pink fragments, and violet glitch accents. Do not redraw her as a conventional human anime girl, replace her with Lucy, or invent a different face/body.
 
-Only add image assets that the project has permission to use. Online reference links and the visual specification are recorded in `docs/CAPRI_ANIME_VISUAL_REFERENCE.md`; the reference images themselves are not copied into this repository.
+Only add images you have permission to use. Online reference links and visual specifications are recorded in `docs/CAPRI_ANIME_VISUAL_REFERENCE.md`; those remote reference images are not automatically bundled in this repository.
 
-## Adult outfit organization
+## Later layered rig
 
-When authorized art assets and the layered rig are ready, keep outfit assets in separate folders so changing clothes does not require replacing Capri's face or identity layers:
+When the layered 2D/2.5D rig is ready, outfit assets can be separated so changing clothes does not replace Capri's face or identity layers:
 
-- `outfits/maid/` — short black-and-white maid dress, apron, frills, puff sleeves.
-- `outfits/cat/` — cat ears, paw gloves, dark fitted outfit and neon accents.
-- `body/` — body-shape layers/rig data for the user's adult Capri variant.
+- `outfits/maid/` — maid outfit layers.
+- `outfits/cat/` — cat ears, paw gloves, outfit layers.
+- `body/` — body-shape layers/rig data for the adult Capri variant.
 - `expressions/` — eye, mask and grin expression layers shared across outfits.
 
-The current frame renderer consumes complete per-mode state sequences. The outfit folders above are a future layered 2D/2.5D rig convention, not directories that the app currently loads.
-
-The adult appearance settings are represented by `CapriAvatarCustomization` and `CapriAvatarBodyStyle`. These are configuration models only; they are not yet connected to a layered body rig or editable proportion controls.
+The current renderer loads complete frame sequences and one fallback portrait per mode. The folders above are a future layered-rig convention, not directories the app currently loads.
