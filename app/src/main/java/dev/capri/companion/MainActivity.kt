@@ -1069,7 +1069,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             homeScreen.setAvatarPresence(CapriAvatarPresence.LISTENING)
             startVoiceInput()
         }
-        homeScreen.onPowerOff = { confirmPowerOff() }
+        homeScreen.onPowerToggle = { currentlyOn -> if (currentlyOn) confirmPowerOff() else startCapriRuntime() }
         homeScreen.onManageModel = { showModelManagerDialog() }
         homeScreen.onManageConnections = { showConnectionsDialog() }
         setContentView(homeScreen)
@@ -1543,6 +1543,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val endpoint = gatewayUrlInput.text.toString().trim()
         val tokenPresent = gatewayTokenInput.text.toString().isNotBlank()
         val gatewayConfigured = endpoint.startsWith("https://", ignoreCase = true) && tokenPresent
+        homeScreen.setPowerState(runtimeServiceBound && runtimeServiceConfirmedAlive || prefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false))
         homeScreen.setStatusItems(listOf(
             "Android runtime" to runtime,
             "Local engine" to local.message,
@@ -1596,6 +1597,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 refreshHomeStatus()
             }
             .show()
+    }
+
+    private fun startCapriRuntime() {
+        val start = Intent(this, CapriRuntimeService::class.java).setAction(CapriRuntimeService.ACTION_START)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(start) else startService(start)
+            homeScreen.setConversationText("Starting Capri's visible background runtime…")
+            refreshHomeStatus()
+        } catch (error: Exception) {
+            homeScreen.setConversationText("Android blocked Capri's runtime start: " +
+                (error.message ?: error.javaClass.simpleName))
+            homeScreen.setPowerState(false)
+        }
     }
 
     private fun confirmPowerOff() {
