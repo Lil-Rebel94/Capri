@@ -106,4 +106,18 @@ class CapriEmbodiedExperienceTest {
         assertEquals(-1f, restored?.learnedPreference)
     }
 
+    @Test
+    fun incompletePersistedPhaseWithoutTimestampRecoversSafely() {
+        val engine = CapriEmbodiedExperience(
+            CapriEmbodiedExperienceState(
+                phase = CapriEmbodiedPhase.RECOVERING,
+                eventStartedAtMs = null,
+                phaseStartedAtMs = null
+            )
+        )
+        val recovered = engine.advance(10_000L)
+        assertEquals(CapriEmbodiedPhase.RESTING, recovered.phase)
+        assertEquals(null, recovered.eventStartedAtMs)
+    }
+
 }
