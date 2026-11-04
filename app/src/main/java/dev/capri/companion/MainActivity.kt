@@ -1882,6 +1882,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val file = java.io.File(java.io.File(applicationContext.filesDir, "models"), record.fileName)
         importedLocalModel = CapriGgufModelImporter.ImportResult(file, record.sizeBytes, record.sha256)
+        saveSelectedLocalModel(record.fileName, record.sha256)
         if (localModelNameInput.text.isNullOrBlank()) localModelNameInput.setText(record.modelName)
         if (localModelSourceInput.text.isNullOrBlank()) localModelSourceInput.setText(record.sourceUrl)
         if (localModelLicenseInput.text.isNullOrBlank()) localModelLicenseInput.setText(record.licenseName)
