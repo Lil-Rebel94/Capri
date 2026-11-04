@@ -266,7 +266,7 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeGenerate(
         if (env->ExceptionCheck()) return nullptr;
         env->DeleteLocalRef(role_value);
         env->DeleteLocalRef(content_value);
-        if (content.find('\\0') != std::string::npos) {
+        if (content.find('\0') != std::string::npos) {
             throw_state(env, "Local chat message contains an unsupported null character.");
             return nullptr;
         }
