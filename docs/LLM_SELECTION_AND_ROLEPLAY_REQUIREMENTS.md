@@ -81,3 +81,36 @@ Whisper, and DALL-E families) are explicitly excluded in the gateway. This is a
 known-name denylist, not proof of model lineage; check model cards and upstream
 metadata before approving any new model. The Anarchys catalogue entry `gptoss`
 is excluded even though the surrounding gateway is independent.
+
+
+## November 2026 free-provider comparison update
+
+The current comparison does not identify a hosted service that is simultaneously
+free without billing risk, explicitly permissive for lawful adult fiction,
+private, consistently available, and unlimited.
+
+- **AI Horde:** best verified match for adult-fiction freedom and $0 access.
+  Its public network is already distributed across volunteer workers, but
+  latency and eligible NSFW capacity are variable. Treat all prompts as public.
+- **Anarchys:** promising alternative for longer continuous experimentation:
+  one active account session, advertised unlimited requests during a one-hour
+  window, then a 30-minute cooldown. Shared slots, upstream processing, and
+  incomplete formal privacy/legal documentation prevent selecting it as the
+  primary brain.
+- **OpenRouter free models:** convenient model aggregation, but 50 requests/day
+  without purchasing credits, rotating upstream providers, and no guarantee
+  of uncensored adult-fiction behavior.
+- **GroqCloud:** fast free-tier general inference with explicit rate limits,
+  but not selected: its service agreement says Cloud Services are not for
+  consumer use and restricts development of competing/similar offerings.
+  Its Qwen model is not a verified uncensored endpoint.
+- **Google AI Studio:** excluded because Google's generative AI policy prohibits
+  sexually explicit content, including pornography and sexual-gratification
+  content.
+
+Recommendation: keep AI Horde as Capri's optional remote creative/NSFW
+provider, not her private-memory store or a guaranteed always-on brain.
+Continue searching for better candidates, but do not lower the $0, OpenAI
+independence, privacy, or adult-fiction requirements just to add providers.
+The eventual best primary brain remains a self-hosted model on hardware Raven
+controls; suitable hardware has not yet been provisioned or validated.
