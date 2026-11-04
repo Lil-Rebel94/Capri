@@ -236,9 +236,11 @@ class CapriHomeScreen(
                 setStroke(dp(1), Color.rgb(38, 100, 68))
             }
         }
-        portraitPreview.addView(label("◉", 30f, green, true))
-        portraitPreview.addView(label("SECONDARY PORTRAIT", 9f, muted, true))
-        portraitPreview.addView(label("Live avatar renderer pending", 9f, red, false))
+        portraitPreview.addView(
+            CapriAnimeAvatarView(context),
+            LayoutParams(LayoutParams.MATCH_PARENT, dp(148))
+        )
+        portraitPreview.addView(label("CAPRI // SECONDARY ANIME VIEW", 9f, muted, true))
         details.addView(portraitPreview)
         details.addView(label("CAPRI // SOUL CHIP", 17f, green, true))
         details.addView(label("LIVE RUNTIME", 10f, muted, true))
