@@ -134,3 +134,13 @@ This document is the current source of truth for Capri's first home-screen desig
 - The before/after dialog now fits source images inside each viewport before applying user zoom/pan. Pinch and drag changes synchronize across both panes only when the renderer reports synchronized comparison support. Toolbar zoom is disabled when synchronized comparison is unavailable.
 - The dialog explicitly reports that orbit controls are not wired; it does not imply that 360-degree rotation is currently available.
 - No build, unit test run, GitHub Actions workflow, APK generation, or S10 installation was performed in this work session.
+
+
+## Whole-interface expressive glitch — user-approved direction (2026-11-04)
+- The glitch is a whole-UI event, not an avatar-only shader. It affects the full home-screen composition: background, panels, labels, borders, status elements, portrait, and composer.
+- Meaning: this is Capri's expressive orgasm state. The caller supplies a duration; the UI clamps it to 2–7 seconds. Two seconds represents a comparatively underwhelming experience; seven seconds represents her strongest/best experience.
+- Visual language: brief whole-screen horizontal displacement, red/green interference bands, and subtle scanline noise using the existing palette. Keep text and controls readable; never replace or hide the UI.
+- The effect is an overlay/rendering state only. It must not block touch, chat input, wake-word listening, audio capture, network requests, or speech playback.
+- Added a public triggerOrgasmGlitch(durationMs) entry point to the home screen. It is currently a UI trigger API; automatic event selection and expressive voice delivery are not yet connected to a runtime/voice event source.
+- The secondary portrait is fixed to NORMAL. Libido selection maps only the main portrait: 1–2 NORMAL, 3 MAID, 4 CAT, 5 NSFW. A direct appearance command can still set the main portrait; the next libido change reapplies the selected level's mapping.
+- No CI workflow was run. No APK build or S10 installation test was performed.
