@@ -29,6 +29,30 @@ class FakeAsyncClient:
         return FakeResponse()
 
 
+class FakeAIHordeClient:
+    submitted = None
+
+    def __init__(self):
+        pass
+
+    async def submit_chat(self, **kwargs):
+        FakeAIHordeClient.submitted = kwargs
+        return {"id": "00000000-0000-0000-0000-000000000001"}
+
+    async def get_chat_status(self, request_id):
+        return {
+            "done": True,
+            "faulted": False,
+            "generations": [{
+                "message": {"role": "assistant", "content": "A public-context reply."},
+                "finish_reason": "stop",
+            }],
+        }
+
+    async def cancel_chat(self, request_id):
+        return {"done": True}
+
+
 def configured_env(monkeypatch):
     monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
     monkeypatch.setenv("CAPRI_UPSTREAM_BASE_URL", "https://provider.example/v1")
@@ -887,3 +911,57 @@ def test_research_enqueue_is_reconciled_when_supervisor_is_cancelled(monkeypatch
     assert len(tasks) == 1
     assert tasks[0].status == "cancelled"
     assert planner.list_recent()["cycles"][0]["outcome"] == "interrupted"
+
+
+def test_aihorde_chat_requires_explicit_public_context_confirmation(monkeypatch):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_BRAIN_PROVIDER", "aihorde")
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/aihorde/chat",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"models": ["approved-model"], "messages": [{"role": "user", "content": "Hello"}]},
+        )
+    assert response.status_code == 422
+
+
+def test_aihorde_chat_uses_only_confirmed_public_context(monkeypatch):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_BRAIN_PROVIDER", "aihorde")
+    monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "aihorde.net")
+    monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
+    monkeypatch.setenv("CAPRI_AI_HORDE_ALLOWED_MODELS", "approved-model")
+    FakeAIHordeClient.submitted = None
+    monkeypatch.setattr(main, "AIHordeClient", FakeAIHordeClient)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/aihorde/chat",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={
+                "models": ["approved-model"],
+                "public_context_confirmed": True,
+                "messages": [{"role": "user", "content": "Write a fictional scene."}],
+            },
+        )
+    assert response.status_code == 200
+    assert response.json()["choices"][0]["message"]["content"] == "A public-context reply."
+    assert FakeAIHordeClient.submitted["data_scope"] == "public"
+    assert all(message["role"] != "system" or "USER-MANAGED MEMORY" not in message["content"]
+               for message in FakeAIHordeClient.submitted["messages"])
+
+
+def test_aihorde_chat_rejects_extra_private_memory_field(monkeypatch):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_BRAIN_PROVIDER", "aihorde")
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/aihorde/chat",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={
+                "models": ["approved-model"],
+                "public_context_confirmed": True,
+                "messages": [{"role": "user", "content": "Hello"}],
+                "capri_memory": ["private owner note"],
+            },
+        )
+    assert response.status_code == 422
