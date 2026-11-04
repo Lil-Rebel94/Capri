@@ -58,6 +58,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var localModelReviewStatus: TextView
     private var importedLocalModel: CapriGgufModelImporter.ImportResult? = null
     private val localModelRegistry by lazy { CapriLocalModelRegistry(applicationContext.filesDir) }
+    private val localModelRuntime by lazy { CapriLocalInferenceRuntime() }
+    private val localModelResourcePolicy by lazy { CapriModelResourcePolicy() }
     private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
@@ -302,6 +304,57 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     ?: ("Review could not be saved: " + (result.exceptionOrNull()?.message
                         ?: result.exceptionOrNull()?.javaClass?.simpleName.orEmpty()))
                 if (outcome?.approved == true) localModelReviewConsent.isChecked = false
+            }
+        }
+    }
+
+    private fun loadApprovedLocalModel() {
+        val imported = importedLocalModel
+        if (imported == null) {
+            localModelReviewStatus.text = "Import and review a model before loading."
+            return
+        }
+        localModelReviewStatus.text = "Checking live memory and verifying the approved file hash…"
+        modelImportExecutor.execute {
+            val outcome = runCatching {
+                val snapshot = CapriAndroidMemorySnapshot.read(applicationContext)
+                val footprint = CapriModelFootprint(
+                    weightsBytes = imported.sizeBytes,
+                    contextAndKvBytes = 256L * 1024L * 1024L,
+                    nativeRuntimeOverheadBytes = 512L * 1024L * 1024L
+                )
+                val assessment = localModelResourcePolicy.assess(snapshot, footprint)
+                if (!assessment.allowed) {
+                    "Load blocked by memory protection (" + assessment.block.name +
+                        "). Available: " + assessment.availableSystemBytes +
+                        " bytes; safe budget: " + assessment.safeBudgetBytes +
+                        " bytes; estimated peak: " + assessment.estimatedPeakBytes + " bytes."
+                } else if (localModelRuntime.loadApprovedModel(
+                        localModelRegistry, imported.file.name, imported.sha256, 1024, 2
+                    )
+                ) {
+                    localModelRuntime.status().message
+                } else {
+                    "Local model load failed or the model is not owner-approved. Check the catalogue and native runtime."
+                }
+            }.getOrElse {
+                "Local model load failed: " + (it.message ?: it.javaClass.simpleName)
+            }
+            runOnUiThread { localModelReviewStatus.text = outcome }
+        }
+    }
+
+    private fun unloadLocalModel() {
+        localModelReviewStatus.text = "Unloading local model…"
+        modelImportExecutor.execute {
+            val unloaded = localModelRuntime.unloadModel()
+            val status = localModelRuntime.status()
+            runOnUiThread {
+                localModelReviewStatus.text = if (unloaded) {
+                    "Local model unloaded. " + status.message
+                } else {
+                    "Unload could not be confirmed. " + status.message
+                }
             }
         }
     }
@@ -679,6 +732,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Revoke local model approval"
             setOnClickListener { revokeImportedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Load approved local model (1K context)"
+            setOnClickListener { loadApprovedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Unload local model"
+            setOnClickListener { unloadLocalModel() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         refreshLocalModelCatalogue()
         content.addView(TextView(this).apply {
