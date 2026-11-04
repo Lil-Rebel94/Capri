@@ -43,13 +43,15 @@ When there is no internet route, the gateway is unreachable, or the upstream pro
 
 Offline mode must never pretend that a remote action, model inference, device command, or queued request succeeded. Pending work must be visibly pending, cancellable, and re-authorized when necessary.
 
-**Current truth:** The app already has local UI, explicit local notes, local preference storage, Android TTS, and device discovery code. However, chat currently requires an HTTPS gateway URL and session token; a failed request displays an error. There is no automatic offline chat fallback, no local inference runtime, no durable chat transcript, and no implemented offline request queue. These are future work, not existing features.
+**Local model decision:** Capri's first on-device inference path is planned around llama.cpp + GGUF embedded in the Android app through NDK/JNI. Qwen3-1.7B GGUF is the provisional evaluation candidate, with a 0.6B fallback if memory/thermal measurements require it. This is not implemented or selected as a final model. AI Horde remains the selected remote provider for explicitly public requests; it is not an automatic fallback for private local requests.
+
+**Current truth:** The app already has local UI, explicit local notes, local preference storage, Android TTS, and device discovery code. However, chat currently requires an HTTPS gateway URL and session token; a failed request displays an error. There is no embedded local inference runtime, no offline LLM fallback, no durable chat transcript, and no implemented offline request queue. See [LOCAL_MODEL_RUNTIME.md](LOCAL_MODEL_RUNTIME.md) for the staged implementation decision and device safeguards.
 
 ## 3. Workload placement
 
 | Workload | Intended primary location | Current implementation truth |
 |---|---|---|
-| Main language-model inference | Remote upstream through Capri gateway | Gateway relay implemented; live deployment/provider operation not verified |
+| Main language-model inference | Remote AI Horde for owner-approved public requests; local llama.cpp GGUF for private/offline requests | AI Horde gateway route source-integrated but not Android-wired; local runtime planned, not implemented |
 | Capri identity/personality prompt | Gateway plus endpoint settings | Server-side prompt and local acting/profanity settings exist; unified cross-device identity sync is not implemented |
 | Chat UI and endpoint interaction | Android phone initially | Implemented in the Android app |
 | Explicit local notes | Android local storage initially | Implemented, bounded to 50 notes |
@@ -161,8 +163,8 @@ Offline operation must not weaken authentication or grant new privileges. A prev
 | Gateway deployment and upstream availability | Not verified / operational prerequisite | Requires configured secrets, deployment, HTTPS, and live test |
 | Explicit local memory notes | Implemented | Android preferences, max 50; user-entered only |
 | Durable conversation history | Not implemented | Current chat list is session memory only |
-| Local offline chat inference | Not implemented | No local model/runtime found in inspected source |
-| Graceful offline mode and automatic fallback | Not implemented | Current chat reports gateway/network failure |
+| Local offline chat inference | Documented/planned | llama.cpp + GGUF Android NDK/JNI; Qwen3-1.7B provisional candidate; no runtime yet |
+| Graceful offline mode and engine routing | Not implemented | Current chat reports gateway/network failure; no silent fallback is permitted |
 | Local Android TTS | Implemented | Uses installed system TTS; voice depends on device engine |
 | Speech recognition / full voice pipeline | Not implemented | No STT integration found in inspected source |
 | USB, BLE, NSD discovery | Implemented in app | Physical S10 behavior still needs device validation |
