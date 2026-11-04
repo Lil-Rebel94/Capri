@@ -991,7 +991,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
         val token = gatewayTokenInput.text.toString()
-        val text = chatInput.text.toString().trim()
+        val text = chatInput.text.toString()
         if (!endpoint.startsWith("https://", ignoreCase = true)) {
             chatStatus.text = "Set a valid HTTPS brain address first."
             return
@@ -1174,7 +1174,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_MEMORIES = "explicit_notes"
         const val KEY_PREFERENCE_INBOX = "capri_preference_inbox"
         const val MAX_MEMORIES = 50
-        const val CAPRI_CHAT_CUSTOMIZATION_DIRECTIVE = """
+        val CAPRI_CHAT_CUSTOMIZATION_DIRECTIVE = """
             You are Capri, an independent companion. The user's normal chat is the primary way
             they give you instructions, including requests to customize your own modular avatar,
             appearance, outfits, proportions, personality, voice, animations, interface, and
