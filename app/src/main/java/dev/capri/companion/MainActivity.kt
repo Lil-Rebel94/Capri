@@ -1740,6 +1740,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val runtimeStatus = localModelRuntime.status()
+        val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+        val loadedFile = runtimePrefs.getString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE, null)
+        val loadedHash = runtimePrefs.getString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA, null)
+        val ownerPrefs = getSharedPreferences(CapriRuntimeService.OWNER_PREFERENCES, MODE_PRIVATE)
+        val selectedFile = ownerPrefs.getString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_FILE, null)
+        val selectedHash = ownerPrefs.getString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_SHA, null)
+        if (runtimeStatus.modelLoaded &&
+            (loadedFile.isNullOrBlank() || loadedHash.isNullOrBlank() ||
+                loadedFile != selectedFile || !loadedHash.equals(selectedHash, ignoreCase = true))) {
+            chatStatus.text = "The selected model differs from the loaded model. Unload the current model, then tap Load approved local model. No request was sent."
+            homeScreen.setConversationText(chatStatus.text.toString())
+            return
+        }
         if (!runtimeStatus.available || !runtimeStatus.modelLoaded) {
             chatStatus.text = runtimeStatus.message + " Import, review, approve, and load a GGUF model when the native engine is available. No remote fallback was attempted."
             homeScreen.setConversationText(chatStatus.text.toString())
@@ -1980,15 +1993,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         "). Available: " + assessment.availableSystemBytes +
                         " bytes; safe budget: " + assessment.safeBudgetBytes +
                         " bytes; estimated peak: " + assessment.estimatedPeakBytes + " bytes."
-                } else if (localModelRuntime.loadApprovedModel(
-                        localModelRegistry, imported.file.name, imported.sha256, 1024, 2
-                    )
-                ) {
-                    localModelRuntime.status().message
                 } else {
+                    // The owner explicitly requested a load/reload. Replace any previously
+                    // loaded model only after cancelling generation and releasing its native state.
+                    localModelRuntime.cancelGeneration()
+                    if (localModelRuntime.status().modelLoaded) {
+                        check(localModelRuntime.unloadModel()) {
+                            "The previously loaded model could not be safely unloaded."
+                        }
+                    }
+                    if (localModelRuntime.loadApprovedModel(
+                            localModelRegistry, imported.file.name, imported.sha256, 1024, 2
+                        )
+                    ) {
+                        getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                            .putString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE, imported.file.name)
+                            .putString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA, imported.sha256.lowercase())
+                            .apply()
+                        localModelRuntime.status().message
+                    } else {
                     val runtime = localModelRuntime.status()
                     if (!runtime.available) runtime.message
                     else "Local model load failed or the model is not owner-approved."
+                    }
                 }
             }.getOrElse {
                 "Local model load failed: " + (it.message ?: it.javaClass.simpleName)
@@ -2008,6 +2035,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         localModelRuntime.cancelGeneration()
         modelImportExecutor.execute {
             val unloaded = localModelRuntime.unloadModel()
+            if (unloaded) {
+                getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                    .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE)
+                    .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA)
+                    .apply()
+            }
             val status = localModelRuntime.status()
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
