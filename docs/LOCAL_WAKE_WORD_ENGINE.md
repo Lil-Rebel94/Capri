@@ -57,6 +57,20 @@ sherpa-onnx-cli text2token \
 ```
 Never hand-author the token pieces. Confirm the exact model archive and lexicon provenance, retain the model's Apache-2.0 attribution, and include applicable notices before packaging or redistribution.
 
+## Local command-transcription candidate
+
+Wake-word detection alone cannot replace the current speech provider: Capri also needs local command transcription. The first lightweight streaming-ASR candidate is **sherpa-onnx-streaming-zipformer-en-20M-2023-02-17**.
+
+- Model card: https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17
+- Model revision: `d42f2d9f7ca24806fb667456a18a9f1b60f70d16`
+- Model card license: Apache-2.0.
+- English-only, trained on LibriSpeech, described by upstream as a small streaming model suitable for low-resource CPUs; upstream also cautions that it trades some accuracy for speed.
+- Int8 model files are approximately 41 MB encoder, 527 KB decoder, 253 KB joiner, and 5 KB tokens.
+
+Use this only as the first evaluation candidate, not as a proven S10 choice. Benchmark command accuracy with real phrases, names, punctuation, background noise, and varied speaking styles. The model is much larger than the KWS model, so load ASR only after wake detection if memory and latency measurements support it. The target is to keep KWS active only while waiting, then run the ASR stream during the command window. A single serialized audio worker must own both engines and the microphone.
+
+The model's license metadata is Apache-2.0, but retain the model card, exact revision, attribution, and source notices in Capri's third-party inventory. Do not redistribute weights until the complete license/notice package has been captured.
+
 ## Android packaging decision
 
 The official v2.0.1 Android AAR release asset is 47.2 MB and contains native libraries for multiple ABIs. Capri currently filters native packaging to `arm64-v8a`.
@@ -80,7 +94,7 @@ The AAR's 47.2 MB download size is not the same as the final arm64 APK size. No 
 5. On a confirmed `Capri` result, immediately reset the KWS stream and transition into a bounded command-capture state.
 6. Keep only a small, fixed-duration in-memory pre-roll around the wake boundary. Clear it after the command is consumed, cancelled, or timed out.
 7. Use local VAD/endpointing to finish the command after the requested 2–5 seconds of silence. Provider silence extras are not suitable for the offline design.
-8. Transcribe the captured command with a separately selected and owner-approved local ASR model. Do not silently switch to Android SpeechRecognizer, Google services, or cloud ASR.
+8. Transcribe the captured command with the separately selected and owner-approved local streaming ASR model. The first candidate is the 20M English Zipformer above; do not silently switch to Android SpeechRecognizer, Google services, or cloud ASR.
 9. Erase PCM buffers promptly after transcription; only the resulting text enters the normal conversation path.
 10. Reuse the existing encrypted chat history, local model approval checks, and background conversation executor.
 11. Gate KWS during Capri TTS, then reset its stream before resuming.
