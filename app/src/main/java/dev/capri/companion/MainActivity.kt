@@ -1377,14 +1377,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
             else startService(serviceIntent)
-            chatStatus.text = "Ambient listening requested. Android's microphone indicator and persistent stop notification remain visible."
+            chatStatus.text = "Wake-word listening requested. Android's microphone indicator and persistent status notification remain visible."
             homeScreen.setConversationText(chatStatus.text.toString())
         } catch (_: SecurityException) {
             chatStatus.text = "Android blocked microphone background access. Open Capri and grant microphone permission first."
             homeScreen.setConversationText(chatStatus.text.toString())
         } catch (_: IllegalStateException) {
-            ambientListeningRequested = false
-            homeScreen.setAmbientListening(false)
             chatStatus.text = "Android blocked the microphone service start. Keep Capri open and try again."
             homeScreen.setConversationText(chatStatus.text.toString())
         }
