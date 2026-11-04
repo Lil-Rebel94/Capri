@@ -224,3 +224,15 @@ measured needs justify it.
 No provider, hosting service, model, or paid plan is selected by this document.
 All future providers and servers remain subject to the hard free-only constraint,
 including CI, storage, network egress, and background compute.
+
+
+## Current provider decision
+
+As of 2026-11-03, Raven selected AI Horde as Capri's only remote inference
+provider until further notice. Anarchys is not selected and must not be used
+as automatic fallback. The gateway has a dedicated authenticated AI Horde
+chat route with explicit public-context confirmation and exact model
+allowlisting. Its environment example selects AI Horde but intentionally leaves
+the model allowlist blank until model provenance and current availability are
+reviewed. The Android app is not yet wired to this route; this is not a claim
+that live inference is operational.
