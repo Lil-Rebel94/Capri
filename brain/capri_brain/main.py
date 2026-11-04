@@ -173,6 +173,8 @@ class AIHordeChatRequest(BaseModel):
     def validate_horde_message_lengths(cls, messages: list[ChatMessage]) -> list[ChatMessage]:
         if any(len(message.content) > 16_000 for message in messages):
             raise ValueError("AI Horde messages must be 16000 characters or fewer.")
+        if not any(message.role == "user" for message in messages):
+            raise ValueError("AI Horde chat requires at least one user message.")
         return messages
 
 
@@ -494,7 +496,6 @@ async def aihorde_chat(
         request_id = queued["id"]
         deadline = asyncio.get_running_loop().time() + 600.0
         while asyncio.get_running_loop().time() < deadline:
-            await asyncio.sleep(2.0)
             status = await client.get_chat_status(request_id)
             if status.get("faulted"):
                 raise HTTPException(status_code=502, detail="AI Horde worker failed to complete the request.")
@@ -512,6 +513,7 @@ async def aihorde_chat(
                     "choices": [{"index": 0, "message": {"role": "assistant", "content": content},
                                  "finish_reason": generations[0].get("finish_reason", "stop")}],
                 })
+            await asyncio.sleep(2.0)
         await client.cancel_chat(request_id)
         raise HTTPException(status_code=504, detail="AI Horde request exceeded the 10-minute wait limit.")
     except HTTPException:
