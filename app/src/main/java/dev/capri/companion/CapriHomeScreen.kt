@@ -149,9 +149,8 @@ class CapriHomeScreen(
 
         selectedAvatarMode = runCatching {
             CapriAvatarMode.valueOf(context.getSharedPreferences(AVATAR_PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_AVATAR_MODE, CapriAvatarMode.NORMAL.name) ?: CapriAvatarMode.NORMAL.name)
+                .getString(KEY_AVATAR_MODE, avatarModeForMood(selectedMood).name) ?: avatarModeForMood(selectedMood).name)
         }.getOrDefault(CapriAvatarMode.NORMAL)
-        selectedAvatarMode = avatarModeForMood(selectedMood)
         animeAvatar.setMode(selectedAvatarMode)
         avatarModeButton = TextView(context).apply {
             textSize = 10f
