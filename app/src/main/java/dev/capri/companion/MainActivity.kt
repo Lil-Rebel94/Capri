@@ -17,6 +17,7 @@ import android.provider.OpenableColumns
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -1263,6 +1264,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         val engine = speech
         if (status == TextToSpeech.SUCCESS && engine != null) {
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    runOnUiThread {
+                        if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
+                    }
+                }
+
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread {
+                        if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                    }
+                }
+
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread {
+                        if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                    }
+                }
+            })
             val languageResult = engine.setLanguage(Locale.getDefault())
             speechReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
                 languageResult != TextToSpeech.LANG_NOT_SUPPORTED
@@ -1744,6 +1764,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
                             refreshHomeStatus()
                             if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-local-" + System.currentTimeMillis())
+                            else homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
                         } else {
                             val failure = result.exceptionOrNull()?.message ?: "The model returned no text."
                             chatStatus.text = "Local generation failed: " + failure
@@ -2017,6 +2038,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
                         refreshHomeStatus()
                         if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
+                        else homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
                     } else {
                         chatStatus.text = failure ?: "Unknown AI Horde error."
                         homeScreen.setConversationText(chatStatus.text.toString())
