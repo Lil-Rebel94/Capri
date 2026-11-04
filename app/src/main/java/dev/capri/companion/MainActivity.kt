@@ -3097,8 +3097,7 @@ class MainActivity : Activity() {
         val status = statusOverride ?: when {
             voicePackImportInProgress -> "Import is running. Keep Capri open until verification finishes."
             installed && savedHash.equals(CapriVoicePackImporter.EXPECTED_ARCHIVE_SHA256, true) ->
-                if (CapriSpeechOutput.isReady()) "Original Kokoro voice installed. Speaker 53 is ready."
-                else "Original Kokoro voice pack verified. Initializing speaker 53…"
+                CapriSpeechOutput.statusDescription()
             installed -> "Voice files exist, but the official archive verification record is missing. Re-import the official ZIP."
             else -> "Not installed. Choose the original capri-voice-1.zip from Capri Desktop. The importer verifies its exact size and SHA-256 before extracting anything."
         }
