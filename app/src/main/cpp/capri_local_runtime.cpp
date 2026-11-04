@@ -24,6 +24,45 @@ bool abort_if_cancelled(void *) {
     return g_cancel_requested.load();
 }
 
+std::string from_java_string(JNIEnv * env, jstring value) {
+    const jsize length = env->GetStringLength(value);
+    const jchar * chars = env->GetStringChars(value, nullptr);
+    if (chars == nullptr) return {};
+    std::string output;
+    output.reserve(static_cast<size_t>(length) * 3);
+    for (jsize i = 0; i < length; ++i) {
+        uint32_t codepoint = chars[i];
+        if (codepoint >= 0xd800 && codepoint <= 0xdbff && i + 1 < length) {
+            const uint32_t low = chars[i + 1];
+            if (low >= 0xdc00 && low <= 0xdfff) {
+                codepoint = 0x10000 + ((codepoint - 0xd800) << 10) + (low - 0xdc00);
+                ++i;
+            } else {
+                codepoint = 0xfffd;
+            }
+        } else if (codepoint >= 0xdc00 && codepoint <= 0xdfff) {
+            codepoint = 0xfffd;
+        }
+        if (codepoint <= 0x7f) {
+            output.push_back(static_cast<char>(codepoint));
+        } else if (codepoint <= 0x7ff) {
+            output.push_back(static_cast<char>(0xc0 | (codepoint >> 6)));
+            output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
+        } else if (codepoint <= 0xffff) {
+            output.push_back(static_cast<char>(0xe0 | (codepoint >> 12)));
+            output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3f)));
+            output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
+        } else {
+            output.push_back(static_cast<char>(0xf0 | (codepoint >> 18)));
+            output.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3f)));
+            output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3f)));
+            output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
+        }
+    }
+    env->ReleaseStringChars(value, chars);
+    return output;
+}
+
 void throw_state(JNIEnv * env, const char * message) {
     jclass type = env->FindClass("java/lang/IllegalStateException");
     if (type != nullptr) env->ThrowNew(type, message);
@@ -137,19 +176,15 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeLoadModel(
     JNIEnv * env, jobject, jstring jmodel_path, jint requested_context, jint requested_threads) {
     if (jmodel_path == nullptr) return JNI_FALSE;
-    const char * model_path = env->GetStringUTFChars(jmodel_path, nullptr);
-    if (model_path == nullptr) return JNI_FALSE;
+    const std::string model_path = from_java_string(env, jmodel_path);
+    if (model_path.empty()) return JNI_FALSE;
 
     std::lock_guard<std::mutex> lock(g_runtime_mutex);
-    if (!g_backend_ready || g_model != nullptr || g_context != nullptr) {
-        env->ReleaseStringUTFChars(jmodel_path, model_path);
-        return JNI_FALSE;
-    }
+    if (!g_backend_ready || g_model != nullptr || g_context != nullptr) return JNI_FALSE;
 
     llama_model_params model_params = llama_model_default_params();
     model_params.n_gpu_layers = 0; // CPU-only first pass; no hidden accelerator/offload.
-    llama_model * model = llama_model_load_from_file(model_path, model_params);
-    env->ReleaseStringUTFChars(jmodel_path, model_path);
+    llama_model * model = llama_model_load_from_file(model_path.c_str(), model_params);
     if (model == nullptr) return JNI_FALSE;
 
     const int32_t trained_context = llama_model_n_ctx_train(model);
@@ -217,17 +252,8 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeGenerate(
             throw_state(env, "Local chat contains a null message.");
             return nullptr;
         }
-        const char * role_chars = env->GetStringUTFChars(role_value, nullptr);
-        const char * content_chars = env->GetStringUTFChars(content_value, nullptr);
-        if (role_chars == nullptr || content_chars == nullptr) {
-            if (role_chars != nullptr) env->ReleaseStringUTFChars(role_value, role_chars);
-            if (content_chars != nullptr) env->ReleaseStringUTFChars(content_value, content_chars);
-            return nullptr;
-        }
-        std::string role(role_chars);
-        std::string content(content_chars);
-        env->ReleaseStringUTFChars(role_value, role_chars);
-        env->ReleaseStringUTFChars(content_value, content_chars);
+        std::string role = from_java_string(env, role_value);
+        std::string content = from_java_string(env, content_value);
         env->DeleteLocalRef(role_value);
         env->DeleteLocalRef(content_value);
         if (role != "system" && role != "user" && role != "assistant") {
