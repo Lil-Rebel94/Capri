@@ -81,7 +81,7 @@ class CapriModelResourcePolicy(
         val block = when {
             snapshot.lowMemory -> CapriModelLoadBlock.OS_LOW_MEMORY
             footprint.estimatedPeakBytes > safeBudget ->
-                CapriModelLoadBlock.INSUFFICIENT_PHYSICAL_MEMORY
+                CapriModelLoadBlock.INSUFFICIENT_AVAILABLE_MEMORY
             else -> CapriModelLoadBlock.NONE
         }
         return CapriModelLoadAssessment(
