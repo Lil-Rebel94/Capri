@@ -58,3 +58,12 @@ An Android dialog now accepts a prepared preview and a renderer-owned bitmap pro
 - Toolbar zoom is available only when both zoom and synchronized comparison are supported. Each pane may still use its own pinch/drag interaction when synchronization is unavailable.
 - The dialog states that orbit control is not wired. Renderer metadata alone is not presented as a working 360-degree user control.
 - This remains a reusable dialog foundation. No concrete avatar snapshot renderer, chat launch path, approved-change applier, or rollback integration exists yet.
+
+
+## Approved-apply transaction foundation — 2026-11-04
+
+- Added a platform-independent snapshot-store contract and apply coordinator.
+- The coordinator accepts only the exact prepared session after explicit approval, checks that the active Before snapshot has not changed, applies the proposed snapshot, and verifies the active result.
+- If application fails or the resulting snapshot differs, it attempts to restore and verify the Before snapshot. If rollback cannot be verified, it reports that manual recovery is required.
+- Added tests for successful apply, stale-before refusal, wrong-result rollback, rollback failure, and refusal to apply an unapproved session.
+- The Android dialog button is labeled **APPROVE PROPOSAL**, not "Approve & Apply", because the coordinator is not yet connected to a concrete persistent avatar store or the chat flow.
