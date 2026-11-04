@@ -241,9 +241,11 @@ class CapriRuntimeService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
+        val micActive = getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE)
+            .getBoolean(CapriListeningService.KEY_ACTIVE, false)
         return builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Capri runtime is on")
-            .setContentText("Capri runtime is active. $gatewayStatus. Cloud worker: $workerStatus. Microphone access is separate.")
+            .setContentText("Wake-word listening: " + if (micActive) "active" else "not active" + ". $gatewayStatus. Cloud worker: $workerStatus.")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
