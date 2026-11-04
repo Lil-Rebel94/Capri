@@ -21,7 +21,7 @@ The server-side provider-independent personality prompt in `brain/capri_brain/pe
 - A staged self-extension model (`CapriToolBuilder`) lets future builder workflows represent proposals, implementation evidence, test evidence, capability grants, and installation approval. A persistent app-level capability-grant store now supports bounded serialization, expiry-aware checks, and revocation; it does not replace operating-system permissions and is not yet wired into a complete tool execution router. It intentionally does not execute generated code; autonomous generation and sandboxed installation remain future work.
 - Android activity is configured for resizable desktop windows and Samsung DeX display transitions, so Capri can run in DeX when the user starts DeX through Samsung's supported system controls.
 - Explicit local memory notes can be saved and reviewed on-device. The prototype retains up to 50 notes and includes a clear-all control.
-- Initial Python-based Capri Brain Gateway prototype lives in `brain/`. It routes authenticated requests to an OpenAI-compatible provider, keeps provider keys server-side, and applies Capri's selected profanity style to the system prompt.
+- Initial Python-based Capri Brain Gateway prototype lives in `brain/`. It keeps provider credentials server-side and applies Capri's selected personality/profanity settings. Raven selected AI Horde as the only remote inference provider for now; a native AI Horde route now requires explicit public-context confirmation and an approved model allowlist. The Android app is not yet connected to that route.
 - GitHub Actions is configured to build/test Android and run gateway tests.
 
 ## Device extensions
@@ -51,7 +51,7 @@ See [`docs/NETRUNNER_TOOLKIT.md`](docs/NETRUNNER_TOOLKIT.md) for Capri's securit
 
 ## Hybrid AI architecture
 
-Capri is a **hybrid, server-assisted companion with local offline functionality**, not an all-local AI. The Android app already contains an HTTPS gateway client; the Python gateway forwards authenticated requests to a server-configured OpenAI-compatible upstream. Local notes, Android TTS, UI, and supported device tools remain endpoint capabilities. Automatic offline chat fallback, local LLM inference, encrypted durable conversation history, secure multi-device pairing, and distributed workers are not implemented yet. See [`docs/HYBRID_AI_ARCHITECTURE.md`](docs/HYBRID_AI_ARCHITECTURE.md) for the source-verified architecture, implementation matrix, and staged roadmap.
+Capri is a **hybrid, server-assisted companion with local offline functionality**, not an all-local AI. The Android app already contains an HTTPS gateway client. The Python gateway now includes a native AI Horde route selected by Raven for remote inference; it requires explicit public-context confirmation and an exact approved model allowlist. The Android app is not yet wired to that route. Local notes, Android TTS, UI, and supported device tools remain endpoint capabilities. Automatic offline chat fallback, local LLM inference, encrypted durable conversation history, secure multi-device pairing, and distributed workers are not implemented yet. See [`docs/HYBRID_AI_ARCHITECTURE.md`](docs/HYBRID_AI_ARCHITECTURE.md) for the source-verified architecture, implementation matrix, and staged roadmap.
 
 ## Brain gateway
 
