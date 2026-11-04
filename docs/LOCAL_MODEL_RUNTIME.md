@@ -267,3 +267,13 @@ The importer:
 - does not download, auto-select, load, or execute the imported model.
 
 **Integration status:** the Activity now exposes an owner-triggered Android document picker and imports the selected file on a worker thread into app-private storage, then displays its SHA-256. There is still no model catalogue/selection state or llama.cpp runtime. The import path has not been compiled or tested. Importing a file does not approve its model, prove its license, or make local inference operational.
+
+
+## Native runtime boundary scaffold
+
+The repository now contains an offline CMake project, a small JNI bridge, and a Kotlin status wrapper for the future local inference engine:
+- `app/src/main/cpp/CMakeLists.txt`
+- `app/src/main/cpp/capri_local_runtime.cpp`
+- `app/src/main/java/dev/capri/companion/CapriLocalInferenceRuntime.kt`
+
+This is deliberately an **unavailable placeholder**, not llama.cpp. It exposes an ABI/status boundary and returns an explicit unavailable state; it cannot load a GGUF, tokenize, generate, stream, cancel inference, or use tools. No third-party source is fetched. CMake is not yet wired into Gradle, so the native library is not packaged or called by the app. The next implementation step is to pin and review a llama.cpp revision, integrate its Android NDK build, then implement model load/generate/cancel/unload behind this boundary. No native compilation has been attempted.
