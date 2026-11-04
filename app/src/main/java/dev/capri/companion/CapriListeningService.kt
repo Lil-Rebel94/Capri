@@ -76,7 +76,7 @@ class CapriListeningService : Service() {
                     // Treat the spoken name as an explicit conversational trigger.
                     // Android's speech provider still performs recognition; this is not
                     // a private/offline acoustic wake-word engine.
-                    val wakePattern = Regex("""^\\s*capri[,.!?;:]?\\s*(.*)$""", RegexOption.IGNORE_CASE)
+                    val wakePattern = Regex("""^\s*capri[,.!?;:]?\s*(.*)$""", RegexOption.IGNORE_CASE)
                     val wakeMatch = wakePattern.matchEntire(phrase)
                     val command = wakeMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
                     if (wakeMatch != null) {
