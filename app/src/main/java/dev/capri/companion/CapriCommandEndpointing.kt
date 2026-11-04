@@ -21,6 +21,7 @@ internal class CapriCommandEndpointing(
     private var lastSpeechAtMs: Long? = null
     private var speechObserved = false
     private var finished = false
+    private var terminalOutcome: Outcome? = null
 
     init {
         require(silenceToCompleteMs in 2_000L..5_000L)
@@ -34,15 +35,17 @@ internal class CapriCommandEndpointing(
         lastSpeechAtMs = null
         speechObserved = false
         finished = false
+        terminalOutcome = null
     }
 
     fun acceptPcm16(frame: ShortArray, nowMs: Long): Outcome {
-        if (finished) return Outcome.CANCELLED
+        if (finished) return terminalOutcome ?: Outcome.CANCELLED
         val started = startedAtMs ?: error("Call begin() before accepting audio")
         if (nowMs < started) return Outcome.CONTINUE
 
         if (nowMs - started >= maxCommandDurationMs) {
             finished = true
+            terminalOutcome = Outcome.MAX_DURATION
             return Outcome.MAX_DURATION
         }
 
@@ -55,6 +58,7 @@ internal class CapriCommandEndpointing(
         if (!speechObserved) {
             if (nowMs - started >= noSpeechTimeoutMs) {
                 finished = true
+                terminalOutcome = Outcome.NO_SPEECH_TIMEOUT
                 return Outcome.NO_SPEECH_TIMEOUT
             }
             return Outcome.CONTINUE
@@ -63,6 +67,7 @@ internal class CapriCommandEndpointing(
         val lastSpeech = lastSpeechAtMs ?: started
         if (nowMs - lastSpeech >= silenceToCompleteMs) {
             finished = true
+            terminalOutcome = Outcome.COMPLETE
             return Outcome.COMPLETE
         }
         return Outcome.CONTINUE
@@ -73,6 +78,7 @@ internal class CapriCommandEndpointing(
         lastSpeechAtMs = null
         speechObserved = false
         finished = true
+        terminalOutcome = Outcome.CANCELLED
     }
 
     private fun rms(frame: ShortArray): Float {
