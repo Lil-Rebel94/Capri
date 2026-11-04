@@ -101,36 +101,44 @@ class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRendere
     }
 
     private fun loadManifest() {
-        try {
-            val manifestText = context.assets.open(MANIFEST_PATH).bufferedReader().use { it.readText() }
-            val manifest = CapriAvatarAssetManifest.parse(manifestText)
-            manifest.portraitsByMode.forEach { (mode, relativePath) ->
-                val portrait = context.assets.open("$ASSET_ROOT/$relativePath").use {
+        val manifest = runCatching {
+            context.assets.open(MANIFEST_PATH).bufferedReader().use { it.readText() }
+                .let(CapriAvatarAssetManifest::parse)
+        }.getOrElse {
+            assetMessage = "CAPRI AVATAR MANIFEST UNAVAILABLE"
+            return
+        }
+
+        // Missing optional images are isolated per file. One empty drop slot
+        // must never prevent the other three portraits from loading.
+        manifest.portraitsByMode.forEach { (mode, relativePath) ->
+            val portrait = runCatching {
+                context.assets.open("$ASSET_ROOT/$relativePath").use {
                     BitmapFactory.decodeStream(it)
                 }
-                if (portrait != null) portraitsByMode[mode] = portrait
-            }
-            manifest.framesByMode.forEach { (mode, states) ->
-                val decodedStates = linkedMapOf<String, List<Bitmap>>()
-                states.forEach { (state, paths) ->
-                    val decoded = mutableListOf<Bitmap>()
-                    paths.forEach { relativePath ->
-                        val bitmap = context.assets.open("$ASSET_ROOT/$relativePath").use {
+            }.getOrNull()
+            if (portrait != null) portraitsByMode[mode] = portrait
+        }
+
+        manifest.framesByMode.forEach { (mode, states) ->
+            val decodedStates = linkedMapOf<String, List<Bitmap>>()
+            states.forEach { (state, paths) ->
+                val decoded = paths.mapNotNull { relativePath ->
+                    runCatching {
+                        context.assets.open("$ASSET_ROOT/$relativePath").use {
                             BitmapFactory.decodeStream(it)
                         }
-                        if (bitmap != null) decoded += bitmap
-                    }
-                    if (decoded.isNotEmpty()) decodedStates[state.name] = decoded
+                    }.getOrNull()
                 }
-                if (decodedStates.isNotEmpty()) framesByMode[mode] = decodedStates
+                if (decoded.isNotEmpty()) decodedStates[state.name] = decoded
             }
-            assetMessage = if (framesByMode.isEmpty() && portraitsByMode.isEmpty()) {
-                "CAPRI FRAME SET EMPTY"
-            } else {
-                "CAPRI // ANIME FRAME SET READY"
-            }
-        } catch (_: Exception) {
-            assetMessage = "CAPRI ANIME FRAME ASSETS NOT INSTALLED"
+            if (decodedStates.isNotEmpty()) framesByMode[mode] = decodedStates
+        }
+
+        assetMessage = when {
+            framesByMode.isNotEmpty() -> "CAPRI // ANIME FRAME SET READY"
+            portraitsByMode.isNotEmpty() -> "CAPRI // TEMPORARY PORTRAITS READY"
+            else -> "ADD CAPRI PORTRAITS TO THE FOUR DROP FOLDERS"
         }
     }
 
