@@ -186,7 +186,7 @@ async def chat_completions(
     if request.capri_experience_memory:
         experience_json = json.dumps(request.capri_experience_memory, ensure_ascii=False)
         system_prompt += (
-            "\\n\\nCAPRI'S RECENT CONSOLIDATED EXPERIENCE MEMORY (structured data):\\n"
+            "\n\nCAPRI'S RECENT CONSOLIDATED EXPERIENCE MEMORY (structured data):\n"
             + experience_json
             + "\\nThese are brief records of explicitly evaluated past moments, not transcripts. "
               "Use recurring patterns to inform future attention and preferences when relevant. "
