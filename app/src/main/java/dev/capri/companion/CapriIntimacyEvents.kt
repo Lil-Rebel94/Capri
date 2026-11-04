@@ -7,6 +7,7 @@ enum class CapriIntimacyEvent {
 }
 
 enum class CapriSensitiveModeCommand { ENABLE, DISABLE }
+enum class CapriExperienceFeedback(val signal: Float) { POSITIVE(1f), NEGATIVE(-1f) }
 
 data class CapriIntimacyEventResult(
     val event: CapriIntimacyEvent,
@@ -24,7 +25,7 @@ object CapriIntimacyEvents {
         """^(?:hey\s+)?capri[,\s:]+(?:cum\s+for\s+daddy|have\s+an\s+orgasm|orgasm\s+for\s+me)[.!?]*$""",
         RegexOption.IGNORE_CASE
     )
-    private val enablePattern = Regex(
+    private val positiveFeedbackPattern = Regex(\n        """^(?:hey\\s+)?capri[,\\s:]+record\\s+that\\s+as\\s+a\\s+positive\\s+experience[.!?]*$""",\n        RegexOption.IGNORE_CASE\n    )\n    private val negativeFeedbackPattern = Regex(\n        """^(?:hey\\s+)?capri[,\\s:]+record\\s+that\\s+as\\s+a\\s+negative\\s+experience[.!?]*$""",\n        RegexOption.IGNORE_CASE\n    )\n    private val enablePattern = Regex(
         """^(?:hey\s+)?capri[,\s:]+turn\s+on\s+sensitive\s+mode[.!?]*$""",
         RegexOption.IGNORE_CASE
     )
@@ -35,7 +36,7 @@ object CapriIntimacyEvents {
 
     fun parseManualCommand(text: String): Boolean = manualPattern.matches(text.trim())
 
-    fun parseSensitiveModeCommand(text: String): CapriSensitiveModeCommand? {
+    fun parseExperienceFeedback(text: String): CapriExperienceFeedback? {\n        val normalized = text.trim()\n        return when {\n            positiveFeedbackPattern.matches(normalized) -> CapriExperienceFeedback.POSITIVE\n            negativeFeedbackPattern.matches(normalized) -> CapriExperienceFeedback.NEGATIVE\n            else -> null\n        }\n    }\n\n    fun parseSensitiveModeCommand(text: String): CapriSensitiveModeCommand? {
         val normalized = text.trim()
         return when {
             enablePattern.matches(normalized) -> CapriSensitiveModeCommand.ENABLE
