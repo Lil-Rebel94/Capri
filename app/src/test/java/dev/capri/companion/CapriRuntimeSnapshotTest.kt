@@ -5,6 +5,13 @@ import org.junit.Test
 
 class CapriRuntimeSnapshotTest {
     @Test
+    fun heartbeatFreshnessRejectsMissingAndExpiredSnapshots() {
+        assertEquals(true, CapriRuntimeSnapshot.isStale(0L, 100_000L))
+        assertEquals(false, CapriRuntimeSnapshot.isStale(90_000L, 100_000L))
+        assertEquals(true, CapriRuntimeSnapshot.isStale(69_999L, 100_000L))
+    }
+
+    @Test
     fun displayStateReflectsPersistedRuntimeFlags() {
         assertEquals("STOPPED", CapriRuntimeSnapshot(false, false, false, "stopped", 1).displayState)
         assertEquals("PAUSED", CapriRuntimeSnapshot(true, true, true, "paused", 1).displayState)
