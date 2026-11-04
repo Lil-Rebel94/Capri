@@ -1,10 +1,16 @@
 {
-  "version": 1,
+  "version": 2,
   "states": {
     "IDLE": [],
     "LISTENING": [],
     "THINKING": [],
     "SPEAKING": [],
     "REACTING": []
+  },
+  "modes": {
+    "NORMAL": {},
+    "MAID": {},
+    "CAT": {},
+    "NSFW": {}
   }
 }
