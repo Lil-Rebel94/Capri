@@ -127,6 +127,8 @@ class CapriRuntimeService : Service() {
                     .putBoolean(KEY_DESIRED_ON, false)
                     .putBoolean(KEY_ACTIVE, false)
                     .remove(KEY_LAST_DIRECTED_INTERACTION_AT)
+                    .remove(KEY_LOADED_LOCAL_MODEL_FILE)
+                    .remove(KEY_LOADED_LOCAL_MODEL_SHA)
                     .apply()
                 getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
                     .putBoolean(CapriListeningService.KEY_ACTIVE, false)
@@ -211,22 +213,30 @@ class CapriRuntimeService : Service() {
      */
     private fun handleBackgroundVoiceCommand(command: String) {
         val reply = runCatching {
-            if (!localInference.status().modelLoaded) {
-                val ownerPreferences = getSharedPreferences(OWNER_PREFERENCES, MODE_PRIVATE)
-                val selectedFile = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_FILE, null)
-                val selectedHash = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_SHA, null)
-                val records = modelRegistry.records()
-                val approved = if (!selectedFile.isNullOrBlank() && !selectedHash.isNullOrBlank()) {
-                    records.firstOrNull {
-                        it.approved && it.fileName == selectedFile &&
-                            it.sha256.equals(selectedHash, ignoreCase = true)
-                    }
-                } else {
-                    records.firstOrNull { it.approved }
-                } ?: throw IllegalStateException(
-                    if (!selectedFile.isNullOrBlank()) "The selected local model is not owner-approved or its file hash changed."
-                    else "No owner-approved local model is ready."
-                )
+            val ownerPreferences = getSharedPreferences(OWNER_PREFERENCES, MODE_PRIVATE)
+            val selectedFile = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_FILE, null)
+            val selectedHash = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_SHA, null)
+            val records = modelRegistry.records()
+            val approved = if (!selectedFile.isNullOrBlank() && !selectedHash.isNullOrBlank()) {
+                records.firstOrNull {
+                    it.approved && it.fileName == selectedFile &&
+                        it.sha256.equals(selectedHash, ignoreCase = true)
+                }
+            } else {
+                records.firstOrNull { it.approved }
+            } ?: throw IllegalStateException(
+                if (!selectedFile.isNullOrBlank()) "The selected local model is not owner-approved or its file hash changed."
+                else "No owner-approved local model is ready."
+            )
+            val runtimePreferences = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val loadedFile = runtimePreferences.getString(KEY_LOADED_LOCAL_MODEL_FILE, null)
+            val loadedHash = runtimePreferences.getString(KEY_LOADED_LOCAL_MODEL_SHA, null)
+            if (localInference.status().modelLoaded) {
+                check(loadedFile == approved.fileName &&
+                    loadedHash.equals(approved.sha256, ignoreCase = true)) {
+                    "A different local model is already loaded. Unload it, then explicitly load the selected model before using voice chat."
+                }
+            } else {
                 val snapshot = CapriAndroidMemorySnapshot.read(this)
                 val assessment = modelPolicy.assess(
                     snapshot,
@@ -240,6 +250,10 @@ class CapriRuntimeService : Service() {
                 check(localInference.loadApprovedModel(modelRegistry, approved.fileName, approved.sha256, 1024, 2)) {
                     "The approved local model could not be loaded."
                 }
+                runtimePreferences.edit()
+                    .putString(KEY_LOADED_LOCAL_MODEL_FILE, approved.fileName)
+                    .putString(KEY_LOADED_LOCAL_MODEL_SHA, approved.sha256.lowercase())
+                    .apply()
             }
             val historyPrefs = getSharedPreferences("capri_local_chat", MODE_PRIVATE)
             val rawHistory = historyPrefs.getString("recent_conversation", "[]").orEmpty()
@@ -501,6 +515,8 @@ class CapriRuntimeService : Service() {
         const val OWNER_PREFERENCES = "MainActivity_preferences"
         const val KEY_SELECTED_LOCAL_MODEL_FILE = "selected_local_model_file"
         const val KEY_SELECTED_LOCAL_MODEL_SHA = "selected_local_model_sha256"
+        const val KEY_LOADED_LOCAL_MODEL_FILE = "loaded_local_model_file"
+        const val KEY_LOADED_LOCAL_MODEL_SHA = "loaded_local_model_sha256"
         const val KEY_ACTIVE = "runtime_active"
         const val KEY_DESIRED_ON = "runtime_desired_on"
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
