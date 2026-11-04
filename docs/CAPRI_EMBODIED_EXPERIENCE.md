@@ -53,7 +53,9 @@ The event router—not the UI—decides whether a source is permitted and invoke
 - [x] Shared synchronized store used by chat and the foreground runtime.
 - [x] Foreground runtime advances state on its existing five-second worker cycle.
 - [x] Typed, bounded gateway context for the current embodied state.
-- [x] Compact outcome-memory store with a 20-record limit and no raw transcripts.
+- [x] Compact experience-memory store with a 20-record limit and no raw transcripts.
+- [x] Store API to begin a typed moment and automatically consolidate its completion.
+- [x] Explicit outcome recording updates learned preference.
 - [x] Android sends consolidated experience memory with chat requests.
 - [x] Gateway validates and injects consolidated experience memory.
 - [x] Gateway tests added for memory injection and request bounds.
@@ -64,6 +66,6 @@ The event router—not the UI—decides whether a source is permitted and invoke
 - [ ] Build the Android app and validate on the S10.
 - [ ] Connect internal phases to voice and avatar behavior.
 
-The memory pipeline is now implemented end-to-end as an available path: explicit outcome recording → persistent compact memory → Android chat payload → validated gateway context. Automatic event recording is not yet connected, so no claim is made that every interaction is currently remembered.
+The memory pipeline now supports two paths: explicitly evaluated outcomes can update preference learning, and completed moments started through `CapriEmbodiedExperienceStore.beginMoment()` are automatically consolidated into bounded, transcript-free memory. Both are persisted locally and sent through the Android chat payload into validated gateway context. The event router and actual interaction sources do not yet call `beginMoment()` consistently, so not every interaction is currently remembered.
 
 No build, APK, CI run, or phone test is claimed by this document.
