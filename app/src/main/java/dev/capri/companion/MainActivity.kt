@@ -203,6 +203,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         localModelRegistry.registerImport(result)
                         runOnUiThread {
                             importedLocalModel = result
+                            saveSelectedLocalModel(result.file.name, result.sha256)
                             localModelNameInput.setText(metadata.modelName ?: result.file.name.removeSuffix(".gguf"))
                             localModelSourceInput.text.clear()
                             localModelLicenseInput.text.clear()
@@ -1833,6 +1834,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val record = records[index]
                 val file = java.io.File(java.io.File(applicationContext.filesDir, "models"), record.fileName)
                 importedLocalModel = CapriGgufModelImporter.ImportResult(file, record.sizeBytes, record.sha256)
+                saveSelectedLocalModel(record.fileName, record.sha256)
                 localModelNameInput.setText(record.modelName)
                 localModelSourceInput.setText(record.sourceUrl)
                 localModelLicenseInput.setText(record.licenseName)
@@ -1856,8 +1858,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .show()
     }
 
+    private fun saveSelectedLocalModel(fileName: String, sha256: String) {
+        getSharedPreferences(CapriRuntimeService.OWNER_PREFERENCES, MODE_PRIVATE).edit()
+            .putString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_FILE, fileName)
+            .putString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_SHA, sha256.lowercase())
+            .apply()
+    }
+
     private fun refreshLocalModelCatalogue() {
-        val record = runCatching { localModelRegistry.records().firstOrNull() }.getOrNull()
+        val records = runCatching { localModelRegistry.records() }.getOrNull().orEmpty()
+        val selection = getSharedPreferences(CapriRuntimeService.OWNER_PREFERENCES, MODE_PRIVATE)
+        val selectedFile = selection.getString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_FILE, null)
+        val selectedHash = selection.getString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_SHA, null)
+        val record = if (!selectedFile.isNullOrBlank() && !selectedHash.isNullOrBlank()) {
+            records.firstOrNull { it.fileName == selectedFile && it.sha256.equals(selectedHash, ignoreCase = true) }
+                ?: records.firstOrNull()
+        } else {
+            records.firstOrNull()
+        }
         if (record == null) {
             localModelReviewStatus.text = "No imported model is registered."
             return
