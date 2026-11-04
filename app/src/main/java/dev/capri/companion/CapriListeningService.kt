@@ -11,7 +11,6 @@ import android.os.IBinder
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.widget.Toast
 import java.util.Locale
 
 /**
@@ -22,6 +21,16 @@ import java.util.Locale
 class CapriListeningService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
+    @Volatile private var stopping = false
+    private var retryDelayMs = 1000L
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun scheduleRecognitionRestart(delayMs: Long) {
+        if (stopping) return
+        mainHandler.postDelayed({
+            if (!stopping && recognizer == null) startRecognition()
+        }, delayMs)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -30,12 +39,16 @@ class CapriListeningService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            stopping = true
+            mainHandler.removeCallbacksAndMessages(null)
             stopListening()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
+        stopping = false
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            stopping = true
             stopSelf()
             return START_NOT_STICKY
         }
@@ -46,13 +59,15 @@ class CapriListeningService : Service() {
 
     private fun startRecognition() {
         if (listening) return
+        if (stopping) return
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            stopping = true
             stopSelf()
             return
         }
         recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { engine ->
             engine.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: android.os.Bundle?) { listening = true }
+                override fun onReadyForSpeech(params: android.os.Bundle?) { listening = true; retryDelayMs = 1000L }
                 override fun onBeginningOfSpeech() = Unit
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -63,7 +78,9 @@ class CapriListeningService : Service() {
                         engine.destroy()
                         recognizer = null
                         if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                            android.os.Handler(mainLooper).postDelayed({ startRecognition() }, 900)
+                            val delay = retryDelayMs
+                            retryDelayMs = (retryDelayMs * 2).coerceAtMost(30000L)
+                            scheduleRecognitionRestart(delay)
                         } else {
                             stopSelf()
                         }
@@ -71,6 +88,7 @@ class CapriListeningService : Service() {
                 }
                 override fun onResults(results: android.os.Bundle?) {
                     listening = false
+                    retryDelayMs = 1000L
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
                     // Treat the spoken name as an explicit conversational trigger.
@@ -89,7 +107,7 @@ class CapriListeningService : Service() {
                     if (recognizer === engine) {
                         engine.destroy()
                         recognizer = null
-                        android.os.Handler(mainLooper).postDelayed({ startRecognition() }, 300)
+                        scheduleRecognitionRestart(300L)
                     }
                 }
                 override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
@@ -143,6 +161,8 @@ class CapriListeningService : Service() {
     }
 
     override fun onDestroy() {
+        stopping = true
+        mainHandler.removeCallbacksAndMessages(null)
         stopListening()
         super.onDestroy()
     }
