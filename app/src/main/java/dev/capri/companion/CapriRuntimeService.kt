@@ -135,6 +135,7 @@ class CapriRuntimeService : Service() {
 
     override fun onDestroy() {
         stopped = true
+        persistRuntimeSnapshot("Runtime stopped")
         if (::worker.isInitialized) worker.removeCallbacksAndMessages(null)
         if (::workerThread.isInitialized) workerThread.quitSafely()
         super.onDestroy()
@@ -173,7 +174,18 @@ class CapriRuntimeService : Service() {
     }
 
     private fun updateNotification(status: String) {
+        persistRuntimeSnapshot(status)
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(status))
+    }
+
+    private fun persistRuntimeSnapshot(status: String) {
+        getSharedPreferences(RUNTIME_PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_ACTIVE, !stopped)
+            .putBoolean(KEY_PAUSED, paused)
+            .putBoolean(KEY_BOOTSTRAPPED, bootstrapped)
+            .putString(KEY_STATUS, status)
+            .putLong(KEY_UPDATED_AT, System.currentTimeMillis())
+            .apply()
     }
 
     companion object {
@@ -182,6 +194,10 @@ class CapriRuntimeService : Service() {
         const val ACTION_STOP = "dev.capri.companion.runtime.STOP"
         private const val RUNTIME_PREFS = "capri_runtime_state"
         private const val KEY_PAUSED = "runtime_paused"
+        const val KEY_ACTIVE = "runtime_active"
+        const val KEY_BOOTSTRAPPED = "runtime_bootstrapped"
+        const val KEY_STATUS = "runtime_status"
+        const val KEY_UPDATED_AT = "runtime_updated_at"
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 6201
         private const val ENGINE_INTERVAL_MS = 5_000L
