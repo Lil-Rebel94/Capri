@@ -26,7 +26,13 @@ class CapriPreferenceInboxStore(
 
     fun update(item: CapriPreferenceSubmission): Boolean {
         val current = all()
-        if (current.none { it.id == item.id }) return false
+        val existing = current.firstOrNull { it.id == item.id } ?: return false
+        require(item.originalText == existing.originalText) {
+            "The original user submission must remain unchanged."
+        }
+        require(item.createdAtEpochMs == existing.createdAtEpochMs) {
+            "The original submission timestamp must remain unchanged."
+        }
         persist(current.map { if (it.id == item.id) item else it })
         return true
     }
