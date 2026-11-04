@@ -1,7 +1,7 @@
 """Provider-independent, authenticated gateway for Capri's cloud brain.
 
-The gateway forwards chat requests to an OpenAI-compatible upstream. Secrets stay
-on the server; never embed upstream API keys in the Android APK.
+Provider adapters own their native protocols. Secrets stay on the server;
+never embed provider credentials in the Android APK.
 """
 from __future__ import annotations
 
@@ -393,20 +393,40 @@ async def health() -> dict[str, str]:
 async def gateway_status(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     """Authenticated setup check without revealing provider configuration values."""
     _require_gateway_token(authorization)
-    configured = all(
-        os.getenv(key, "").strip()
-        for key in ("CAPRI_UPSTREAM_BASE_URL", "CAPRI_UPSTREAM_API_KEY", "CAPRI_UPSTREAM_MODEL")
-    )
-    if not configured:
-        raise HTTPException(status_code=503, detail="Brain provider is not configured.")
-    try:
-        validate_free_upstream(os.getenv("CAPRI_UPSTREAM_BASE_URL", ""))
-        validate_model_independence(os.getenv("CAPRI_UPSTREAM_MODEL", ""))
-    except FreeProviderPolicyError:
-        raise HTTPException(
-            status_code=503,
-            detail="Configured brain provider does not satisfy Capri's free-only policy.",
-        ) from None
+    selected_provider = os.getenv("CAPRI_BRAIN_PROVIDER", "local").strip().lower()
+    if selected_provider == "aihorde":
+        allowed_models = [
+            item.strip() for item in os.getenv("CAPRI_AI_HORDE_ALLOWED_MODELS", "").split(",")
+            if item.strip()
+        ]
+        if not allowed_models:
+            raise HTTPException(status_code=503, detail="AI Horde is selected, but no owner-approved model is configured.")
+        try:
+            validate_free_upstream("https://aihorde.net/api")
+            for model_id in allowed_models:
+                validate_model_independence(model_id)
+        except FreeProviderPolicyError:
+            raise HTTPException(
+                status_code=503,
+                detail="AI Horde configuration does not satisfy Capri's free-only provider-independence policy.",
+            ) from None
+    elif selected_provider == "local":
+        configured = all(
+            os.getenv(key, "").strip()
+            for key in ("CAPRI_UPSTREAM_BASE_URL", "CAPRI_UPSTREAM_API_KEY", "CAPRI_UPSTREAM_MODEL")
+        )
+        if not configured:
+            raise HTTPException(status_code=503, detail="Local brain provider is not configured.")
+        try:
+            validate_free_upstream(os.getenv("CAPRI_UPSTREAM_BASE_URL", ""))
+            validate_model_independence(os.getenv("CAPRI_UPSTREAM_MODEL", ""))
+        except FreeProviderPolicyError:
+            raise HTTPException(
+                status_code=503,
+                detail="Configured local brain provider does not satisfy Capri's free-only policy.",
+            ) from None
+    else:
+        raise HTTPException(status_code=503, detail="Selected brain provider is not supported.")
     worker_available = os.getenv("CAPRI_WORKER_ENABLED", "false").strip().lower() == "true"
     worker_running = _worker is not None and _worker_task is not None and not _worker_task.done()
     return {
@@ -491,6 +511,11 @@ async def chat_completions(
     authorization: str | None = Header(default=None),
 ) -> JSONResponse:
     _require_gateway_token(authorization)
+    if os.getenv("CAPRI_BRAIN_PROVIDER", "local").strip().lower() == "aihorde":
+        raise HTTPException(
+            status_code=409,
+            detail="AI Horde is selected. Use the dedicated /v1/aihorde/chat route with explicit public-context confirmation.",
+        )
 
     base_url = os.getenv("CAPRI_UPSTREAM_BASE_URL", "").strip().rstrip("/")
     api_key = os.getenv("CAPRI_UPSTREAM_API_KEY", "").strip()
