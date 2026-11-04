@@ -15,6 +15,7 @@ data class CapriRuntimeSnapshot(
 ) {
     val displayState: String
         get() = when {
+            status.startsWith("No recent runtime heartbeat") -> "UNKNOWN"
             !active -> "STOPPED"
             paused -> "PAUSED"
             !bootstrapped -> "STARTING"
