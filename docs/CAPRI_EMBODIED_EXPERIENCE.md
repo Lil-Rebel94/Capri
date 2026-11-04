@@ -20,10 +20,10 @@ The engine is provider-independent and does not generate dialogue. This is delib
 
 ## Required integration path
 
-1. **Runtime ownership:** create one engine instance in the app's long-lived companion runtime, not inside a screen or a chat request.
-2. **Persistence:** serialize the complete state to Capri's local memory store after meaningful transitions and on lifecycle-safe checkpoints. Restore it on startup. Never persist secrets or raw intimate transcripts by default.
+1. **Runtime ownership:** the Android activity currently restores one engine instance from local preferences. Moving ownership into the long-lived companion runtime remains a follow-up.
+2. **Persistence:** a versioned JSON codec now serializes the complete state, and Android restores/saves it in local preferences. No secrets or raw intimate transcripts are stored in this state.
 3. **Time advancement:** advance the engine from a foreground-safe scheduler while active; use elapsed realtime / timestamps carefully across process restarts. Do not keep a high-frequency timer alive in the background solely for cosmetic animation.
-4. **Brain context:** expose a compact, typed snapshot to the conversation planner. The planner may use current signals and learned preferences to choose tone, initiative, and whether to ask a question. It must not invent a bodily fact that the model does not contain.
+4. **Brain context:** Android now sends a compact state snapshot with each chat request. The FastAPI gateway validates the fields and adds them to Capri's system context as structured runtime data. The provider's actual behavioral use still needs live validation.
 5. **Voice:** send state and phase metadata to the voice/prosody layer (pace, breathiness, pitch range, pauses). Avoid hard-coded erotic dialogue; the language model remains responsible for contextual wording within user boundaries.
 6. **Avatar and HUD:** map phase/intensity to expression and the whole-screen effect. The UI is a renderer of internal state, not the source of that state.
 7. **Memory consolidation:** after an event, store a compact event summary and outcome signal only when memory policy permits. Support correction and deletion.
@@ -45,12 +45,12 @@ The event router—not the UI—decides whether a source is permitted and invoke
 - [x] Initial synthetic interoception/state engine committed.
 - [x] Time-evolving phases and homeostatic recovery.
 - [x] Feedback-based preference update.
-- [ ] Runtime ownership and state persistence.
-- [ ] Typed brain-context integration.
+- [x] Android-local state restore/save via versioned JSON codec.\n- [ ] Move engine ownership into the long-lived companion runtime.
+- [x] Typed, bounded gateway model and system-context injection for embodied state and interaction preference.
 - [ ] Voice/prosody integration.
 - [ ] Avatar/HUD driven from engine state.
 - [ ] Event router and audited source permissions.
 - [x] JVM unit tests added for phase progression, recovery, duplicate-start rejection, bounded preference learning, and state settings. Tests have not yet been executed; local Android build remains outstanding.
-- [ ] S10 runtime validation.
+- [ ] S10 runtime validation.\n\nThe app currently advances the time-based model when preparing a chat request, then persists the updated state. It does not yet run a continuous foreground tick. Event creation, voice/prosody, and avatar/HUD synchronization remain unconnected.
 
 No build, APK, or phone test is claimed by this document.
