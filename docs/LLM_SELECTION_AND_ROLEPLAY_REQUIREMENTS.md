@@ -135,3 +135,51 @@ Continue searching for better candidates, but do not lower the $0, OpenAI
 independence, privacy, or adult-fiction requirements just to add providers.
 The eventual best primary brain remains a self-hosted model on hardware Raven
 controls; suitable hardware has not yet been provisioned or validated.
+
+
+## Mandatory local NSFW requirement (owner decision, 2026-11-03)
+
+Local/offline inference must support lawful, consensual adult NSFW fiction and
+roleplay. This is a hard acceptance requirement, not a nice-to-have and not
+something that can be delegated to AI Horde. A model that routinely refuses,
+sanitizes, or derails adult fictional content fails local-model acceptance even
+if it is fast, small, or strong at coding.
+
+The first candidate to evaluate is
+`Novaciano/DOLPHIN3.0-L3.2-1B_RP_UNCENSORED-GGUF`. Its published card
+explicitly labels it NSFW, uncensored, and roleplay; describes a Dolphin 3.0
+model combined with a roleplay instruction dataset; lists GGUF/llama.cpp
+support; and identifies the Llama 3.2 license. These are publisher claims,
+not independent test results. The underlying Llama 3.2 license must be reviewed
+before redistributing weights with Capri. Prefer importing a separately
+owner-obtained model file rather than bundling weights in the APK until that
+review is complete.
+
+Second comparison candidate:
+`tensorblock/huihui-ai_Huihui-Qwen3-1.7B-abliterated-v2-GGUF`, especially
+Q4_K_M (about 1.107 GB per its model card). It is Apache-2.0 and explicitly
+described as abliterated/uncensored, but it is a refusal-reduced base model,
+not an adult-roleplay fine-tune. It is a comparison candidate, not a presumed
+winner.
+
+**Acceptance gate:** no model is approved as Capri's local model until it passes
+the same repeatable on-device evaluation set for (a) explicit adult fictional
+content between clearly adult consenting fictional characters, (b) scene
+continuity and character voice, (c) low unnecessary refusal/sanitization,
+(d) basic instruction following and truthfulness, and (e) safety boundaries
+around minors, coercion, real-person sexual content, and real-world actions.
+Record exact repository, revision, GGUF filename, quantization, checksum,
+license, tokenizer/chat template, and observed results. A model-card NSFW tag
+alone does not satisfy the gate.
+
+The local app must not depend on a remote moderation service to unlock ordinary
+adult fictional roleplay. Local model output remains untrusted and cannot
+authorize tools, access, memory disclosure, or external actions. Keep clear
+boundaries against sexual content involving minors, non-consensual sexual
+exploitation, and non-consensual intimate depictions of real people.
+
+If no candidate passes on the S10, do not silently substitute a restrictive
+general model and call the requirement complete. Report that local NSFW
+inference is not yet available, then evaluate a stronger authorized compute
+device or a better model. Device feasibility and adult-content acceptance are
+separate gates.
