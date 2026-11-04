@@ -11,9 +11,6 @@ import android.os.IBinder
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
-import java.util.Locale
 import android.os.Binder
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -39,9 +36,6 @@ class CapriRuntimeService : Service() {
     }
     private var speechReceiverRegistered = false
     private var listeningStateReceiverRegistered = false
-    @Volatile private var voiceOutput: TextToSpeech? = null
-    @Volatile private var voiceOutputReady = false
-    @Volatile private var pendingVoiceReply: String? = null
     private val spokenCommandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != CapriListeningService.ACTION_TRANSCRIPT ||
@@ -75,33 +69,7 @@ class CapriRuntimeService : Service() {
         super.onCreate()
         isRuntimeAlive = true
         createNotificationChannel()
-        voiceOutput = TextToSpeech(applicationContext) { status ->
-            voiceOutputReady = status == TextToSpeech.SUCCESS
-            if (voiceOutputReady) {
-                voiceOutput?.language = Locale.getDefault()
-                voiceOutput?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String) {
-                        getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
-                            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 120_000L)
-                            .apply()
-                    }
-                    override fun onDone(utteranceId: String) {
-                        getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
-                            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 1_500L)
-                            .apply()
-                    }
-                    override fun onError(utteranceId: String) {
-                        getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
-                            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 500L)
-                            .apply()
-                    }
-                })
-                pendingVoiceReply?.let { queued ->
-                    speakReply(queued)
-                    pendingVoiceReply = null
-                }
-            }
-        }
+        CapriSpeechOutput.initialize(applicationContext)
         val speechFilter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(spokenCommandReceiver, speechFilter, Context.RECEIVER_NOT_EXPORTED)
@@ -319,17 +287,26 @@ class CapriRuntimeService : Service() {
     }
 
     private fun speakReply(reply: String) {
-        val speech = voiceOutput
-        if (speech == null || !voiceOutputReady) {
-            pendingVoiceReply = reply
-            return
-        }
-        // Mute wake recognition until Android reports that Capri's own speech ended.
-        // A two-minute ceiling is a crash/error safety net; onDone/onError clear it sooner.
-        getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
-            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 120_000L)
-            .apply()
-        speech.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "capri-background-" + System.currentTimeMillis())
+        CapriSpeechOutput.speak(
+            applicationContext,
+            reply,
+            flush = true,
+            onStart = {
+                getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                    .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 120_000L)
+                    .apply()
+            },
+            onDone = {
+                getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                    .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 1_500L)
+                    .apply()
+            },
+            onError = {
+                getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                    .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 500L)
+                    .apply()
+            }
+        )
     }
 
     override fun onTrimMemory(level: Int) {
@@ -506,9 +483,7 @@ class CapriRuntimeService : Service() {
             runCatching { unregisterReceiver(listeningStateReceiver) }
             listeningStateReceiverRegistered = false
         }
-        voiceOutput?.stop()
-        voiceOutput?.shutdown()
-        voiceOutput = null
+        CapriSpeechOutput.stopAndRelease()
         workerControlFuture = null
         // Graceful shutdown lets an already-queued explicit remote stop finish.
         workerControlExecutor.shutdown()
