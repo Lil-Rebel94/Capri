@@ -283,6 +283,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 14f
             setPadding(0, padding / 3, 0, padding / 3)
         }
+        val preferenceInboxHistory = TextView(this).apply { textSize = 14f }
+        fun refreshPreferenceInboxHistory() {
+            val items = readPreferenceSubmissions()
+            preferenceInboxHistory.text = if (items.isEmpty()) {
+                "No instructions saved yet."
+            } else {
+                items.asReversed().joinToString("\n\n") { item ->
+                    val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                        .format(Date(item.createdAtEpochMs))
+                    "$time — ${item.stage} / ${item.domain}\n${item.originalText}"
+                }
+            }
+        }
         content.addView(Button(this).apply {
             text = "Save preference for Capri"
             setOnClickListener {
@@ -293,18 +306,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     preferenceInboxStatus.text = "Keep each submission under 32,000 characters."
                 } else {
                     runCatching {
-                        val inbox = readPreferenceInbox()
-                        inbox.put(JSONObject()
-                            .put("id", java.util.UUID.randomUUID().toString())
-                            .put("originalText", originalText)
-                            .put("createdAtEpochMs", System.currentTimeMillis())
-                            .put("stage", CapriPreferenceStage.RECEIVED.name))
-                        while (inbox.length() > MAX_PREFERENCE_SUBMISSIONS) inbox.remove(0)
-                        memory.edit().putString(KEY_PREFERENCE_INBOX, inbox.toString()).apply()
-                        inbox.length()
+                        val inbox = readPreferenceSubmissions().toMutableList()
+                        inbox.add(CapriPreferenceSubmission(
+                            id = java.util.UUID.randomUUID().toString(),
+                            originalText = originalText,
+                            createdAtEpochMs = System.currentTimeMillis()
+                        ))
+                        while (inbox.size > MAX_PREFERENCE_SUBMISSIONS) inbox.removeAt(0)
+                        memory.edit().putString(KEY_PREFERENCE_INBOX, CapriPreferenceSubmissionCodec.encodeAll(inbox)).apply()
+                        inbox.size
                     }.onSuccess { count ->
                         preferenceInput.text.clear()
                         preferenceInboxStatus.text = "Saved locally. $count instruction(s) in Capri's inbox. Not yet interpreted or applied."
+                        refreshPreferenceInboxHistory()
                     }.onFailure { error ->
                         preferenceInboxStatus.text = "Could not save instruction: ${error.message ?: error.javaClass.simpleName}"
                     }
@@ -312,23 +326,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(preferenceInboxStatus)
-        val preferenceInboxHistory = TextView(this).apply { textSize = 14f }
         content.addView(preferenceInboxHistory)
-        fun refreshPreferenceInboxHistory() {
-            val inbox = readPreferenceInbox()
-            preferenceInboxHistory.text = if (inbox.length() == 0) {
-                "No instructions saved yet."
-            } else {
-                (0 until inbox.length()).mapNotNull { index ->
-                    runCatching {
-                        val item = inbox.getJSONObject(index)
-                        val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                            .format(Date(item.optLong("createdAtEpochMs")))
-                        "$time — ${item.optString("stage")}\n${item.optString("originalText")}"
-                    }.getOrNull()
-                }.reversed().joinToString("\n\n")
-            }
-        }
         refreshPreferenceInboxHistory()
 
         modeText = TextView(this).apply { textSize = 18f }
@@ -1113,9 +1111,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         JSONArray(memory.getString(KEY_MEMORIES, "[]"))
     }.getOrDefault(JSONArray())
 
-    private fun readPreferenceInbox(): JSONArray = runCatching {
-        JSONArray(memory.getString(KEY_PREFERENCE_INBOX, "[]"))
-    }.getOrDefault(JSONArray())
+    private fun readPreferenceSubmissions(): List<CapriPreferenceSubmission> = runCatching {
+        CapriPreferenceSubmissionCodec.decodeAll(memory.getString(KEY_PREFERENCE_INBOX, "[]") ?: "[]")
+    }.getOrDefault(emptyList())
 
     private fun refreshMemoryHistory() {
         val memories = readMemories()
