@@ -1059,6 +1059,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .put("capri_mood_label", selectedMoodLevel.label)
             .put("capri_mood_behavior", selectedMoodLevel.behavior)
             .put("capri_embodied_state", embodiedContextJson())
+            .put("capri_experience_memory", CapriEmbodiedExperienceStore.readExperienceMemory(this))
             .put("capri_memory", memoryForBrain)
         val chatUrl = CapriGatewayUrl.chat(endpoint)
         chatRequestInProgress = true
