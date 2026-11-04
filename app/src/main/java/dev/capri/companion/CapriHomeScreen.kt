@@ -222,17 +222,23 @@ class CapriHomeScreen(
         avatarStateLabel.alpha = 0.65f + (frame.intensity * 0.35f)
     }
 
+    /** Applies a mode from a direct chat/voice command and persists it locally. */
+    fun selectAvatarMode(mode: CapriAvatarMode): Boolean {
+        selectedAvatarMode = mode
+        animeAvatar.setMode(mode)
+        context.getSharedPreferences(AVATAR_PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_AVATAR_MODE, mode.name).apply()
+        refreshAvatarModeLabel()
+        return true
+    }
+
     private fun showAvatarModePicker() {
         val modes = CapriAvatarMode.entries
         AlertDialog.Builder(context)
             .setTitle("CAPRI // APPEARANCE")
             .setSingleChoiceItems(modes.map { it.label }.toTypedArray(), modes.indexOf(selectedAvatarMode)) { dialog, which ->
                 val chosen = modes[which]
-                selectedAvatarMode = chosen
-                animeAvatar.setMode(chosen)
-                context.getSharedPreferences(AVATAR_PREFS, Context.MODE_PRIVATE).edit()
-                    .putString(KEY_AVATAR_MODE, chosen.name).apply()
-                refreshAvatarModeLabel()
+                selectAvatarMode(chosen)
                 dialog.dismiss()
             }
             .setNegativeButton("CLOSE", null)
