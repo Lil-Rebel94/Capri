@@ -12,6 +12,10 @@ on:
       - '.github/workflows/capri-voice-build.yml'
   workflow_dispatch:
 
+concurrency:
+  group: capri-android-voice-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
