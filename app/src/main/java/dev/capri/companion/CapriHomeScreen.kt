@@ -36,6 +36,7 @@ class CapriHomeScreen(
     private val moodBars = mutableListOf<TextView>()
     private val moodCaption = TextView(context)
     private val avatarStateLabel = TextView(context)
+    private lateinit var animeAvatar: CapriAnimeAvatarView
     private var selectedMood = initialMood
 
     init {
@@ -107,10 +108,10 @@ class CapriHomeScreen(
             contentDescription = "Capri avatar renderer surface. Current visual is a temporary placeholder."
             setPadding(dp(12), dp(22), dp(12), dp(22))
         }
-        avatarSurface.addView(label("CAPRI", 30f, green, true))
-        avatarSurface.addView(label("AVATAR INTERFACE", 10f, muted, true))
-        avatarSurface.addView(label("2D / 2.5D PRESENTATION SLOT", 9f, red, false))
-        avatarSurface.addView(label("Renderer integration pending", 10f, muted, false))
+        // Render Capri's actual anime-frame asset set here. No generic human avatar
+        // or invented redesign is substituted when the reference frames are absent.
+        animeAvatar = CapriAnimeAvatarView(context)
+        avatarSurface.addView(animeAvatar, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         avatarStateLabel.apply {
             text = "STATE  //  IDLE"
             textSize = 9f
@@ -198,6 +199,7 @@ class CapriHomeScreen(
     }
 
     override fun render(frame: CapriAvatarFrame) {
+        animeAvatar.render(frame)
         avatarStateLabel.text = "STATE  //  ${frame.state.name}  ·  ${frame.expression.uppercase()}"
         avatarStateLabel.alpha = 0.65f + (frame.intensity * 0.35f)
     }
