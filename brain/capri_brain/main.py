@@ -439,6 +439,24 @@ async def gateway_status(authorization: str | None = Header(default=None)) -> di
     }
 
 
+@app.get("/v1/aihorde/models")
+async def aihorde_models(
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Return live model availability for owner review; this does not approve models."""
+    _require_gateway_token(authorization)
+    if os.getenv("CAPRI_BRAIN_PROVIDER", "").strip().lower() != "aihorde":
+        raise HTTPException(status_code=503, detail="AI Horde is not the selected brain provider.")
+    try:
+        client = AIHordeClient(require_model_allowlist=False)
+        models = await client.list_available_text_models()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except AIHordeError:
+        raise HTTPException(status_code=502, detail="AI Horde model catalogue is unavailable.") from None
+    return {"provider": "aihorde", "models": models, "approval_required": True}
+
+
 @app.post("/v1/aihorde/chat")
 async def aihorde_chat(
     request: AIHordeChatRequest,
