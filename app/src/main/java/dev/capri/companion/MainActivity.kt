@@ -1037,7 +1037,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             homeScreen.setAvatarPresence(CapriAvatarPresence.LISTENING)
             startVoiceInput()
         }
-        homeScreen.onAmbientListening = { toggleAmbientListening() }
         homeScreen.onPowerToggle = { currentlyOn -> if (currentlyOn) confirmPowerOff() else startCapriRuntime() }
         homeScreen.onManageModel = { showModelManagerDialog() }
         homeScreen.onManageConnections = { showConnectionsDialog() }
