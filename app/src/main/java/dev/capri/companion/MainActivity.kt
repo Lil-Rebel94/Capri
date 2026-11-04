@@ -1325,11 +1325,6 @@ class MainActivity : Activity() {
             .apply()
     }
 
-    private fun speakCapriText(engine: TextToSpeech, value: String, queueMode: Int, utteranceId: String) {
-        setWakeEchoGuard(120_000L)
-        engine.speak(value, queueMode, null, utteranceId)
-    }
-
     private fun speakSelectedMode() {
         if (!speechReady) CapriSpeechOutput.initialize(applicationContext)
         speakCapriText(
