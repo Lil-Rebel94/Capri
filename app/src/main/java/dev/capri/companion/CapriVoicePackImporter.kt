@@ -44,18 +44,20 @@ object CapriVoicePackImporter {
         if (!storage.exists() && !storage.mkdirs()) {
             throw IOException("Could not create Capri's private voice directory.")
         }
-        if (StatFs(storage.absolutePath).availableBytes < MIN_FREE_BYTES) {
-            throw IOException("At least 768 MiB of free storage is required to install Capri's voice safely.")
+        val requiredFree = EXPECTED_ARCHIVE_BYTES + MIN_FREE_BYTES
+        if (StatFs(storage.absolutePath).availableBytes < requiredFree) {
+            throw IOException("At least 1.1 GiB of free storage is required to install Capri's voice safely.")
         }
 
-        val verified = verifyArchive(resolver, archiveUri)
+        val archiveCopy = File(storage, ".$PACK_NAME-" + UUID.randomUUID() + ".zip")
         val staging = File(storage, ".$PACK_NAME-" + UUID.randomUUID() + ".staging")
         val destination = File(storage, PACK_NAME)
         val backup = File(storage, ".$PACK_NAME-" + UUID.randomUUID() + ".backup")
 
         try {
+            val verifiedHash = copyAndVerifyArchive(resolver, archiveUri, archiveCopy)
             if (!staging.mkdirs()) throw IOException("Could not create a private staging directory.")
-            val extracted = extractAssets(resolver, archiveUri, staging)
+            val extracted = extractAssets(archiveCopy, staging)
             validateAssets(staging)
 
             var movedOld = false
@@ -77,40 +79,44 @@ object CapriVoicePackImporter {
             if (backup.exists() && !destination.exists()) backup.renameTo(destination)
             if (error is IOException) throw error
             throw IOException("Capri's voice pack could not be imported safely.", error)
+        } finally {
+            archiveCopy.delete()
         }
     }
 
-    private fun verifyArchive(resolver: ContentResolver, uri: Uri): Pair<Long, String> {
+    private fun copyAndVerifyArchive(resolver: ContentResolver, uri: Uri, destination: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         var count = 0L
         val input = resolver.openInputStream(uri)
             ?: throw IOException("Android could not open the selected voice archive.")
-        input.use { stream ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = stream.read(buffer)
-                if (read < 0) break
-                count += read
-                if (count > EXPECTED_ARCHIVE_BYTES) {
-                    throw IOException("The selected archive is larger than the official Capri voice pack.")
+        input.use { source ->
+            FileOutputStream(destination).use { target ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = source.read(buffer)
+                    if (read < 0) break
+                    count += read
+                    if (count > EXPECTED_ARCHIVE_BYTES) {
+                        throw IOException("The selected archive is larger than the official Capri voice pack.")
+                    }
+                    digest.update(buffer, 0, read)
+                    target.write(buffer, 0, read)
                 }
-                digest.update(buffer, 0, read)
+                target.fd.sync()
             }
         }
         val hash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
         if (count != EXPECTED_ARCHIVE_BYTES || !hash.equals(EXPECTED_ARCHIVE_SHA256, true)) {
             throw IOException("Voice archive verification failed. The original Capri Desktop pack is required.")
         }
-        return count to hash
+        return hash
     }
 
-    private fun extractAssets(resolver: ContentResolver, uri: Uri, staging: File): Pair<Long, Int> {
+    private fun extractAssets(archive: File, staging: File): Pair<Long, Int> {
         var totalBytes = 0L
         var files = 0
         var entries = 0
-        val input = resolver.openInputStream(uri)
-            ?: throw IOException("Android could not reopen the selected voice archive.")
-        ZipInputStream(BufferedInputStream(input)).use { zip ->
+        ZipInputStream(BufferedInputStream(archive.inputStream())).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 entries++
