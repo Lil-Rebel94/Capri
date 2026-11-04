@@ -12,6 +12,7 @@ import android.hardware.usb.UsbManager
 import android.provider.Settings
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -38,6 +39,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var selectedMode = ActingMode.GLEEFUL_MISCHIEF
     private var selectedProfanityStyle = ProfanityStyle.NATURAL
     private var selectedMoodLevel = CapriMoodLevel.WORK_FOCUS
+    private var homeScreen: CapriHomeScreen? = null
+    private var avatarController: CapriAvatarPresentationController? = null
     private lateinit var profanityStatus: TextView
     private lateinit var gatewayUrlInput: EditText
     private lateinit var gatewayTokenInput: EditText
@@ -573,32 +576,36 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val advancedPanel = ScrollView(this).apply { addView(content) }
         content.removeView(chatHistory)
         content.removeView(chatInput)
-        setContentView(
-            CapriHomeScreen(
-                context = this,
-                chatHistory = chatHistory,
-                chatInput = chatInput,
-                initialMood = selectedMoodLevel,
-                advancedPanel = advancedPanel,
-                onSend = { sendChatMessage() },
-                onMoodSelected = { level ->
-                    selectedMoodLevel = level
-                    getPreferences(MODE_PRIVATE).edit().putInt(KEY_MOOD_LEVEL, level.bars).apply()
-                },
-                runtimeStatus = {
-                    val snapshot = CapriRuntimeSnapshot.read(this)
-                    "${snapshot.displayState} — ${snapshot.status}"
-                },
-                connectionStatus = {
-                    val savedAddress = getPreferences(MODE_PRIVATE).getString(KEY_GATEWAY_URL, "").orEmpty()
-                    if (savedAddress.isBlank()) "No brain gateway address saved."
-                    else getPreferences(MODE_PRIVATE).getString(
-                        KEY_GATEWAY_STATUS,
-                        "Gateway address saved. Connection has not been tested yet."
-                    ) ?: "Gateway address saved. Connection has not been tested yet."
-                }
-            )
+        val screen = CapriHomeScreen(
+            context = this,
+            chatHistory = chatHistory,
+            chatInput = chatInput,
+            initialMood = selectedMoodLevel,
+            advancedPanel = advancedPanel,
+            onSend = { sendChatMessage() },
+            onMoodSelected = { level ->
+                selectedMoodLevel = level
+                getPreferences(MODE_PRIVATE).edit().putInt(KEY_MOOD_LEVEL, level.bars).apply()
+            },
+            runtimeStatus = {
+                val snapshot = CapriRuntimeSnapshot.read(this)
+                "${snapshot.displayState} — ${snapshot.status}"
+            },
+            connectionStatus = {
+                val savedAddress = getPreferences(MODE_PRIVATE).getString(KEY_GATEWAY_URL, "").orEmpty()
+                if (savedAddress.isBlank()) "No brain gateway address saved."
+                else getPreferences(MODE_PRIVATE).getString(
+                    KEY_GATEWAY_STATUS,
+                    "Gateway address saved. Connection has not been tested yet."
+                ) ?: "Gateway address saved. Connection has not been tested yet."
+            }
         )
+        homeScreen = screen
+        avatarController = CapriAvatarPresentationController(screen)
+        chatInput.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) avatarController?.onUserInput()
+        }
+        setContentView(screen)
         showMode(selectedMode)
         showProfanityStyle(selectedProfanityStyle)
         refreshMemoryHistory()
@@ -790,6 +797,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         val engine = speech
         if (status == TextToSpeech.SUCCESS && engine != null) {
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    runOnUiThread { avatarController?.onSpeechStart() }
+                }
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread { avatarController?.onSpeechFinished() }
+                }
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread { avatarController?.onSpeechFinished() }
+                }
+            })
             val languageResult = engine.setLanguage(Locale.getDefault())
             speechReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
                 languageResult != TextToSpeech.LANG_NOT_SUPPORTED
@@ -824,7 +842,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             speechStatus.text = "Speech is not ready yet. Check Android Text-to-speech settings."
             return
         }
-        engine.speak(CapriPersonality.sample(selectedMode, selectedProfanityStyle), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
+        avatarController?.onSpeechStart()
+        val result = engine.speak(CapriPersonality.sample(selectedMode, selectedProfanityStyle), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
+        if (result == TextToSpeech.ERROR) avatarController?.onSpeechFinished()
     }
 
     private fun testGatewayConnection() {
@@ -936,6 +956,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .put("capri_memory", memoryForBrain)
         val chatUrl = CapriGatewayUrl.chat(endpoint)
         chatRequestInProgress = true
+        avatarController?.onBrainRequest()
         chatInput.isEnabled = false
         chatStatus.text = "Sending securely to Capri's brain…"
         Thread {
@@ -987,8 +1008,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     chatInput.text.clear()
                     renderChatHistory()
                     chatStatus.text = "Connected. Conversation stays in this app session; the gateway provider may process requests."
-                    if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
+                    if (speechReady) {
+                        val result = speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
+                        if (result == TextToSpeech.ERROR) avatarController?.onSpeechFinished()
+                    } else {
+                        avatarController?.onSpeechFinished()
+                    }
                 } else {
+                    avatarController?.onSpeechFinished()
                     chatStatus.text = failure ?: "Unknown brain error."
                 }
             }
