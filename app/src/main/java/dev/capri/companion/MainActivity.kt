@@ -265,6 +265,72 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(taskQueueStatus)
 
+        content.addView(TextView(this).apply {
+            text = "CAPRI PREFERENCE INBOX"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Write customization instructions in your own words. Capri keeps the original text on this device for later review; saving does not send it to a server or apply a change."
+            textSize = 14f
+        })
+        val preferenceInput = EditText(this).apply {
+            hint = "Your instructions for Capri…"
+            minLines = 3
+            gravity = Gravity.TOP
+        }
+        content.addView(preferenceInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val preferenceInboxStatus = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, padding / 3, 0, padding / 3)
+        }
+        content.addView(Button(this).apply {
+            text = "Save preference for Capri"
+            setOnClickListener {
+                val originalText = preferenceInput.text.toString().trim()
+                if (originalText.isBlank()) {
+                    preferenceInboxStatus.text = "Write an instruction first. Nothing was saved."
+                } else if (originalText.length > 32000) {
+                    preferenceInboxStatus.text = "Keep each submission under 32,000 characters."
+                } else {
+                    runCatching {
+                        val inbox = readPreferenceInbox()
+                        inbox.put(JSONObject()
+                            .put("id", java.util.UUID.randomUUID().toString())
+                            .put("originalText", originalText)
+                            .put("createdAtEpochMs", System.currentTimeMillis())
+                            .put("stage", CapriPreferenceStage.RECEIVED.name))
+                        while (inbox.length() > MAX_PREFERENCE_SUBMISSIONS) inbox.remove(0)
+                        memory.edit().putString(KEY_PREFERENCE_INBOX, inbox.toString()).apply()
+                        inbox.length()
+                    }.onSuccess { count ->
+                        preferenceInput.text.clear()
+                        preferenceInboxStatus.text = "Saved locally. $count instruction(s) in Capri's inbox. Not yet interpreted or applied."
+                    }.onFailure { error ->
+                        preferenceInboxStatus.text = "Could not save instruction: ${error.message ?: error.javaClass.simpleName}"
+                    }
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(preferenceInboxStatus)
+        val preferenceInboxHistory = TextView(this).apply { textSize = 14f }
+        content.addView(preferenceInboxHistory)
+        fun refreshPreferenceInboxHistory() {
+            val inbox = readPreferenceInbox()
+            preferenceInboxHistory.text = if (inbox.length() == 0) {
+                "No instructions saved yet."
+            } else {
+                (0 until inbox.length()).mapNotNull { index ->
+                    runCatching {
+                        val item = inbox.getJSONObject(index)
+                        val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                            .format(Date(item.optLong("createdAtEpochMs")))
+                        "$time — ${item.optString("stage")}\n${item.optString("originalText")}"
+                    }.getOrNull()
+                }.reversed().joinToString("\n\n")
+            }
+        }
+        refreshPreferenceInboxHistory()
+
         modeText = TextView(this).apply { textSize = 18f }
         sampleText = TextView(this).apply {
             textSize = 20f; setPadding(0, padding, 0, padding)
@@ -1047,6 +1113,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         JSONArray(memory.getString(KEY_MEMORIES, "[]"))
     }.getOrDefault(JSONArray())
 
+    private fun readPreferenceInbox(): JSONArray = runCatching {
+        JSONArray(memory.getString(KEY_PREFERENCE_INBOX, "[]"))
+    }.getOrDefault(JSONArray())
+
     private fun refreshMemoryHistory() {
         val memories = readMemories()
         if (memories.length() == 0) {
@@ -1088,6 +1158,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_GATEWAY_STATUS = "capri_brain_gateway_last_status"
         const val MEMORY_PREFS = "capri_local_memory"
         const val KEY_MEMORIES = "explicit_notes"
+        const val KEY_PREFERENCE_INBOX = "capri_preference_inbox"
         const val MAX_MEMORIES = 50
+        const val MAX_PREFERENCE_SUBMISSIONS = 100
     }
 }
