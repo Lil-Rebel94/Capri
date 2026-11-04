@@ -261,7 +261,7 @@ CapriGgufModelImporter is now present as an initial private-storage import utili
 
 The importer:
 - accepts only a user-selected .gguf document and validates the GGUF magic header;
-- streams to a temporary file, computes SHA-256, checks cancellation and available storage while copying;
+- streams to a temporary file, computes SHA-256, exposes a cancellation callback, and checks available storage while copying;
 - enforces a 6 GiB maximum and refuses an existing filename rather than intentionally replacing it;
 - finalizes the file in the same private directory and removes the temporary file on failure;
 - does not download, auto-select, load, or execute the imported model.
