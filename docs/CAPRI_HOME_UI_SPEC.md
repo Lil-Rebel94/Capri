@@ -67,3 +67,10 @@ This document is the current source of truth for Capri's first home-screen desig
 - The last gateway connection-test result is now persisted and shown in the status window. A saved URL alone is not represented as a live connection.
 - Added a secondary portrait/status launcher and a dedicated pop-up shell. The portrait graphic remains an explicit placeholder until the avatar renderer is integrated.
 - Local Android build and S10 installation remain unverified; no GitHub Actions workflow was triggered.
+
+## Avatar presentation contract
+- Added CapriAvatarState values for IDLE, LISTENING, THINKING, SPEAKING, and REACTING.
+- Added a renderer-facing CapriAvatarRenderer interface and CapriAvatarPresentationController.
+- The current HUD surface consumes presentation frames and reflects input focus, brain-request thinking, and device TTS speech start/completion.
+- Unit tests cover the state sequence and expression intensity clamping.
+- This is the control/presentation contract only. The actual animated 2D/2.5D character renderer, assets, expression rig, and Capri-originated reaction decisions are not implemented yet.
