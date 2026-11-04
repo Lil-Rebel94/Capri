@@ -294,3 +294,55 @@ def test_chat_rejects_out_of_range_embodied_state(monkeypatch):
             },
         )
     assert response.status_code == 422
+
+
+def test_chat_injects_consolidated_experience_memory(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeAsyncClient)
+    memory = [
+        '{"at_ms":1000,"moment":"comfort","feedback":0.8,"closeness":0.7,"preference":0.2}',
+        '{"at_ms":2000,"moment":"collaboration","feedback":1.0,"closeness":0.9,"preference":0.3}',
+    ]
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={
+                "capri_experience_memory": memory,
+                "messages": [{"role": "user", "content": "Good morning, Capri."}],
+            },
+        )
+
+    assert response.status_code == 200
+    prompt = FakeAsyncClient.last_request["json"]["messages"][0]["content"]
+    assert "CAPRI'S RECENT CONSOLIDATED EXPERIENCE MEMORY" in prompt
+    assert '"moment":"comfort"' in prompt
+    assert "current interaction and explicit boundaries take priority" in prompt
+
+
+def test_chat_rejects_oversized_experience_memory(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={
+                "capri_experience_memory": ["x" * 321],
+                "messages": [{"role": "user", "content": "Hi"}],
+            },
+        )
+    assert response.status_code == 422
+
+
+def test_chat_rejects_too_many_experience_memories(monkeypatch):
+    configured_env(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={
+                "capri_experience_memory": ["{}"] * 21,
+                "messages": [{"role": "user", "content": "Hi"}],
+            },
+        )
+    assert response.status_code == 422
