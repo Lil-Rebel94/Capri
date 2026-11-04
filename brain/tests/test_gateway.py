@@ -965,3 +965,34 @@ def test_aihorde_chat_rejects_extra_private_memory_field(monkeypatch):
             },
         )
     assert response.status_code == 422
+
+
+def test_status_requires_approved_model_when_ai_horde_is_selected(monkeypatch):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_BRAIN_PROVIDER", "aihorde")
+    monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "aihorde.net")
+    monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
+    monkeypatch.delenv("CAPRI_AI_HORDE_ALLOWED_MODELS", raising=False)
+    with TestClient(main.app) as client:
+        response = client.get(
+            "/v1/status",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+        )
+    assert response.status_code == 503
+    assert "no owner-approved model" in response.json()["detail"]
+
+
+def test_legacy_chat_route_cannot_silently_fall_back_when_horde_selected(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.setenv("CAPRI_BRAIN_PROVIDER", "aihorde")
+    FakeAsyncClient.last_request = None
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeAsyncClient)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"messages": [{"role": "user", "content": "Hello"}]},
+        )
+    assert response.status_code == 409
+    assert "dedicated /v1/aihorde/chat route" in response.json()["detail"]
+    assert FakeAsyncClient.last_request is None
