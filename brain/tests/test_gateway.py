@@ -39,6 +39,9 @@ class FakeAIHordeClient:
         FakeAIHordeClient.submitted = kwargs
         return {"id": "00000000-0000-0000-0000-000000000001"}
 
+    async def list_available_text_models(self):
+        return [{"name": "aphrodite/IndependentModel-32B", "count": 2, "queued": 1}]
+
     async def get_chat_status(self, request_id):
         return {
             "done": True,
@@ -996,3 +999,21 @@ def test_legacy_chat_route_cannot_silently_fall_back_when_horde_selected(monkeyp
     assert response.status_code == 409
     assert "dedicated /v1/aihorde/chat route" in response.json()["detail"]
     assert FakeAsyncClient.last_request is None
+
+
+def test_aihorde_model_catalogue_is_authenticated_and_requires_owner_approval(monkeypatch):
+    monkeypatch.setenv("CAPRI_GATEWAY_TOKEN", "test-gateway-secret")
+    monkeypatch.setenv("CAPRI_BRAIN_PROVIDER", "aihorde")
+    monkeypatch.setenv("CAPRI_FREE_PROVIDER_HOSTS", "aihorde.net")
+    monkeypatch.setenv("CAPRI_REMOTE_PROVIDER_FREE_CONFIRMED", "true")
+    monkeypatch.setattr(main, "AIHordeClient", FakeAIHordeClient)
+    with TestClient(main.app) as client:
+        unauthenticated = client.get("/v1/aihorde/models")
+        response = client.get(
+            "/v1/aihorde/models",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+        )
+    assert unauthenticated.status_code == 401
+    assert response.status_code == 200
+    assert response.json()["approval_required"] is True
+    assert response.json()["models"][0]["name"] == "aphrodite/IndependentModel-32B"
