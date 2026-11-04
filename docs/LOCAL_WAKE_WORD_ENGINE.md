@@ -100,6 +100,17 @@ The AAR's 47.2 MB download size is not the same as the final arm64 APK size. No 
 11. Gate KWS during Capri TTS, then reset its stream before resuming.
 12. Power Off stops AudioRecord, releases the KWS stream and spotter, cancels ASR, clears all audio/pre-roll/command state, and stops both microphone and runtime services.
 
+## Implemented pure-Kotlin command-capture primitives
+
+Two engine-independent building blocks now exist in the Android source tree:
+
+- `CapriCommandEndpointing` consumes 16 kHz mono PCM16 frames and exposes explicit outcomes: continue, complete, no-speech timeout, maximum duration, or cancelled.
+- Default endpoint policy: 3 seconds of silence after speech; owner-requested 2–5 second range is enforced; 8 seconds to begin speaking after wake; 30-second hard maximum command window.
+- Default voice-activity threshold is normalized PCM RMS 0.015. This is a provisional starting threshold, not calibrated microphone/VAD performance. Real-device noise and speech measurements must tune it.
+- `CapriPcm16RingBuffer` has a fixed capacity, copies samples rather than retaining caller arrays, returns ordered snapshots, and zeroes its backing array on clear.
+
+These primitives have JVM unit tests for speech/silence endpointing, no-speech timeout, maximum duration, cancellation, threshold behavior, silence configuration, ring-buffer wraparound, explicit append length, and clearing. The tests are source-only and have not been run. These classes do not yet open AudioRecord, call sherpa-onnx, or connect to the existing voice service.
+
 ## Implementation safeguards
 
 - One owner-visible microphone foreground service owns AudioRecord. Never run SpeechRecognizer and AudioRecord concurrently.
@@ -125,4 +136,4 @@ The AAR's 47.2 MB download size is not the same as the final arm64 APK size. No 
 
 ## Current status
 
-Research and architecture plus a small testable wake-phrase parsing extraction. The existing SpeechRecognizer service now delegates leading-phrase parsing to `CapriWakePhraseParser`, with four JVM unit tests covering wake-only, wake-plus-command, non-leading mentions, and blank input. These tests were added but not executed. No sherpa-onnx dependency, native library, model weights, keyword file, AudioRecord pipeline, or local ASR pipeline has been added; the existing Android SpeechRecognizer loop remains active in source. No APK build, automated test run, GitHub Actions run, install, or target-phone test was performed.
+Research and architecture plus testable wake-phrase and command-capture primitives. The existing SpeechRecognizer service delegates leading-phrase parsing to `CapriWakePhraseParser`, with four JVM unit tests. `CapriCommandEndpointing` and `CapriPcm16RingBuffer` add nine JVM test cases for endpointing and bounded audio storage. All these tests were added but not executed. No sherpa-onnx dependency, native library, model weights, keyword file, AudioRecord pipeline, or local ASR pipeline has been added; the existing Android SpeechRecognizer loop remains active in source. No APK build, automated test run, GitHub Actions run, install, or target-phone test was performed.
