@@ -107,6 +107,16 @@ class CapriListeningService : Service() {
                     retryDelayMs = 1000L
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
+                    val ignoreWakeUntil = getSharedPreferences(PREFS, MODE_PRIVATE)
+                        .getLong(KEY_IGNORE_WAKE_UNTIL, 0L)
+                    if (System.currentTimeMillis() < ignoreWakeUntil) {
+                        if (recognizer === engine) {
+                            engine.destroy()
+                            recognizer = null
+                            scheduleRecognitionRestart(250L)
+                        }
+                        return
+                    }
                     val wakePattern = Regex("""^capri[,.!?;:]?\s*(.*)$""", RegexOption.IGNORE_CASE)
                     val wakeMatch = wakePattern.matchEntire(phrase)
                     val command = when {
@@ -224,6 +234,7 @@ class CapriListeningService : Service() {
         const val KEY_ACTIVE = "ambient_listening_active"
         const val KEY_PENDING_TRANSCRIPT = "pending_wake_transcript"
         const val KEY_PENDING_TRANSCRIPT_AT = "pending_wake_transcript_at"
+        const val KEY_IGNORE_WAKE_UNTIL = "ignore_wake_until"
         private const val CHANNEL_ID = "capri_listening"
         private const val NOTIFICATION_ID = 621
     }
