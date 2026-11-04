@@ -1,53 +1,55 @@
-# Capri Voice Design and Temporary TTS Plan
+# Capri Voice Design and Android Integration
 
-## Voice identity
+## Owner-selected voice
 
-Capri's voice should feel like one recognizable character, not a stock assistant or generic anime-girl preset.
+Raven selected the voice heard in the Capri Desktop greeting samples. Preserve that exact voice identity; do not substitute a generic Android voice.
 
-Owner-established direction:
-- Female voice with a bright, textured, slightly husky quality.
-- Warm lower register with lively forward resonance.
-- Conversational and elastic rhythm; sly pauses and playful emphasis.
-- Mischievous theatricality, layered amusement and curiosity, and occasional quiet intimidation.
-- Distinctive "flavor" without becoming a caricature.
-- Original voice identity. Do not clone or imitate Brittany Lauda, or create a recognizable soundalike. A source voice may be adapted only with permission and only if the result is genuinely original and non-identical.
+The desktop repository's source distinguishes two paths:
+- **Primary desktop path:** configurable ElevenLabs voice/model. This requires a user-provided API key and remote audio generation; it is not suitable as Capri Android's default because Capri is intended to remain local-first and must not introduce a paid service or send private dialogue to a hosted voice provider.
+- **Offline fallback:** the bundled `capri-voice-1` pack, using sherpa-onnx Kokoro. Its `Her own` preset uses speaker ID **53**, speed **1.1**, US English. Other desktop presets are Bright (2), Sly (6), and Sharp (21, British English).
 
-The TTS voice and Capri's expressive behavior are separate layers. Her dialogue, punctuation, pacing, and delivery cues should reinforce her personality, but must not pretend that a flat synthesizer has expressive abilities it does not possess.
+The local pack manifest in the desktop source identifies:
+- Pack name: `capri-voice-1`
+- Archive: `https://github.com/lachydotmcg/capri-desktop/releases/download/voice-pack-1/capri-voice-1.zip`
+- Archive size: 316,041,808 bytes
+- SHA-256: `9fae085696d68a580d6b1a953d7b253129bfe506a2c016421b306b7237d3214c`
+- Required model assets: `model.onnx`, `voices.bin`, `tokens.txt`, `lexicon-us-en.txt`, `lexicon-gb-en.txt`, and `espeak-ng-data/phontab` (plus the rest of the espeak-ng data directory required by the runtime).
+- Windows-only DLLs in that desktop pack are not Android libraries and must not be copied into the Android app.
 
-## Current implementation (source inspection)
+Source inspected: `lachydotmcg/capri-desktop/app/Voice.cs` and `app/VoicePack.cs`. The desktop implementation constructs a sherpa-onnx Kokoro TTS config and calls the native offline TTS generator with the selected speaker ID and speed.
 
-- Foreground chat and background runtime both use Android `TextToSpeech`.
-- Both currently select `Locale.getDefault()`; neither persists an explicit voice selection.
-- The installed Android TTS engine determines the actual voice and accent. Current pitch and speech rate are not customized.
-- This is a working temporary output path, not Capri's chosen or finished voice.
-- The app already has utterance callbacks for wake-echo suppression and speaking-state UI; voice replacement must preserve those behaviors and work while the Activity is closed.
+## Android implementation target
 
-## Temporary voice path
+Use the same offline Kokoro model and speaker embedding, not a newly selected voice from Android's installed TTS catalogue:
+- Runtime: sherpa-onnx Android/Kotlin API, pinned to a reviewed release that includes Kokoro support.
+- Model: the exact `capri-voice-1` model assets, after archive checksum verification and Android-compatible packaging review.
+- Voice: speaker ID 53, speed 1.1, US English lexicon/language.
+- Output: generated PCM played locally through Android audio output.
+- Keep Android system TTS only as an explicit fallback if the owner chooses it or the Kokoro pack is unavailable.
 
-1. Keep Android TTS as the immediate fallback so speech remains available without downloading a model or requiring a network connection.
-2. Add an owner-controlled voice selector that lists only voices actually exposed by the installed Android TTS engine, with a preview action. Persist the selected voice ID and apply the same selection in both Activity and background runtime.
-3. Keep speech rate and pitch as restrained owner-adjustable controls; avoid exaggerated pitch changes as a substitute for a distinctive voice.
-4. If the installed system voice is unsuitable, evaluate a small local Piper ONNX voice as an optional temporary engine. The previous Nova project used Piper Amy ONNX successfully, but that does not automatically make Amy the right Capri voice or grant permission to bundle/redistribute its model. Inspect the exact model card and license before adoption.
-5. Do not send Capri dialogue to a hosted TTS provider. Temporary and final voice output should remain local unless Raven explicitly approves a specific remote service and the data disclosure.
+Official sherpa-onnx Kotlin API exposes `OfflineTts`, `OfflineTtsKokoroModelConfig`, `GenerationConfig`, and `generate(text, sid, speed)`. The official Android distribution is provided as a release AAR/native libraries; it is not currently present in Capri. The exact AAR version, ABI contents, size, checksum, and license must be pinned before adding it. Capri currently targets arm64-v8a, so do not add unnecessary ABIs.
 
-## Final voice path
+## Required Android work
 
-- Choose or create a properly licensed source voice with explicit permission for the intended use.
-- Develop an original voice profile rather than a recognizable performer imitation.
-- Evaluate naturalness, intelligibility, emotional range, latency, CPU/RAM use, battery and thermal behavior on representative hardware before selecting a runtime.
-- Keep the voice model independently importable/replacable; changing the TTS model must not change Capri's identity, memories, or chat history.
-- Preserve cancellation, utterance completion/error handling, echo suppression, and background speech.
+1. Pin and review a sherpa-onnx Android release that includes the Kokoro Kotlin API. Record upstream version, source commit, Apache-2.0 license, AAR/native library checksum, and arm64-v8a packaging impact.
+2. Add the Android TTS runtime without replacing or modifying the existing llama.cpp JNI runtime.
+3. Add an owner-controlled import/install flow for the desktop voice pack. Verify the full archive SHA-256, reject path traversal, extract only required model assets into app-private storage, validate every required file, and never install desktop DLLs.
+4. Add a single shared `CapriSpeechOutput` abstraction used by both foreground chat and `CapriRuntimeService`. The same engine instance/lifecycle policy must preserve background speech, utterance completion, cancellation, wake-echo suppression, and avatar speaking state.
+5. Initialize Kokoro off the main thread, serialize generation, bound input length, cancel queued work on Power Off, and release native memory on shutdown/critical memory pressure.
+6. Keep Android system TTS as a clearly reported fallback; never silently claim that fallback is the selected Capri voice.
+7. Add a preview button for the selected Kokoro voice and show model installation/initialization status. Do not download the 316 MB pack or native runtime silently; the owner must initiate installation.
+8. Test on a spare/representative Android device before enabling it by default. Do not test or install on Raven's damaged daily S10 without fresh explicit permission.
 
-## Acceptance checks
+## Privacy and cost
 
-- Same selected voice is used in foreground and background.
-- Voice choice survives app restart and runtime process recreation.
-- Owner can preview available voices and return to system default.
-- TTS stays local and works offline.
-- No hidden download, account, paid service, or automatic external audio transmission.
-- No voice model is bundled until its exact license and provenance are reviewed.
-- A voice is not called "Capri's final voice" until Raven has heard and approved it.
+- The Kokoro path is on-device and does not require an API key, subscription, or cloud request.
+- Do not wire ElevenLabs into Capri Android by default. The desktop source's ElevenLabs path is a separate optional remote service and may incur charges or transmit dialogue.
+- No voice audio, model files, or private conversation content should be uploaded automatically.
+- Do not add large binaries or run builds/tests/Actions without Raven's explicit approval.
 
-## Current status
+## Current implementation status
 
-Voice direction is established. Android TTS is the temporary fallback already in source. A selectable/persisted voice setting is not implemented. No dedicated Capri voice model has been selected, downloaded, integrated, or auditioned on the S10.
+- Voice identity and local preset are identified from the desktop source.
+- The current Android app still uses Android `TextToSpeech` in foreground and background; it does **not** yet run Kokoro speaker 53.
+- No sherpa-onnx Android AAR, Kokoro model assets, importer, or shared speech-output adapter has been added.
+- No model has been downloaded, no build/test has been run, and no Android device has been tested.
