@@ -19,6 +19,8 @@ class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRendere
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val destination = RectF()
     private val framesByMode = linkedMapOf<CapriAvatarMode, Map<String, List<Bitmap>>>()
+    private val portraitsByMode = linkedMapOf<CapriAvatarMode, Bitmap>()
+    private var activePortrait: Bitmap? = null
     private var activeFrames: List<Bitmap> = emptyList()
     private var frameIndex = 0
     private var lastFrameAt = 0L
@@ -77,7 +79,7 @@ class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRendere
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val bitmap = activeFrames.getOrNull(frameIndex)
+        val bitmap = activeFrames.getOrNull(frameIndex) ?: activePortrait
         if (bitmap != null && !bitmap.isRecycled) {
             val scale = minOf(width.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
             val drawWidth = bitmap.width * scale
@@ -102,6 +104,12 @@ class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRendere
         try {
             val manifestText = context.assets.open(MANIFEST_PATH).bufferedReader().use { it.readText() }
             val manifest = CapriAvatarAssetManifest.parse(manifestText)
+            manifest.portraitsByMode.forEach { (mode, relativePath) ->
+                val portrait = context.assets.open("$ASSET_ROOT/$relativePath").use {
+                    BitmapFactory.decodeStream(it)
+                }
+                if (portrait != null) portraitsByMode[mode] = portrait
+            }
             manifest.framesByMode.forEach { (mode, states) ->
                 val decodedStates = linkedMapOf<String, List<Bitmap>>()
                 states.forEach { (state, paths) ->
@@ -116,7 +124,7 @@ class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRendere
                 }
                 if (decodedStates.isNotEmpty()) framesByMode[mode] = decodedStates
             }
-            assetMessage = if (framesByMode.isEmpty()) {
+            assetMessage = if (framesByMode.isEmpty() && portraitsByMode.isEmpty()) {
                 "CAPRI FRAME SET EMPTY"
             } else {
                 "CAPRI // ANIME FRAME SET READY"
@@ -132,10 +140,12 @@ class CapriAnimeAvatarView(context: Context) : View(context), CapriAvatarRendere
         activeFrames = modeFrames?.get(state)
             ?: modeFrames?.get("IDLE")
             ?: emptyList()
+        activePortrait = portraitsByMode[currentMode]
         assetMessage = when {
-            activeFrames.isNotEmpty() -> "CAPRI // ${currentMode.label.uppercase()} ART READY"
+            activeFrames.isNotEmpty() -> "CAPRI // ${currentMode.label.uppercase()} ANIMATED ART READY"
+            activePortrait != null -> "CAPRI // ${currentMode.label.uppercase()} TEMPORARY PORTRAIT"
             currentMode != CapriAvatarMode.NORMAL -> "${currentMode.label.uppercase()} ART NOT INSTALLED"
-            framesByMode.isEmpty() -> "CAPRI ANIME FRAME ASSETS NOT INSTALLED"
+            framesByMode.isEmpty() && portraitsByMode.isEmpty() -> "CAPRI ANIME ART NOT INSTALLED"
             else -> "CAPRI NORMAL FRAME SET EMPTY"
         }
         frameIndex = 0
