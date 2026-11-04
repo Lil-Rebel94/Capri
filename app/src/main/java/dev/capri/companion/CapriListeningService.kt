@@ -204,6 +204,11 @@ class CapriListeningService : Service() {
     }
 
     private fun notification(): Notification {
+        val powerOff = PendingIntent.getService(
+            this, 6213, Intent(this, CapriRuntimeService::class.java)
+                .setAction(CapriRuntimeService.ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
@@ -214,6 +219,7 @@ class CapriListeningService : Service() {
             .setContentTitle("Capri is listening")
             .setContentText("Wake word active. Capri stays in the background.")
             .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
             .build()
     }
 
