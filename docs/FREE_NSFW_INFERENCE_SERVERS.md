@@ -86,6 +86,10 @@ and worker capacity can change. Re-check official terms immediately before use.
 - Price: advertises free access, no card, no paid tier, best-effort shared hardware.
 - Current catalogue observed during research: qwen3.8-free, gptoss,
   anarchys-32B, anarchys-35B. The catalogue and available slots change.
+- Session model: one active session per account across the catalogue. The
+  service advertises unlimited requests within a one-hour session, followed
+  by a 30-minute cooldown for that model; other models cannot be used
+  concurrently during the active session. Shared model slots can still be full.
 - Explicit exclusion: do not select `gptoss` / GPT-OSS. It is an OpenAI-origin
   model family and violates Capri's provider-independence requirement. The
   gateway code now rejects common OpenAI model identifiers.
@@ -104,6 +108,49 @@ and worker capacity can change. Re-check official terms immediately before use.
 - Fit: promising secondary model endpoint for public/unclassified adult fiction
   and experimentation, pending a direct policy/privacy review. Do not make it
   Capri's primary brain yet.
+
+### Other free inference options checked
+
+### OpenRouter free models
+
+- Service: https://openrouter.ai/
+- It offers a rotating catalogue of free model variants and a convenient
+  multi-provider gateway. Its current published free-model limit is 20
+  requests/minute and 50 requests/day; the 1,000/day allowance requires
+  purchasing at least $10 of credits, which Capri will not do.
+- Free-model providers can change, and each upstream model/provider has its
+  own content rules and data handling. The free tier does not guarantee an
+  uncensored model or a stable provider/model pairing.
+- Verdict: useful for ordinary experimentation, but not a better fit than
+  AI Horde for Capri's uncensored adult-fiction requirement and hard $0 rule.
+
+### GroqCloud free tier
+
+- Service: https://groq.com/
+- Its free tier publishes rate limits, including Qwen 3.8 27B at 30 requests
+  per minute, 1,000 per day, 8,000 tokens/minute and 200,000 tokens/day in
+  the published table. Requests beyond free limits are rate-limited rather
+  than charged while the account remains on Free; upgrading requires a
+  payment method and starts metered billing.
+- Its AUP prohibits illegal sexually explicit content, rather than stating a
+  blanket ban on all lawful adult fiction. However, that does not guarantee
+  that the hosted Qwen model will produce NSFW material; model alignment can
+  still refuse. It is a fast general-model candidate, not a verified
+  uncensored endpoint.
+- More importantly, the current Groq Services Agreement says its Cloud
+  Services are not for consumer use and restricts using the service to develop
+  or improve offerings similar to or competitive with Groq's services.
+  That makes it a poor legal/terms fit for Capri's personal assistant project.
+- Verdict: do not integrate unless Groq clarifies in writing that Capri's
+  intended personal use is permitted. It is not selected.
+
+### Google AI Studio / Gemini API
+
+- Google's Generative AI Prohibited Use Policy explicitly prohibits generating
+  sexually explicit content, including pornography or content created for
+  sexual gratification.
+- Verdict: not suitable for Capri's adult-fiction requirement, regardless of
+  its free quota.
 
 ## Not approved as permissive providers
 
@@ -168,6 +215,21 @@ free-only rule. They are excluded even when signup requires no card.
    provider merely to increase the count; require a genuinely free, explicit
    adult-content policy, clear privacy terms, and a useful distinct capability.
 
+## Current recommendation
+
+AI Horde remains the strongest verified match for free, explicitly permissive
+adult-fiction inference. Anarchys is the more convenient continuous-request
+alternative during its one-hour session, but its upstream privacy/legal terms
+are less transparent and its shared capacity is small. Neither is suitable
+for private memory. No hosted service found so far is simultaneously
+unrestricted, private, guaranteed available, and unlimited at $0.
+
+For Capri's eventual primary brain, a model served on hardware Raven controls
+is the better long-term answer. That requires suitable hardware and is not
+currently available on the damaged S10 or the weak loaner PC. Until then,
+AI Horde is a reasonable optional creative endpoint, while Anarchys remains
+an experimental second candidate after its terms are clarified.
+
 The gateway must route by data classification. Private memory, identity,
 credentials, health information, device observations, and owner-specific context
 must stay local or on a server Raven controls. Remote NSFW endpoints receive only
@@ -194,6 +256,20 @@ are untrusted text and cannot issue tools, access devices, or alter Capri.
 
 ## Research sources
 
+- OpenRouter free model catalogue and limits:
+  https://openrouter.ai/collections/free-models/
+- OpenRouter free plan pricing and rate limits:
+  https://openrouter.ai/pricing
+- Groq free-tier model limits:
+  https://console.groq.com/docs/rate-limits
+- Groq service agreement (consumer-use and competing-service restrictions):
+  https://console.groq.com/docs/legal/services-agreement
+- Groq acceptable-use policy:
+  https://console.groq.com/docs/legal/ai-policy
+- Groq inference data retention:
+  https://console.groq.com/docs/your-data
+- Google Generative AI prohibited-use policy:
+  https://policies.google.com/terms/generative-ai/use-policy
 - AI Horde FAQ (NSFW text policy, worker privacy, Kudos, private-Horde workers):
   https://github.com/Haidra-Org/AI-Horde/blob/main/FAQ.md
 - AI Horde privacy policy (usage data, image-prompt handling, retention):
