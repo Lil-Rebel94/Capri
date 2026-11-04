@@ -28,13 +28,13 @@ void release_model_locked() {
 }
 }
 
-JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *, void *) {
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *, void *) {
     llama_backend_init();
     g_backend_ready = true;
     return JNI_VERSION_1_6;
 }
 
-JNIEXPORT void JNICALL JNI_OnUnload(JavaVM *, void *) {
+extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM *, void *) {
     std::lock_guard<std::mutex> lock(g_runtime_mutex);
     release_model_locked();
     if (g_backend_ready) {
