@@ -132,6 +132,10 @@ class CapriRuntimeService : Service() {
             }
             ACTION_START -> {
                 expireStaleDirectedPresence()
+                // A previous microphone-active flag may survive a process death or reboot.
+                // The listening service will publish a fresh active state when it starts.
+                getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(CapriListeningService.KEY_ACTIVE, false).apply()
                 startForeground(NOTIFICATION_ID, buildNotification())
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putBoolean(KEY_DESIRED_ON, true)
@@ -148,6 +152,9 @@ class CapriRuntimeService : Service() {
                     return START_NOT_STICKY
                 }
                 expireStaleDirectedPresence()
+                // Do not trust a persisted mic-active bit after Android restarted the process.
+                getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(CapriListeningService.KEY_ACTIVE, false).apply()
                 startForeground(NOTIFICATION_ID, buildNotification())
                 state.edit().putBoolean(KEY_ACTIVE, true).apply()
                 checkSavedGateway()
