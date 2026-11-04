@@ -83,3 +83,13 @@ This document is the current source of truth for Capri's first home-screen desig
 - Added an asset manifest template, a validated manifest parser, unit tests for ordered frames/state fallback/path traversal rejection/version rejection, and instructions for supplying permitted character frames. The online images are referenced for visual accuracy but have not been copied into the repository.
 - **Important:** renderer plumbing is implemented; the anime frame pack is still absent. Therefore Capri does not yet visually render 1:1, and no APK build or S10 test has been performed.
 - The main and secondary portrait surfaces now share the same frame-based anime renderer; the secondary window inherits the current presentation state when opened. No substitute avatar is drawn when the anime art pack is missing.
+
+
+## Adult Capri avatar variant — user-approved direction (2026-11-03)
+- The user explicitly defines this Capri variant as adult/18+.
+- Preserve Capri's exact recognizable anime identity: huge red/hot-pink angular hair silhouette, neon-green face, blue/cyan eyes, black lower-face mask, sharp white grin, and black/red/green fragmented cyberpunk shapes.
+- Add two modular outfit presets based on the user's uploaded references: (1) black-and-white short-skirt maid outfit with frills, apron, puff sleeves and fitted bodice; (2) cat outfit with cat ears, paw gloves and a dark glossy fitted silhouette with neon accents.
+- Requested stylized proportions: 42G-style fuller bust, lifted/gravity-defying supported appearance, rounded fuller butt/hips, thick thighs, and a visible thigh gap.
+- Keep proportion styling configurable independently of outfit selection and expression state.
+- Future optional nudity is a separate adult presentation mode. It is not implemented by the current frame renderer.
+- The supplied images are design references only; no image assets are bundled or claimed as integrated by this change.
