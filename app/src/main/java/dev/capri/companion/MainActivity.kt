@@ -196,9 +196,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (phrase.isNotBlank()) {
                 chatInput.setText(phrase)
                 chatInput.setSelection(chatInput.text.length)
+                if (::homeScreen.isInitialized) {
+                    homeScreen.setDraft(phrase)
+                    homeScreen.setConversationText("I heard: " + phrase)
+                }
                 chatStatus.text = "Capri heard you. Review the request, then send it."
             } else {
                 chatStatus.text = "Capri heard her name. Go ahead; the current version still needs you to send the request."
+                if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
             }
         }
     }
