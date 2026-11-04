@@ -15,6 +15,7 @@ class CapriCommandEndpointingTest {
         assertEquals(CapriCommandEndpointing.Outcome.CONTINUE, policy.acceptPcm16(loudFrame, 100L))
         assertEquals(CapriCommandEndpointing.Outcome.CONTINUE, policy.acceptPcm16(quietFrame, 2_900L))
         assertEquals(CapriCommandEndpointing.Outcome.COMPLETE, policy.acceptPcm16(quietFrame, 3_100L))
+        assertEquals(CapriCommandEndpointing.Outcome.COMPLETE, policy.acceptPcm16(quietFrame, 3_200L))
     }
 
     @Test
@@ -38,7 +39,7 @@ class CapriCommandEndpointingTest {
         val policy = CapriCommandEndpointing()
         policy.begin(0L)
         policy.cancel()
-        assertEquals(CapriCommandEndpointing.Outcome.COMPLETE, policy.acceptPcm16(loudFrame, 100L))
+        assertEquals(CapriCommandEndpointing.Outcome.CANCELLED, policy.acceptPcm16(loudFrame, 100L))
     }
 
     @Test
