@@ -1712,20 +1712,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun sendLocalChatMessage() {
         if (chatRequestInProgress) {
             chatStatus.text = "Capri is still answering. Give her a second."
+            homeScreen.setConversationText(chatStatus.text.toString())
             return
         }
         val text = chatInput.text.toString().trim()
         if (text.isBlank()) {
             chatStatus.text = "Type a message first."
+            homeScreen.setConversationText(chatStatus.text.toString())
             return
         }
         if (text.length > 4000) {
             chatStatus.text = "Keep local messages under 4,000 characters for the current 1K context profile."
+            homeScreen.setConversationText(chatStatus.text.toString())
             return
         }
         val runtimeStatus = localModelRuntime.status()
         if (!runtimeStatus.available || !runtimeStatus.modelLoaded) {
-            chatStatus.text = "Local inference is unavailable. Import, review, approve, and load a GGUF model first. No remote fallback was attempted."
+            chatStatus.text = runtimeStatus.message + " Import, review, approve, and load a GGUF model when the native engine is available. No remote fallback was attempted."
+            homeScreen.setConversationText(chatStatus.text.toString())
+            refreshHomeStatus()
             return
         }
 
@@ -1908,7 +1913,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 ) {
                     localModelRuntime.status().message
                 } else {
-                    "Local model load failed or the model is not owner-approved."
+                    val runtime = localModelRuntime.status()
+                    if (!runtime.available) runtime.message
+                    else "Local model load failed or the model is not owner-approved."
                 }
             }.getOrElse {
                 "Local model load failed: " + (it.message ?: it.javaClass.simpleName)
