@@ -43,7 +43,7 @@ When there is no internet route, the gateway is unreachable, or the upstream pro
 
 Offline mode must never pretend that a remote action, model inference, device command, or queued request succeeded. Pending work must be visibly pending, cancellable, and re-authorized when necessary.
 
-**Local model decision:** Capri's first on-device inference path is planned around llama.cpp + GGUF embedded in the Android app through NDK/JNI. Qwen3-1.7B GGUF is the provisional evaluation candidate, with a 0.6B fallback if memory/thermal measurements require it. This is not implemented or selected as a final model. AI Horde remains the selected remote provider for explicitly public requests; it is not an automatic fallback for private local requests.
+**Local model decision:** Capri's first on-device inference path is planned around llama.cpp + GGUF embedded in the Android app through NDK/JNI. Local lawful, consensual adult NSFW fiction is a hard acceptance requirement. The first model to evaluate is Novaciano's Dolphin 3.0 L3.2 1B RP Uncensored GGUF, with Huihui Qwen3 1.7B Abliterated v2 as a comparison candidate. Neither has passed Capri's test set or been installed. AI Horde remains a separate remote provider for explicitly public requests; it is not an automatic fallback for private local requests. See [LOCAL_MODEL_RUNTIME.md](LOCAL_MODEL_RUNTIME.md).
 
 **Current truth:** The app already has local UI, explicit local notes, local preference storage, Android TTS, and device discovery code. However, chat currently requires an HTTPS gateway URL and session token; a failed request displays an error. There is no embedded local inference runtime, no offline LLM fallback, no durable chat transcript, and no implemented offline request queue. See [LOCAL_MODEL_RUNTIME.md](LOCAL_MODEL_RUNTIME.md) for the staged implementation decision and device safeguards.
 
@@ -163,7 +163,7 @@ Offline operation must not weaken authentication or grant new privileges. A prev
 | Gateway deployment and upstream availability | Not verified / operational prerequisite | Requires configured secrets, deployment, HTTPS, and live test |
 | Explicit local memory notes | Implemented | Android preferences, max 50; user-entered only |
 | Durable conversation history | Not implemented | Current chat list is session memory only |
-| Local offline chat inference | Documented/planned | llama.cpp + GGUF Android NDK/JNI; Qwen3-1.7B provisional candidate; no runtime yet |
+| Local offline chat inference | Documented/planned | llama.cpp + GGUF Android NDK/JNI; NSFW RP acceptance required; Dolphin 3.0 L3.2 1B RP first evaluation candidate; no runtime yet |
 | Graceful offline mode and engine routing | Not implemented | Current chat reports gateway/network failure; no silent fallback is permitted |
 | Local Android TTS | Implemented | Uses installed system TTS; voice depends on device engine |
 | Speech recognition / full voice pipeline | Not implemented | No STT integration found in inspected source |
