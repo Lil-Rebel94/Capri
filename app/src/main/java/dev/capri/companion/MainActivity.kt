@@ -525,14 +525,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Speak to Capri"
             setOnClickListener { startVoiceInput() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        content.addView(Button(this).apply {
-            text = "Start ambient listening"
-            setOnClickListener { requestAmbientListening() }
-        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        content.addView(Button(this).apply {
-            text = "Stop ambient listening"
-            setOnClickListener { stopService(Intent(this@MainActivity, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP)) }
-        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         remoteChatPublicConsent = CheckBox(this).apply {
             text = "I confirm this conversation is public/non-sensitive and may be sent to the configured remote provider. Private memory will not be attached."
             isChecked = false
@@ -1381,31 +1373,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (!isFinishing && !isDestroyed) chatStatus.text = result
             }
         }.start()
-    }
-
-    private fun toggleAmbientListening() {
-        if (ambientListeningRequested) {
-            stopService(Intent(this, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP))
-            ambientListeningRequested = false
-            homeScreen.setAmbientListening(false)
-            homeScreen.setConversationText("Ambient microphone stopped. Capri's main runtime is unchanged.")
-        } else {
-            requestAmbientListening()
-        }
-    }
-
-    private fun requestAmbientListening() {
-        val runtimeOn = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
-            .getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
-        if (!runtimeOn) {
-            homeScreen.setConversationText("Power on Capri before enabling ambient listening.")
-            return
-        }
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
-            return
-        }
-        startAmbientListeningService()
     }
 
     private fun startAmbientListeningService() {
