@@ -63,7 +63,6 @@ class CapriListeningService : Service() {
             return START_NOT_STICKY
         }
         startForeground(NOTIFICATION_ID, notification())
-        setListeningActive(true)
         startRecognition()
         return START_STICKY
     }
@@ -81,7 +80,11 @@ class CapriListeningService : Service() {
         }
         recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { engine ->
             engine.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: android.os.Bundle?) { listening = true; retryDelayMs = 1000L }
+                override fun onReadyForSpeech(params: android.os.Bundle?) {
+                    listening = true
+                    retryDelayMs = 1000L
+                    setListeningActive(true)
+                }
                 override fun onBeginningOfSpeech() = Unit
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -89,6 +92,7 @@ class CapriListeningService : Service() {
                 override fun onError(error: Int) {
                     listening = false
                     if (recognizer === engine) {
+                        setListeningActive(false)
                         engine.destroy()
                         recognizer = null
                         if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
@@ -171,6 +175,7 @@ class CapriListeningService : Service() {
                 recognizer = null
                 stopSelf()
             } catch (_: RuntimeException) {
+                setListeningActive(false)
                 engine.destroy()
                 recognizer = null
                 val delay = retryDelayMs
