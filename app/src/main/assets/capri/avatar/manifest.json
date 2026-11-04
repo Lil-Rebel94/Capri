@@ -9,16 +9,16 @@
   },
   "modes": {
     "NORMAL": {
-      "portrait": "portraits/normal/normal.png"
+      "portrait": "portraits/normal/HVq-zv0bwAAzWrQ.webp"
     },
     "MAID": {
-      "portrait": "portraits/maid/maid.png"
+      "portrait": "portraits/maid/HVq-0Yha0AA4DOs.webp"
     },
     "CAT": {
-      "portrait": "portraits/cat/cat.png"
+      "portrait": "portraits/cat/HVq-z86bMAAn9D0.webp"
     },
     "NSFW": {
-      "portrait": "portraits/nsfw/nsfw.png"
+      "portrait": "portraits/nsfw/90350a8726b0a76f0c03ea54e41bf7e0.jpeg"
     }
   }
 }
