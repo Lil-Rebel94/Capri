@@ -266,4 +266,4 @@ The importer:
 - finalizes the file in the same private directory and removes the temporary file on failure;
 - does not download, auto-select, load, or execute the imported model.
 
-**Integration status:** the utility is not yet connected to the Activity's document-picker UI, model catalogue/selection state, or a llama.cpp runtime. It has not been compiled or tested. Importing a file does not approve its model, prove its license, or make local inference operational.
+**Integration status:** the Activity now exposes an owner-triggered Android document picker and imports the selected file on a worker thread into app-private storage, then displays its SHA-256. There is still no model catalogue/selection state or llama.cpp runtime. The import path has not been compiled or tested. Importing a file does not approve its model, prove its license, or make local inference operational.
