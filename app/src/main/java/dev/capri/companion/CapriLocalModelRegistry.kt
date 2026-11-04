@@ -189,12 +189,20 @@ class CapriLocalModelRegistry(
                 output.write(JSONObject().put("version", 1).put("models", array).toString().toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
-            Files.move(
-                temporary.toPath(),
-                catalogueFile.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE
-            )
+            try {
+                Files.move(
+                    temporary.toPath(),
+                    catalogueFile.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(
+                    temporary.toPath(),
+                    catalogueFile.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
+            }
         } finally {
             if (temporary.exists()) temporary.delete()
         }
