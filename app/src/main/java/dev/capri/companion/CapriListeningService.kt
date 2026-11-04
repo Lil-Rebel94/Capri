@@ -105,6 +105,12 @@ class CapriListeningService : Service() {
                     val wakeMatch = wakePattern.matchEntire(phrase)
                     val command = wakeMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
                     if (wakeMatch != null) {
+                        // Persist a short-lived, app-private handoff so a phrase is
+                        // not lost when MainActivity is paused or recreated.
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString(KEY_PENDING_TRANSCRIPT, command)
+                            .putLong(KEY_PENDING_TRANSCRIPT_AT, System.currentTimeMillis())
+                            .apply()
                         sendBroadcast(
                             Intent(ACTION_TRANSCRIPT).setPackage(packageName)
                                 .putExtra(EXTRA_TRANSCRIPT, command)
@@ -198,6 +204,8 @@ class CapriListeningService : Service() {
         const val EXTRA_WAKE_DETECTED = "wake_detected"
         const val PREFS = "capri_listening_state"
         const val KEY_ACTIVE = "ambient_listening_active"
+        const val KEY_PENDING_TRANSCRIPT = "pending_wake_transcript"
+        const val KEY_PENDING_TRANSCRIPT_AT = "pending_wake_transcript_at"
         private const val CHANNEL_ID = "capri_listening"
         private const val NOTIFICATION_ID = 621
     }
