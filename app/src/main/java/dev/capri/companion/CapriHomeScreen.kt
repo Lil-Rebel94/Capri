@@ -3,6 +3,8 @@ package dev.capri.companion
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -39,6 +41,22 @@ class CapriHomeScreen(
     private var latestAvatarFrame = CapriAvatarFrame(CapriAvatarState.IDLE, "neutral")
     private var selectedMood = initialMood
     private var selectedAvatarMode = CapriAvatarMode.NORMAL
+    private var glitchStartedAt = 0L
+    private var glitchDurationMs = 0L
+    private var glitchAttached = false
+    private val glitchPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glitchTick = object : Runnable {
+        override fun run() {
+            if (!glitchAttached || glitchDurationMs <= 0L) return
+            if (System.currentTimeMillis() - glitchStartedAt >= glitchDurationMs) {
+                glitchDurationMs = 0L
+                invalidate()
+            } else {
+                invalidate()
+                postDelayed(this, GLITCH_FRAME_MS)
+            }
+        }
+    }
     private lateinit var avatarModeButton: TextView
 
     init {
@@ -133,6 +151,7 @@ class CapriHomeScreen(
             CapriAvatarMode.valueOf(context.getSharedPreferences(AVATAR_PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_AVATAR_MODE, CapriAvatarMode.NORMAL.name) ?: CapriAvatarMode.NORMAL.name)
         }.getOrDefault(CapriAvatarMode.NORMAL)
+        selectedAvatarMode = avatarModeForMood(selectedMood)
         animeAvatar.setMode(selectedAvatarMode)
         avatarModeButton = TextView(context).apply {
             textSize = 10f
@@ -160,6 +179,7 @@ class CapriHomeScreen(
                 contentDescription = "Set libido level ${level.bars}: ${level.label}"
                 setOnClickListener {
                     selectedMood = level
+                    selectAvatarMode(avatarModeForMood(level))
                     onMoodSelected(level)
                     refreshMoodBars()
                 }
@@ -215,6 +235,65 @@ class CapriHomeScreen(
         addView(composer, composerParams)
     }
 
+    /** Runs a whole-screen expressive glitch without blocking touch, chat, or rendering. */
+    fun triggerOrgasmGlitch(durationMs: Long): Boolean {
+        val boundedDuration = durationMs.coerceIn(MIN_GLITCH_MS, MAX_GLITCH_MS)
+        glitchStartedAt = System.currentTimeMillis()
+        glitchDurationMs = boundedDuration
+        removeCallbacks(glitchTick)
+        post(glitchTick)
+        invalidate()
+        return true
+    }
+
+    fun isGlitching(): Boolean = glitchDurationMs > 0L &&
+        System.currentTimeMillis() - glitchStartedAt < glitchDurationMs
+
+    override fun dispatchDraw(canvas: Canvas) {
+        val elapsed = if (isGlitching()) System.currentTimeMillis() - glitchStartedAt else 0L
+        if (elapsed == 0L) {
+            super.dispatchDraw(canvas)
+            return
+        }
+        val phase = elapsed.toFloat() / glitchDurationMs.coerceAtLeast(1L).toFloat()
+        val pulse = kotlin.math.sin(elapsed.toDouble() / 47.0).toFloat()
+        val strength = 1f - (phase * 0.22f)
+        val shift = dp(2).toFloat() * pulse * strength
+        val save = canvas.save()
+        canvas.translate(shift, 0f)
+        super.dispatchDraw(canvas)
+        canvas.restoreToCount(save)
+        val bandY = ((elapsed * 7L) % height.coerceAtLeast(1)).toFloat()
+        glitchPaint.color = red
+        glitchPaint.alpha = (34 * strength).toInt().coerceIn(0, 50)
+        canvas.drawRect(0f, bandY, width.toFloat(), bandY + dp(3), glitchPaint)
+        glitchPaint.color = green
+        glitchPaint.alpha = (25 * strength).toInt().coerceIn(0, 40)
+        val secondBandY = (bandY + dp(17)) % height.coerceAtLeast(1)
+        canvas.drawRect(0f, secondBandY, width.toFloat(), secondBandY + dp(2), glitchPaint)
+        glitchPaint.color = Color.WHITE
+        glitchPaint.alpha = (10 * strength).toInt().coerceIn(0, 14)
+        val scanStep = dp(5).coerceAtLeast(3)
+        var y = 0
+        while (y < height) {
+            canvas.drawRect(0f, y.toFloat(), width.toFloat(), y + dp(1).toFloat(), glitchPaint)
+            y += scanStep
+        }
+        glitchPaint.alpha = 255
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        glitchAttached = true
+        if (isGlitching()) post(glitchTick)
+    }
+
+    override fun onDetachedFromWindow() {
+        glitchAttached = false
+        removeCallbacks(glitchTick)
+        super.onDetachedFromWindow()
+    }
+
     override fun render(frame: CapriAvatarFrame) {
         latestAvatarFrame = frame
         animeAvatar.render(frame)
@@ -247,6 +326,13 @@ class CapriHomeScreen(
 
     private fun refreshAvatarModeLabel() {
         if (::avatarModeButton.isInitialized) avatarModeButton.text = "APPEARANCE  //  ${selectedAvatarMode.label.uppercase()}  ▾"
+    }
+
+    private fun avatarModeForMood(mood: CapriMoodLevel): CapriAvatarMode = when (mood.bars) {
+        1, 2 -> CapriAvatarMode.NORMAL
+        3 -> CapriAvatarMode.MAID
+        4 -> CapriAvatarMode.CAT
+        else -> CapriAvatarMode.NSFW
     }
 
     private fun refreshMoodBars() {
@@ -282,7 +368,7 @@ class CapriHomeScreen(
             }
         }
         val secondaryAvatar = CapriAnimeAvatarView(context).apply {
-            setMode(selectedAvatarMode)
+            setMode(CapriAvatarMode.NORMAL)
             render(latestAvatarFrame)
         }
         portraitPreview.addView(
@@ -332,5 +418,8 @@ class CapriHomeScreen(
     companion object {
         private const val AVATAR_PREFS = "capri_avatar_preferences"
         private const val KEY_AVATAR_MODE = "avatar_mode"
+        private const val MIN_GLITCH_MS = 2_000L
+        private const val MAX_GLITCH_MS = 7_000L
+        private const val GLITCH_FRAME_MS = 32L
     }
 }
