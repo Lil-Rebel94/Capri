@@ -32,7 +32,6 @@ interface CapriAvatarSurface {
 class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onLocalSend: ((String) -> Unit)? = null
     var onRemoteSend: ((String) -> Unit)? = null
-    var onVoice: (() -> Unit)? = null
     var onPowerToggle: ((Boolean) -> Unit)? = null
     var onManageModel: (() -> Unit)? = null
     var onManageConnections: (() -> Unit)? = null
@@ -300,7 +299,6 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         composer.addView(draftInput, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val voice = actionButton("◉", Color.rgb(39, 82, 112)) { onVoice?.invoke() }
         composer.addView(voice, LinearLayout.LayoutParams(dp(44), dp(48)).apply { leftMargin = dp(6) })
         val local = actionButton("LOCAL", Color.rgb(28, 99, 115)) {
             val text = draftInput.text.toString().trim()
