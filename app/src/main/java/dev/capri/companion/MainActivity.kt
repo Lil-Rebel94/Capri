@@ -989,23 +989,50 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             chatStatus.text = "Capri is still answering. Give her a second."
             return
         }
-        val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
-        val token = gatewayTokenInput.text.toString()
         val text = chatInput.text.toString()
-        if (!endpoint.startsWith("https://", ignoreCase = true)) {
-            chatStatus.text = "Set a valid HTTPS brain address first."
-            return
-        }
-        if (token.isBlank()) {
-            chatStatus.text = "Enter the gateway token. It is kept only in memory for this app session."
-            return
-        }
         if (text.isBlank()) {
             chatStatus.text = "Type a message first."
             return
         }
         if (text.length > 32000) {
             chatStatus.text = "That message is too long. Keep it under 32,000 characters."
+            return
+        }
+
+        // Avatar presets are local app controls: handle them before checking the
+        // gateway so the same command works offline and through future speech input.
+        val requestedAvatarMode = CapriAvatarCommandParser.parse(text)
+        if (requestedAvatarMode != null) {
+            val applied = homeScreen?.selectAvatarMode(requestedAvatarMode) == true
+            if (!applied) {
+                chatStatus.text = "The avatar display is not ready yet. Try again in a moment."
+                return
+            }
+            val reply = "Switched to ${requestedAvatarMode.label.lowercase(Locale.ROOT)} mode."
+            chatMessages.add(JSONObject().put("role", "user").put("content", text))
+            chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
+            while (chatMessages.size > 40) chatMessages.removeAt(0)
+            chatInput.text.clear()
+            renderChatHistory()
+            chatStatus.text = "Avatar changed locally. No brain connection required."
+            if (speechReady) {
+                val result = speech?.speak(
+                    reply, TextToSpeech.QUEUE_ADD, null,
+                    "capri-avatar-mode-${System.currentTimeMillis()}"
+                )
+                if (result == TextToSpeech.ERROR) avatarController?.onSpeechFinished()
+            }
+            return
+        }
+
+        val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
+        val token = gatewayTokenInput.text.toString()
+        if (!endpoint.startsWith("https://", ignoreCase = true)) {
+            chatStatus.text = "Set a valid HTTPS brain address first."
+            return
+        }
+        if (token.isBlank()) {
+            chatStatus.text = "Enter the gateway token. It is kept only in memory for this app session."
             return
         }
 
