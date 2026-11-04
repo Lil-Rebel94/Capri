@@ -286,3 +286,12 @@ The integration research now resolves upstream llama.cpp release `v0.8.0` to ful
 The app currently declares minSdk 26, while the upstream NDK example targets Android API 28. Resolve that compatibility mismatch before enabling Gradle `externalNativeBuild`; do not ship a library with a higher minimum API than the app advertises. Initial integration should remain CPU-only and omit optional acceleration/backends. The complete pin, license, planned build constraints, JNI lifecycle contract, and integration checklist are recorded in `docs/LLAMA_CPP_INTEGRATION_DECISION.md`.
 
 This is a source/research milestone only. Upstream code has not been added, CMake is not wired to Gradle, and no native build or inference has been performed.
+
+
+## GGUF inspection and owner-reviewed model catalogue
+
+The Android import path now parses the GGUF v2/v3 header and bounded metadata without loading tensor weights. It reports model name, architecture, architecture-specific context length, parameter count when present, and whether an embedded `tokenizer.chat_template` exists. Unsupported versions, unreasonable metadata counts/string lengths, invalid types, and out-of-file reads are rejected. Metadata is treated as untrusted input; this reader does not execute model data.
+
+Imported files are registered in an app-private catalogue at `capri-local-models.json`. Import alone never approves a model. The review UI asks the owner to provide the published model identity, HTTPS source/repository, license name, and HTTPS license reference, then requires an explicit review checkbox. Approval is tied to the exact imported SHA-256 and file size. A future runtime must call `verifiedApprovedFile()` immediately before load; changed, missing, renamed, or unapproved files fail closed. Approval can be revoked.
+
+The metadata reader and registry have unit tests authored for key-order handling, unsupported versions, explicit approval, hash tampering, and revocation. **These tests have not been run.** No GGUF candidate has been imported or approved on a device, and the JNI/llama.cpp runtime is still unavailable. Model-card claims and a visible chat template do not replace review of the actual upstream model terms or a repeatable NSFW/roleplay evaluation.
