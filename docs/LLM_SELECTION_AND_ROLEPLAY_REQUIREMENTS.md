@@ -51,6 +51,27 @@ Verify current provider limits, retention, training use, license, and billing
 terms before any remote endpoint is configured. If no-cost operation cannot be
 guaranteed, do not connect it.
 
+## Local/offline model candidate update (2026-11-03)
+
+The first on-device runtime is planned as llama.cpp embedded in the Android app
+through NDK/JNI, loading GGUF weights from app-private storage. The provisional
+S10 evaluation candidate is Qwen3-1.7B GGUF at Q4 quantization with a 2K context;
+Qwen3-0.6B is only a fallback if memory or thermal limits require it. Neither
+candidate is approved as the final local model. Qwen3's Apache-2.0 license does
+not guarantee permissive NSFW behavior, so adult-fiction tolerance must be
+measured rather than assumed.
+
+The Galaxy S10 5G has Snapdragon 855 and 8 GB RAM on the relevant configuration,
+but usable memory is lower and the owner's daily device has a degraded battery
+and physical damage. No model download, build, benchmark, or install may be
+performed on that daily phone without fresh explicit permission. First develop
+the native runtime and test on a host; device measurements should use a spare
+or explicitly approved repair-safe device.
+
+The authoritative implementation plan and safeguards are in
+`docs/LOCAL_MODEL_RUNTIME.md`. Current source has no embedded local LLM,
+GGUF loader, JNI bridge, model manager, or offline inference fallback.
+
 ## Multi-provider and multi-server architecture
 
 Capri should remain provider-independent. The initial runtime may use one
