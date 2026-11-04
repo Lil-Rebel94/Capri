@@ -16,7 +16,7 @@ import java.util.zip.ZipInputStream
  * Call on a worker thread. No network access is performed.
  */
 object CapriVoicePackImporter {
-    const val PACK_NAME = "capri-voice-1"
+    const val PACK_NAME = CapriVoiceIdentity.PACK_NAME
     const val EXPECTED_ARCHIVE_BYTES = 316_041_808L
     const val EXPECTED_ARCHIVE_SHA256 =
         "9fae085696d68a580d6b1a953d7b253129bfe506a2c016421b306b7237d3214c"
