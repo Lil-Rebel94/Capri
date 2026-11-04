@@ -18,7 +18,7 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .personality import build_system_prompt
 from .research import search_public_web
@@ -157,6 +157,8 @@ class ChatRequest(BaseModel):
 
 class AIHordeChatRequest(BaseModel):
     """A single request explicitly approved for public volunteer-worker processing."""
+
+    model_config = ConfigDict(extra="forbid")
 
     messages: list[ChatMessage] = Field(min_length=1, max_length=20)
     models: list[str] = Field(min_length=1, max_length=5)
