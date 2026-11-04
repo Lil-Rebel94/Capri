@@ -20,7 +20,7 @@ object CapriAndroidMemorySnapshot {
         manager.getMemoryInfo(info)
         return CapriMemorySnapshot(
             totalPhysicalBytes = info.totalMem,
-            availablePhysicalBytes = info.availMem,
+            availableSystemBytes = info.availMem,
             appMemoryClassMb = manager.memoryClass,
             lowMemory = info.lowMemory,
             storageBackedExpansionMb = configuredStorageExpansionMb
