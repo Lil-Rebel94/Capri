@@ -1,7 +1,8 @@
-"""Dormant, public-data-only adapter for the free AI Horde community API.
+"""Public-data-only adapter for the free AI Horde community API.
 
-This module is not wired into the gateway router and makes no requests unless
-an explicit caller invokes it. It uses direct HTTP, not a vendor SDK.
+The gateway's dedicated AI Horde routes call this adapter only after
+authentication, public-context confirmation, and model-allowlist checks.
+It uses direct HTTP, not a vendor SDK.
 """
 from __future__ import annotations
 
