@@ -284,7 +284,7 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeGenerate(
     }
 
     const char * chat_template = llama_model_chat_template(g_model, nullptr);
-    if (chat_template == nullptr || chat_template[0] == '\\0') {
+    if (chat_template == nullptr || chat_template[0] == '\0') {
         throw_state(env, "This GGUF has no embedded chat template. Review its model card and template before use.");
         return nullptr;
     }
