@@ -57,7 +57,7 @@ class CapriModelResourcePolicyTest {
             footprint(900L * 1024L * 1024L)
         )
         assertFalse(result.allowed)
-        assertEquals(CapriModelLoadBlock.INSUFFICIENT_PHYSICAL_MEMORY, result.block)
+        assertEquals(CapriModelLoadBlock.INSUFFICIENT_AVAILABLE_MEMORY, result.block)
     }
 
     @Test fun reportsConfiguredAppHeapClassButDoesNotMistakeItForTotalRam() {
