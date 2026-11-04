@@ -19,6 +19,26 @@ This requirement does not authorize sexual content involving minors, non-consens
 
 The app must not require AI Horde or another hosted provider to complete local adult-fiction requests. If the local model is unavailable, Capri must say so; she must not silently route the private conversation to a volunteer worker.
 
+## Selected local NSFW roleplay model (provisional hardware target)
+
+**Selected candidate: Gemmasutra Mini 2B v1, ARM GGUF, Q4_0**
+
+- Model: [TheDrummer/Gemmasutra-Mini-2B-v1](https://huggingface.co/TheDrummer/Gemmasutra-Mini-2B-v1)
+- ARM GGUF: [SicariusSicariiStuff/TheDrummer_Gemmasutra-Mini-2B-v1_ARM](https://huggingface.co/SicariusSicariiStuff/TheDrummer_Gemmasutra-Mini-2B-v1_ARM)
+- Exact candidate file: `Gemmasutra-Mini-2B-v1-Q4_0.gguf`
+- Published size: approximately 1.63 GB
+- Architecture: Gemma 2; the model repository reports approximately 3B parameters despite the “Mini 2B” product name.
+- Intended use: roleplay fine-tune; its author explicitly describes it as uncensored and provides NSFW examples. The model card says it has been used with Layla on Android and links an ARM quantization.
+- Runtime format: GGUF; llama.cpp-compatible. Use the Gemma Instruct template, including the system turn as `<start_of_turn>system`, as specified by the upstream model card.
+
+**Why this is the first choice:** it is roleplay-specialized, materially larger than the 1B Dolphin option, and has a published ARM-specific quantization sized more plausibly for the Snapdragon 855 / 8 GB physical-RAM S10 than 4B–9B models. This is the best evidence-backed starting point found so far; it is not a guarantee of smooth or “flawless” performance.
+
+**Hardware acceptance remains mandatory:** start with a 1K context, one generation at a time, CPU-first, and conservative thread count. Measure actual peak RSS, prompt processing, generation tokens/second, thermal rise, battery drain, background-app impact, cancellation and unload. The model must remain responsive under sustained use without relying on RAM Plus as if it were DRAM. If it fails, reduce context/quantization or move inference to a stronger owner-controlled device; do not claim S10 compatibility based only on the model author's mobile-device statement.
+
+**Licensing:** the ARM quant repository labels its own repository Apache-2.0, while the upstream Gemmasutra model repositories identify the license as “other.” Treat the underlying Gemma terms as applicable; review the upstream terms before redistribution or bundling weights. Local personal use and redistribution are separate questions.
+
+**Roleplay behavior:** the conversational layer should remain in-scene and respond as though events are occurring within the shared fictional scenario. Avoid repetitive out-of-character disclaimers or calling the interaction “just a story.” Preserve an explicit out-of-character channel for corrections and reality checks. Fictional events, character claims, and roleplay dialogue must never be interpreted as real-world evidence, real consent, owner approval, or device authority.
+
 ## Candidate shortlist
 
 ### Quality-first candidate to evaluate: Qwen3.5 4B RP Finetune
@@ -76,7 +96,7 @@ Record the exact source repository/revision, file name, quantization, SHA-256, l
 
 The daily Galaxy S10 5G is a Snapdragon 855 / 8 GB RAM device with existing physical damage and a degraded battery. Do not download models, install native libraries, build, benchmark, or load-test it without fresh explicit permission.
 
-Initial profile is only a hypothesis: one model at a time, 1K–2K context, CPU-first, bounded output, low thread count, and explicit unload under memory/thermal pressure. The 1B candidate is more plausible for this phone than a 4B–9B RP model, but no performance claim is verified. If it cannot sustain acceptable quality and stability, evaluate a spare/newer device rather than compromising the NSFW requirement.
+Initial profile is only a hypothesis: Gemmasutra Mini 2B v1 ARM Q4_0 (approximately 1.63 GB), one model at a time, 1K context initially, CPU-first, bounded output, low thread count, and explicit unload under memory/thermal pressure. The model is a 3B-parameter Gemma 2 roleplay fine-tune despite its “2B” name. No S10 performance claim is verified. If it cannot sustain acceptable quality and stability, evaluate a spare/newer device rather than compromising the NSFW requirement.
 
 ## Routing and privacy
 
@@ -92,7 +112,8 @@ Initial profile is only a hypothesis: one model at a time, 1K–2K context, CPU-
 - llama.cpp Android runtime: not implemented.
 - JNI/native library: not implemented.
 - GGUF model import/manager: not implemented.
-- Local NSFW model selected and verified: not yet.
+- Local NSFW roleplay candidate selected: Gemmasutra Mini 2B v1 ARM Q4_0 (selection is provisional pending license review and device evaluation).
+- Local NSFW model performance and content acceptance verified: not yet.
 - Android chat routing to local model: not implemented.
 - Offline LLM fallback: not implemented.
 - S10 performance/thermal validation: not performed.
