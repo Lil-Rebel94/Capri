@@ -49,6 +49,7 @@ object CapriGgufMetadataReader {
             var contextLength: Long? = null
             var fileType: Long? = null
             var quantizationVersion: Long? = null
+            val contextLengths = mutableMapOf<String, Long>()
             var templateLength = 0
 
             repeat(metadataEntries.toInt()) {
@@ -62,9 +63,8 @@ object CapriGgufMetadataReader {
                     "general.file_type" -> fileType = readLongValue(input, type)
                     "general.quantization_version" -> quantizationVersion = readLongValue(input, type)
                     else -> {
-                        val arch = architecture
-                        if (arch != null && key == "$arch.context_length") {
-                            contextLength = readLongValue(input, type)
+                        if (key.endsWith(".context_length")) {
+                            readLongValue(input, type)?.let { contextLengths[key] = it }
                         } else {
                             skipValue(input, type, 0)
                         }
@@ -73,8 +73,7 @@ object CapriGgufMetadataReader {
                 if (input.filePointer > input.length()) throw EOFException("GGUF metadata exceeds file length.")
             }
 
-            // Some architecture-specific keys precede general.architecture. A
-            // second pass is intentionally avoided; report only values found in order.
+            contextLength = architecture?.let { contextLengths["$it.context_length"] }
             return Metadata(
                 version, tensors, metadataEntries, modelName, architecture,
                 parameterCount, contextLength, fileType, quantizationVersion,
@@ -161,9 +160,8 @@ object CapriGgufMetadataReader {
     }
 
     private fun readU8(input: RandomAccessFile): Long = input.readUnsignedByte().toLong()
-    private fun readU16(input: RandomAccessFile): Long = java.lang.Short.toUnsignedLong(
-        java.lang.Short.reverseBytes(input.readShort())
-    )
+    private fun readU16(input: RandomAccessFile): Long =
+        (java.lang.Short.reverseBytes(input.readShort()).toInt() and 0xffff).toLong()
     private fun readI16(input: RandomAccessFile): Short = java.lang.Short.reverseBytes(input.readShort())
     private fun readU32(input: RandomAccessFile): Long = Integer.toUnsignedLong(
         Integer.reverseBytes(input.readInt())
