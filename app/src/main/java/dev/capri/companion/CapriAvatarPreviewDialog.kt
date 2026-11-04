@@ -109,7 +109,7 @@ class CapriAvatarPreviewDialog(
         dialog = AlertDialog.Builder(context)
             .setTitle("CAPRI // APPEARANCE REVIEW")
             .setView(scroll)
-            .setPositiveButton("APPROVE & APPLY", null)
+            .setPositiveButton("APPROVE PROPOSAL", null)
             .setNegativeButton("REJECT", null)
             .setNeutralButton("CLOSE", null)
             .create()
