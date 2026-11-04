@@ -199,11 +199,14 @@ this architecture note. See `docs/MULTI_SERVER_ARCHITECTURE.md`.
 ## Local/offline inference direction
 
 Capri's local model path is planned as an embedded Android NDK/JNI runtime
-using llama.cpp and GGUF weights. Qwen3-1.7B GGUF (Q4, initially 2K context)
-is a provisional evaluation candidate, not an approved final model. A 0.6B
-variant is a possible lower-memory fallback. Model licensing does not guarantee
-adult-content behavior; candidates must be evaluated against Capri's character,
-privacy, reasoning, and lawful adult-fiction requirements.
+using llama.cpp and GGUF weights. **Lawful, consensual adult NSFW fiction is a
+hard local-model acceptance requirement.** The first candidate to evaluate is
+Novaciano's Dolphin 3.0 L3.2 1B RP Uncensored GGUF, whose publisher labels it
+NSFW/roleplay and describes a roleplay-dataset fine-tune. Huihui Qwen3 1.7B
+Abliterated v2 GGUF is a comparison candidate, not an assumed winner. Model
+cards are claims, not proof: neither candidate has passed Capri's evaluation
+set or been installed. Review the Llama 3.2 license before redistributing
+Dolphin weights; do not bundle them in the APK before that review.
 
 No local inference engine, JNI library, GGUF model manager, or offline chat
 fallback exists in the current Android source. The daily Galaxy S10 must not be
