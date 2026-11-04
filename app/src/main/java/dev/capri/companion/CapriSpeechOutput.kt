@@ -41,7 +41,7 @@ internal object CapriSpeechOutput {
         listener?.let { callback -> main.post { callback(currentState, statusMessage(currentState)) } }
     }
 
-    fun isReady(): Boolean = engine != null && currentState == State.READY
+    fun isReady(): Boolean = engine != null && (currentState == State.READY || currentState == State.SPEAKING)
 
     fun initialize(context: Context) {
         val app = context.applicationContext
@@ -52,6 +52,10 @@ internal object CapriSpeechOutput {
             try {
                 createEngine(app)
                 publish(State.READY, "Capri's original voice is ready — Kokoro speaker 53, US English.")
+            } catch (error: LinkageError) {
+                publish(State.ERROR, "Capri's Kokoro native runtime could not load: " + (error.message ?: "missing native library."))
+            } catch (error: OutOfMemoryError) {
+                publish(State.ERROR, "Android did not have enough free memory to initialize Capri's original voice.")
             } catch (error: Exception) {
                 publish(State.ERROR, error.message ?: "Capri's original voice could not be initialized.")
             } finally {
@@ -91,6 +95,18 @@ internal object CapriSpeechOutput {
                 if (requests.get() == request) {
                     publish(State.READY, "Capri's original local voice is ready.")
                     onDone?.let { callback -> main.post { callback() } }
+                }
+            } catch (error: LinkageError) {
+                if (requests.get() == request) {
+                    val message = "Capri's Kokoro native runtime could not load: " + (error.message ?: "missing native library.")
+                    publish(State.ERROR, message)
+                    onError?.let { callback -> main.post { callback(message) } }
+                }
+            } catch (error: OutOfMemoryError) {
+                if (requests.get() == request) {
+                    val message = "Android ran out of memory while preparing Capri's voice audio."
+                    publish(State.ERROR, message)
+                    onError?.let { callback -> main.post { callback(message) } }
                 }
             } catch (error: Exception) {
                 if (requests.get() == request) {
@@ -225,7 +241,7 @@ internal object CapriSpeechOutput {
     }
 
     private fun statusMessage(state: State): String = when (state) {
-        State.MISSING -> "Original Kokoro voice pack not installed."
+        State.MISSING -> "Capri's original Kokoro voice engine is unloaded."
         State.LOADING -> "Loading Capri's original local Kokoro voice…"
         State.READY -> "Capri's original voice is ready — Kokoro speaker 53, US English."
         State.SPEAKING -> "Capri is speaking."
