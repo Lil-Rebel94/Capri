@@ -100,7 +100,7 @@ class CapriListeningService : Service() {
                     retryDelayMs = 1000L
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
-                    val wakePattern = Regex("""^capri[,.!?;:]?\\s*(.*)$""", RegexOption.IGNORE_CASE)
+                    val wakePattern = Regex("""^capri[,.!?;:]?\s*(.*)$""", RegexOption.IGNORE_CASE)
                     val wakeMatch = wakePattern.matchEntire(phrase)
                     val command = when {
                         awaitingWakeCommand && phrase.isNotBlank() -> phrase
