@@ -400,38 +400,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Save brain address"
             setOnClickListener {
-                // Route explicit embodied-state commands through the persistent engine.
-        // These are typed triggers, not inferred from arbitrary conversation text.
-        when (CapriIntimacyEvents.parseSensitiveModeCommand(text)) {
-            CapriSensitiveModeCommand.ENABLE -> {
-                val activated = CapriIntimacyEvents.rollSensitiveModeActivation()
-                CapriEmbodiedExperienceStore.setSensitiveMode(this, activated)
-                if (!activated) {
-                    chatStatus.text = "Sensitive mode did not activate this time. It remains off."
-                }
-            }
-            CapriSensitiveModeCommand.DISABLE -> {
-                CapriEmbodiedExperienceStore.setSensitiveMode(this, false)
-            }
-            null -> Unit
-        }
-
-        if (CapriIntimacyEvents.parseManualCommand(text)) {
-            val current = CapriEmbodiedExperienceStore.read(this)
-            val event = CapriIntimacyEvents.createResult(
-                CapriIntimacyEvent.MANUAL,
-                current.libido
-            )
-            CapriEmbodiedExperienceStore.beginMoment(
-                context = this,
-                moment = "shared_moment",
-                nowMs = System.currentTimeMillis(),
-                durationMs = event.durationMs,
-                intensity = event.intensity / 100f,
-                closeness = current.signals.closeness.coerceAtLeast(0.5f)
-            )
-        }
-
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
                 if (!endpoint.startsWith("https://", ignoreCase = true)) {
                     chatStatus.text = "Use an HTTPS address. Capri will not send the token over plain HTTP."
@@ -1058,6 +1026,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (result == TextToSpeech.ERROR) avatarController?.onSpeechFinished()
             }
             return
+        }
+
+                // Route explicit embodied-state commands through the persistent engine.
+        // These are typed triggers, not inferred from arbitrary conversation text.
+        when (CapriIntimacyEvents.parseSensitiveModeCommand(text)) {
+            CapriSensitiveModeCommand.ENABLE -> {
+                val activated = CapriIntimacyEvents.rollSensitiveModeActivation()
+                CapriEmbodiedExperienceStore.setSensitiveMode(this, activated)
+                if (!activated) {
+                    chatStatus.text = "Sensitive mode did not activate this time. It remains off."
+                }
+            }
+            CapriSensitiveModeCommand.DISABLE -> {
+                CapriEmbodiedExperienceStore.setSensitiveMode(this, false)
+            }
+            null -> Unit
+        }
+
+        if (CapriIntimacyEvents.parseManualCommand(text)) {
+            val current = CapriEmbodiedExperienceStore.read(this)
+            val event = CapriIntimacyEvents.createResult(
+                CapriIntimacyEvent.MANUAL,
+                current.libido
+            )
+            CapriEmbodiedExperienceStore.beginMoment(
+                context = this,
+                moment = "shared_moment",
+                nowMs = System.currentTimeMillis(),
+                durationMs = event.durationMs,
+                intensity = event.intensity / 100f,
+                closeness = current.signals.closeness.coerceAtLeast(0.5f)
+            )
         }
 
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
