@@ -2066,10 +2066,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (!endpoint.startsWith("https://", ignoreCase = true) || token.isBlank()) { initiativeStatus.text = "Connect the HTTPS brain gateway and enter its session token first."; return }
         // Conversation starters are generated from a generic prompt only.
         // Do not export private chat history or saved local memory to the provider.
+        val initiativeDirection = when (currentLibidoLevel) {
+            1 -> "The owner is in work mode and not interested in flirtation or spicy conversation. Suggest a useful, non-flirtatious starter."
+            2 -> "Keep the tone between work mode and playful; do not initiate spicy content."
+            3 -> "A playful, flirtatious starter is welcome. Keep it suggestive rather than explicit."
+            4 -> "Use a more openly flirtatious tone, but let the owner choose whether to take it further."
+            else -> "The owner has invited a late-night spicy mood. You may initiate a consensual adult flirtatious or spicy conversation starter; do not assume consent to any specific act."
+        }
         val outgoing = JSONArray().put(
             JSONObject()
                 .put("role", "user")
-                .put("content", "Suggest one brief, thoughtful conversation starter. Do not assume personal facts about the owner.")
+                .put("content", "Suggest one brief, thoughtful conversation starter. " + initiativeDirection +
+                    " Do not assume personal facts about the owner.")
         )
         val payload = JSONObject().put("messages", outgoing)
         if (!initiativeRequestInProgress.compareAndSet(false, true)) {
