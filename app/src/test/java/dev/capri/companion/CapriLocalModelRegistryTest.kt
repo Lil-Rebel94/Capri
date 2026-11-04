@@ -5,6 +5,7 @@ import org.junit.Test
 import java.io.File
 import java.security.MessageDigest
 import java.nio.file.Files
+import java.io.ByteArrayOutputStream
 
 class CapriLocalModelRegistryTest {
     @Test
@@ -12,7 +13,7 @@ class CapriLocalModelRegistryTest {
         val root = Files.createTempDirectory("capri-registry-test").toFile()
         try {
             val models = File(root, "models").apply { mkdirs() }
-            val model = File(models, "candidate.gguf").apply { writeBytes(byteArrayOf(0x47, 0x47, 0x55, 0x46, 1, 2, 3)) }
+            val model = File(models, "candidate.gguf").apply { writeBytes(validGguf()) }
             val hash = model.sha256()
             val importerResult = CapriGgufModelImporter.ImportResult(model, model.length(), hash)
             val registry = CapriLocalModelRegistry(root)
@@ -60,7 +61,7 @@ class CapriLocalModelRegistryTest {
         val root = Files.createTempDirectory("capri-registry-test").toFile()
         try {
             val models = File(root, "models").apply { mkdirs() }
-            val model = File(models, "candidate.gguf").apply { writeBytes(byteArrayOf(0x47, 0x47, 0x55, 0x46, 1)) }
+            val model = File(models, "candidate.gguf").apply { writeBytes(validGguf()) }
             val hash = model.sha256()
             val registry = CapriLocalModelRegistry(root)
             registry.registerImport(CapriGgufModelImporter.ImportResult(model, model.length(), hash))
@@ -74,6 +75,29 @@ class CapriLocalModelRegistryTest {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+
+    private fun validGguf(): ByteArray = ByteArrayOutputStream().apply {
+        write(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+        u32(3); u64(0); u64(3)
+        string("general.architecture"); u32(8); string("llama")
+        string("llama.context_length"); u32(4); u32(1024)
+        string("tokenizer.chat_template"); u32(8); string("{{ messages }}")
+    }.toByteArray()
+
+    private fun ByteArrayOutputStream.u32(value: Long) {
+        repeat(4) { index -> write(((value ushr (index * 8)) and 0xff).toInt()) }
+    }
+
+    private fun ByteArrayOutputStream.u64(value: Long) {
+        repeat(8) { index -> write(((value ushr (index * 8)) and 0xff).toInt()) }
+    }
+
+    private fun ByteArrayOutputStream.string(value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        u64(bytes.size.toLong())
+        write(bytes)
     }
 
     private fun File.sha256(): String {
