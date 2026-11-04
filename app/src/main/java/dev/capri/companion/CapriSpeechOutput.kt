@@ -191,29 +191,32 @@ internal object CapriSpeechOutput {
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         track = output
-        check(output.state == AudioTrack.STATE_INITIALIZED) {
-            output.release()
-            track = null
-            "Android could not initialize audio playback."
-        }
-        output.play()
-        publish(State.SPEAKING, "Capri is speaking in her original voice.")
-        onStart?.let { callback -> main.post { callback() } }
-        val buffer = ShortArray(4096)
-        var offset = 0
-        while (offset < samples.size && requests.get() == request) {
-            val count = minOf(buffer.size, samples.size - offset)
-            for (i in 0 until count) {
-                val value = samples[offset + i].coerceIn(-1.0f, 1.0f)
-                buffer[i] = (value * 32767.0f).toInt().toShort()
+        try {
+            check(output.state == AudioTrack.STATE_INITIALIZED) {
+                "Android could not initialize audio playback."
             }
-            val written = output.write(buffer, 0, count, AudioTrack.WRITE_BLOCKING)
-            check(written > 0) { "Android audio playback stopped unexpectedly." }
-            offset += written
+            output.play()
+            publish(State.SPEAKING, "Capri is speaking in her original voice.")
+            onStart?.let { callback -> main.post { callback() } }
+            val buffer = ShortArray(4096)
+            var offset = 0
+            while (offset < samples.size && requests.get() == request) {
+                val count = minOf(buffer.size, samples.size - offset)
+                for (i in 0 until count) {
+                    val value = samples[offset + i].coerceIn(-1.0f, 1.0f)
+                    buffer[i] = (value * 32767.0f).toInt().toShort()
+                }
+                val written = output.write(buffer, 0, count, AudioTrack.WRITE_BLOCKING)
+                check(written > 0) { "Android audio playback stopped unexpectedly." }
+                offset += written
+            }
+        } finally {
+            if (runCatching { output.playState == AudioTrack.PLAYSTATE_PLAYING }.getOrDefault(false)) {
+                runCatching { output.stop() }
+            }
+            runCatching { output.release() }
+            if (track === output) track = null
         }
-        if (requests.get() == request) output.stop()
-        output.release()
-        if (track === output) track = null
     }
 
     private fun publish(state: State, message: String) {
