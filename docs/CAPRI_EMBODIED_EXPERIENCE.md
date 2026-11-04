@@ -23,7 +23,7 @@ The engine is provider-independent and does not generate dialogue. This is delib
 
 1. **Runtime ownership:** chat and the user-started foreground runtime now use one synchronized process-wide state store. Each operation restores, advances or mutates, and persists state under the same lock.
 2. **Persistence:** a versioned JSON codec now serializes the complete state, and Android restores/saves it in local preferences. No secrets or raw intimate transcripts are stored in this state.
-3. **Time advancement:** the foreground runtime advances and persists the state on its existing five-second worker cycle. Chat requests also advance it. Pausing/stopping the runtime pauses the background clock; no separate high-frequency timer was added.
+3. **Time advancement:** the foreground runtime advances and persists the state on a dedicated 500 ms worker cadence, separate from the five-second task-engine cadence, so short phases are less likely to be skipped. Chat requests also advance it. Pausing/stopping the runtime pauses the background clock.
 4. **Brain context:** Android sends both the current embodied-state snapshot and the recent consolidated experience records with each chat request. The FastAPI gateway validates and injects both into Capri's system context as structured runtime data. The provider's actual behavioral use still needs live validation.
 5. **Voice:** send state and phase metadata to the voice/prosody layer (pace, breathiness, pitch range, pauses). Avoid hard-coded erotic dialogue; the language model remains responsible for contextual wording within user boundaries.
 6. **Avatar and HUD:** map phase/intensity to expression and the whole-screen effect. The UI is a renderer of internal state, not the source of that state.
@@ -47,7 +47,7 @@ The event router—not the UI—decides whether a source is permitted and invoke
 - [x] Time-evolving phases and homeostatic recovery.
 - [x] Versioned JSON state persistence on Android.
 - [x] Shared synchronized store used by chat and the foreground runtime.
-- [x] Foreground runtime advances state on its existing five-second worker cycle.
+- [x] Foreground runtime advances state on a dedicated 500 ms worker cycle; task scheduling remains on its five-second cadence.
 - [x] Typed, bounded gateway context for the current embodied state.
 - [x] Compact experience-memory store with a 20-record limit and no raw transcripts.
 - [x] Store API to begin a typed moment and automatically consolidate its completion.
