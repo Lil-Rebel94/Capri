@@ -32,31 +32,31 @@ Upstream v0.8.0's NDK instructions use:
 - `GGML_LLAMAFILE=OFF`
 - `LLAMA_OPENSSL=OFF`
 
-The upstream example uses Android API 28. Capri currently declares minSdk 26. Before wiring `externalNativeBuild`, resolve this mismatch explicitly: either prove the native build can target API 26 with the pinned source/dependencies, or make a deliberate minSdk change. Do not silently ship a native library requiring API 28 inside an app claiming API 26 support.
+The upstream NDK cross-compile example targets Android API 28. Capri declares minSdk 28 and lets Gradle target the same API for native compilation. The S10 runs Android 12/API 31, so it remains eligible. The custom API-28 build has not yet been compiled; compatibility remains unverified.
 
-Start CPU-only. Do not add OpenCL, Vulkan, KleidiAI, OpenMP, network fetches, or extra native dependencies in the first integration pass. Add acceleration only after a separate compatibility and thermal evaluation. Keep `GGML_NATIVE=OFF`; never hard-code a global CPU instruction-set flag for the Snapdragon 855.
+The first build is CPU-only: OpenCL, Vulkan, KleidiAI, OpenMP, and optional native backends are disabled. CMake FetchContent retrieves only the pinned llama.cpp source during a developer build; Capri does not download model weights or fetch inference content at runtime. Add acceleration only after a separate compatibility and thermal evaluation. Keep `GGML_NATIVE=OFF`; never hard-code a global CPU instruction-set flag for the Snapdragon 855.
 
 ## Planned repository integration
 
 1. Fetch the exact resolved commit through CMake FetchContent using the full commit SHA. No floating tag or branch is used. Preserve upstream LICENSE/notice obligations in distributed builds and record the full commit SHA.
 2. Configure the Android app's CMake target to build the minimal llama/ggml core for `arm64-v8a`; do not build CLI tools, server, examples, common tools, or unrelated backends into the APK.
 3. Keep the JNI bridge as Capri-owned code. It owns native model/context lifetime and exposes bounded load, generate, cancel, status, and unload operations to Kotlin.
-4. Add an app-private model catalogue. An imported file is untrusted and remains unapproved until the owner reviews model identity, source, exact file hash, chat template, and license.
-5. Implement explicit load, generate/stream, cancel, and unload. Use a single serialized inference owner; never touch native context concurrently from UI callbacks.
-6. Enforce resource admission before load and monitor pressure during generation. Cancellation must be checked between decode steps; unload must release context, model, and backend resources.
-7. Implement Gemma chat-template handling from verified GGUF metadata/model documentation. Never assume all GGUF models share one template.
+4. Implemented: the app-private model catalogue keeps imports unapproved until the owner reviews model identity, HTTPS source, exact file hash, embedded chat template, and license.
+5. Implemented in source: explicit load, synchronous generate, cancel, and unload. Token-by-token streaming is not implemented. The Activity serializes native work on a single worker executor.
+6. Implemented in source: resource admission is checked before load using live Android memory telemetry and a conservative footprint estimate. The native CPU abort callback supports cancellation during decode; unload waits for the serialized generation call to release the native mutex before freeing context/model resources. Continuous thermal/low-memory monitoring remains outstanding.
+7. Implemented in source: native generation uses the embedded model chat template and fails closed if the template is absent or unsupported. GGUF metadata is inspected before owner approval.
 8. Keep local inference strictly local. No local failure may silently invoke AI Horde. Remote routing remains a separate, explicitly consented path.
-9. Add host-side tests for model metadata, lifecycle state transitions, cancellation, malformed files, template selection, and memory-policy decisions before requesting any device validation.
+9. Unit tests are authored for GGUF metadata parsing and model approval/hash integrity. Native lifecycle, cancellation, template compatibility, and memory-policy integration still need controlled host/device validation.
 
 ## Native API contract (planned)
 
 - `runtimeAbiVersion()`: compatibility check only.
 - `runtimeState()`: unavailable / idle / loading / ready / generating / cancelling / error.
 - `loadModel(privatePath, expectedSha256, contextTokens, threadCount)`: reject paths outside Capri's private model directory; verify hash before native load; only one model at a time.
-- `generate(messages, samplingConfig, tokenCallback)`: accept structured messages, apply the selected model's validated template, cap input/output tokens, stream plain text tokens, and never execute tool calls.
+- `generate(messages, maxTokens)`: accepts bounded structured system/user/assistant messages, applies the embedded template, returns the completed response synchronously, and never executes tool calls. Token callback streaming is future work.
 - `cancelGeneration()`: thread-safe cancellation signal; no unsafe concurrent context destruction.
 - `unloadModel()`: cancel and join active generation before freeing native resources.
-- `lastError()`: bounded diagnostic text with no prompt or private-memory leakage.
+- Native failures currently surface as bounded Java exceptions/status text; a dedicated structured `lastError()` API is future work.
 
 No arbitrary filesystem paths, shell commands, URLs, tool execution, model-directed permission changes, or memory access are exposed through JNI.
 
@@ -75,7 +75,7 @@ No arbitrary filesystem paths, shell commands, URLs, tool execution, model-direc
 - Upstream license inspected: **yes** (MIT; tag itself unsigned).
 - Android build guidance inspected: **yes**.
 - Third-party source vendored in Capri: **no**; CMake fetches the exact pinned commit at developer build time.
-- Gradle externalNativeBuild configured: **no**.
+- Gradle externalNativeBuild configured: **yes**.
 - llama.cpp compiled or linked: **not verified**.
 - GGUF load/generation/cancel/unload: **implemented in source**, not compiled or tested; streaming is not yet implemented.
 - S10 compatibility or NSFW acceptance verified: **no**.
