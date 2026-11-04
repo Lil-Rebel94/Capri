@@ -40,3 +40,6 @@ Every proposed visual customization must be reviewable before it replaces Capri'
 
 ## Current implementation status
 This document defines the required behavior. The current Android avatar renderer is a frame-based 2D renderer; it does not yet provide a 360-degree viewport, a separate proposal renderer, before/after capture, approval UI, atomic apply, or rollback. Do not describe these capabilities as implemented until they are built and tested. The existing anime art pack is also still absent, so the current renderer cannot yet show Capri's final character appearance.
+
+## Viewport interaction foundation
+The platform-independent viewport model now provides bounded zoom and pan, pitch clamping, yaw wrapping, reset-to-default, and synchronized comparison camera state. Orbit calls fail closed when the active renderer reports no real orbit support. This is camera-state logic only: it is not yet connected to an Android preview surface, gesture handling, a 3D/2.5D rig, or rendered before/after images.
