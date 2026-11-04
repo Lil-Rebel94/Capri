@@ -1392,7 +1392,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
             else startService(serviceIntent)
-            chatStatus.text = "Wake-word listening requested. Android's microphone indicator and persistent status notification remain visible."
+            chatStatus.text = "Android speech recognition requested. Its provider may process audio; Capri's fully local wake-word engine is not integrated yet."
             homeScreen.setConversationText(chatStatus.text.toString())
         } catch (_: SecurityException) {
             chatStatus.text = "Android blocked microphone background access. Open Capri and grant microphone permission first."
