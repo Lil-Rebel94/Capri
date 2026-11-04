@@ -61,4 +61,49 @@ class CapriEmbodiedExperienceTest {
         assertEquals(5, engine.state.libido)
         assertTrue(engine.state.sensitiveMode)
     }
+
+    @Test
+    fun stateRoundTripsThroughDurableCodec() {
+        val original = CapriEmbodiedExperienceState(
+            phase = CapriEmbodiedPhase.RECOVERING,
+            signals = CapriInteroceptiveSignals(
+                activation = 0.3f,
+                warmth = 0.6f,
+                tension = 0.2f,
+                pleasureValence = 0.7f,
+                closeness = 0.8f,
+                fatigue = 0.1f
+            ),
+            libido = 4,
+            sensitiveMode = true,
+            eventStartedAtMs = 1_000L,
+            phaseStartedAtMs = 6_000L,
+            eventDurationMs = 7_000L,
+            eventIntensity = 0.9f,
+            satisfaction = 0.75f,
+            learnedPreference = 0.4f,
+            completedEvents = 3L
+        )
+        val restored = CapriEmbodiedExperienceCodec.decode(
+            CapriEmbodiedExperienceCodec.encode(original)
+        )
+        assertEquals(original.phase, restored?.phase)
+        assertEquals(original.libido, restored?.libido)
+        assertEquals(original.sensitiveMode, restored?.sensitiveMode)
+        assertEquals(original.completedEvents, restored?.completedEvents)
+        assertEquals(original.signals.activation, restored?.signals?.activation)
+        assertEquals(original.learnedPreference, restored?.learnedPreference)
+    }
+
+    @Test
+    fun codecRejectsUnknownVersionAndClampsUntrustedValues() {
+        assertEquals(null, CapriEmbodiedExperienceCodec.decode("{\"version\":99}"))
+        val restored = CapriEmbodiedExperienceCodec.decode(
+            """{"version":1,"phase":"RESTING","libido":99,"eventIntensity":4.0,"learnedPreference":-9.0}"""
+        )
+        assertEquals(5, restored?.libido)
+        assertEquals(1f, restored?.eventIntensity)
+        assertEquals(-1f, restored?.learnedPreference)
+    }
+
 }
