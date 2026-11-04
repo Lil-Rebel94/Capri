@@ -215,14 +215,27 @@ free-only rule. They are excluded even when signup requires no card.
    provider merely to increase the count; require a genuinely free, explicit
    adult-content policy, clear privacy terms, and a useful distinct capability.
 
-## Current recommendation
+## Current owner decision (2026-11-03)
 
-AI Horde remains the strongest verified match for free, explicitly permissive
-adult-fiction inference. Anarchys is the more convenient continuous-request
-alternative during its one-hour session, but its upstream privacy/legal terms
-are less transparent and its shared capacity is small. Neither is suitable
-for private memory. No hosted service found so far is simultaneously
-unrestricted, private, guaranteed available, and unlimited at $0.
+Raven has selected **AI Horde as Capri's sole remote inference provider for now,
+until further notice**. Anarchys remains researched but is not selected,
+configured, or eligible for automatic fallback. Do not add another hosted
+provider unless Raven changes this decision.
+
+AI Horde is the strongest verified match for free, explicitly permissive
+adult-fiction inference. It is one distributed public service, not unlimited
+compute: anonymous requests have lower priority and request limits; compatible
+volunteer capacity and NSFW worker availability vary. No hosted service found
+so far is simultaneously unrestricted, private, guaranteed available, and
+unlimited at $0.
+
+This selection is an architecture decision, not blanket permission to send
+private conversation data. AI Horde receives only request content explicitly
+classified and approved as public/unclassified. Private memory, identity,
+credentials, health information, device observations, and owner-specific
+context must never be forwarded. Keep model selection fail-closed until the
+specific model identifiers have been checked for independent origin and
+Raven-approved in the exact-model allowlist.
 
 For Capri's eventual primary brain, a model served on hardware Raven controls
 is the better long-term answer. That requires suitable hardware and is not
