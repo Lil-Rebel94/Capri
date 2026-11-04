@@ -46,3 +46,6 @@ The platform-independent viewport model now provides bounded zoom and pan, pitch
 
 
 The preparation layer now includes a renderer contract and factory. It requests separate renders for the exact before/proposed snapshots, rejects mismatched or reused render artifacts, and exposes only the intersection of capabilities supported by both renders. This prevents the comparison UI from offering orbit/zoom/pan unless both sides can honor the same control. No concrete Android renderer currently implements this contract.
+
+## Android review UI foundation
+An Android dialog now accepts a prepared preview and a renderer-owned bitmap provider. It displays separate Before and Proposed After image panes, provides synchronized zoom controls plus pinch-zoom/drag-pan on each image, reports actual shared renderer capabilities, and disables approval unless both exact artifacts resolve to images and the session is READY. Reject and approve return lifecycle transitions to their caller. The dialog is not yet launched from chat or connected to an actual snapshot renderer; until that integration exists, it is a reusable UI component, not an end-to-end feature.
