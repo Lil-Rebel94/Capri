@@ -9,6 +9,8 @@ internal object CapriGatewayUrl {
         "/v1/worker/heartbeat",
         "/v1/worker/start",
         "/v1/worker/stop",
+        "/v1/aihorde/chat",
+        "/v1/aihorde/models",
         "/v1/chat/completions",
         "/v1/status",
         "/v1/goals",
@@ -31,4 +33,6 @@ internal object CapriGatewayUrl {
     fun health(endpoint: String): String = "${base(endpoint)}/health"
     fun status(endpoint: String): String = "${base(endpoint)}/v1/status"
     fun chat(endpoint: String): String = "${base(endpoint)}/v1/chat/completions"
+    fun aiHordeChat(endpoint: String): String = "${base(endpoint)}/v1/aihorde/chat"
+    fun aiHordeModels(endpoint: String): String = "${base(endpoint)}/v1/aihorde/models"
 }
