@@ -378,15 +378,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Power On Capri"
             setOnClickListener {
-                val start = Intent(this@MainActivity, CapriRuntimeService::class.java)
-                    .setAction(CapriRuntimeService.ACTION_START)
-                try {
-                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(start) else startService(start)
-                    runtimeStatusText.text = "Starting Capri's visible background runtime…"
-                    refreshCloudWorkerStatus()
-                } catch (_: Exception) {
-                    runtimeStatusText.text = "Android did not allow the runtime to start. Open Capri and try again."
-                }
+                startCapriRuntime()
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
@@ -1675,8 +1667,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val start = Intent(this, CapriRuntimeService::class.java).setAction(CapriRuntimeService.ACTION_START)
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(start) else startService(start)
-            homeScreen.setConversationText("Starting Capri's visible background runtime…")
+            homeScreen.setConversationText("Starting Capri's background runtime…")
             refreshHomeStatus()
+            // Power On includes wake-word listening; there is no separate routine
+            // microphone-start step once Android permission has been granted.
+            if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                startAmbientListeningService()
+            } else {
+                requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
+            }
         } catch (error: Exception) {
             homeScreen.setConversationText("Android blocked Capri's runtime start: " +
                 (error.message ?: error.javaClass.simpleName))
@@ -1759,8 +1758,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             listeningReceiverRegistered = true
         }
-        // Also recover phrases delivered while this Activity was not resumed.
-        consumePendingWakePhrase()
+        // A recognized voice command is handled only while Capri's normal
+        // conversation UI is already active; no wake phrase launches this Activity.
     }
 
     override fun onTrimMemory(level: Int) {
