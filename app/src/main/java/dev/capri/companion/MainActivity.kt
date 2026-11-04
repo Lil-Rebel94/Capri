@@ -40,6 +40,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var homeScreen: CapriHomeScreen
     private var currentLibidoLevel = 1
     private var ambientListeningRequested = false
+    private var voiceReplyReceiverRegistered = false
     private lateinit var sampleText: TextView
     private lateinit var modeText: TextView
     private lateinit var speechStatus: TextView
@@ -245,6 +246,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 chatStatus.text = "Voice captured. Review the transcript, then send it to Capri."
             }
+        }
+    }
+
+    private val voiceReplyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != CapriRuntimeService.ACTION_VOICE_REPLY) return
+            val reply = intent.getStringExtra(CapriRuntimeService.EXTRA_VOICE_REPLY).orEmpty()
+            if (reply.isBlank() || !::homeScreen.isInitialized) return
+            restoreChatHistory()
+            homeScreen.setConversationText(reply)
+            homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
         }
     }
 
@@ -1692,6 +1704,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (::homeScreen.isInitialized) homeScreen.setAmbientListening(ambientListeningRequested)
         refreshRuntimeStatus()
         refreshCloudWorkerStatus()
+        if (!voiceReplyReceiverRegistered) {
+            val filter = IntentFilter(CapriRuntimeService.ACTION_VOICE_REPLY)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(voiceReplyReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(voiceReplyReceiver, filter)
+            }
+            voiceReplyReceiverRegistered = true
+        }
     }
 
     override fun onTrimMemory(level: Int) {
@@ -1710,6 +1732,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onPause() {
+        if (voiceReplyReceiverRegistered) {
+            unregisterReceiver(voiceReplyReceiver)
+            voiceReplyReceiverRegistered = false
+        }
         super.onPause()
     }
 
