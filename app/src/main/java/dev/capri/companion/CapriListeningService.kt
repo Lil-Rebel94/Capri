@@ -23,6 +23,8 @@ class CapriListeningService : Service() {
     private var listening = false
     @Volatile private var stopping = false
     private var retryDelayMs = 1000L
+    @Volatile private var awaitingWakeCommand = false
+    private var wakeWindowTimeout: Runnable? = null
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private fun scheduleRecognitionRestart(delayMs: Long) {
@@ -98,29 +100,36 @@ class CapriListeningService : Service() {
                     retryDelayMs = 1000L
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
-                    // Treat the spoken name as an explicit conversational trigger.
-                    // Android's speech provider still performs recognition; this is not
-                    // a private/offline acoustic wake-word engine.
-                    val wakePattern = Regex("""^\s*capri[,.!?;:]?\s*(.*)$""", RegexOption.IGNORE_CASE)
+                    val wakePattern = Regex("""^capri[,.!?;:]?\\s*(.*)$""", RegexOption.IGNORE_CASE)
                     val wakeMatch = wakePattern.matchEntire(phrase)
-                    val command = wakeMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
-                    if (wakeMatch != null) {
-                        // Persist a short-lived, app-private handoff so a phrase is
-                        // not lost when MainActivity is paused or recreated.
+                    val command = when {
+                        awaitingWakeCommand && phrase.isNotBlank() -> phrase
+                        wakeMatch != null && wakeMatch.groupValues.getOrNull(1).orEmpty().isNotBlank() -> wakeMatch.groupValues[1].trim()
+                        else -> ""
+                    }
+                    if (command.isNotBlank()) {
+                        awaitingWakeCommand = false
+                        wakeWindowTimeout?.let(mainHandler::removeCallbacks)
+                        wakeWindowTimeout = null
+                        val capturedAt = System.currentTimeMillis()
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putString(KEY_PENDING_TRANSCRIPT, command)
-                            .putLong(KEY_PENDING_TRANSCRIPT_AT, System.currentTimeMillis())
+                            .putLong(KEY_PENDING_TRANSCRIPT_AT, capturedAt)
                             .apply()
-                        sendBroadcast(
-                            Intent(ACTION_TRANSCRIPT).setPackage(packageName)
-                                .putExtra(EXTRA_TRANSCRIPT, command)
-                                .putExtra(EXTRA_WAKE_DETECTED, true)
-                        )
+                        sendBroadcast(Intent(ACTION_TRANSCRIPT).setPackage(packageName)
+                            .putExtra(EXTRA_TRANSCRIPT, command)
+                            .putExtra(EXTRA_WAKE_DETECTED, true))
+                    } else if (wakeMatch != null && !awaitingWakeCommand) {
+                        // The wake word alone starts a five-second command window.
+                        awaitingWakeCommand = true
+                        wakeWindowTimeout?.let(mainHandler::removeCallbacks)
+                        wakeWindowTimeout = Runnable { awaitingWakeCommand = false; wakeWindowTimeout = null }
+                        mainHandler.postDelayed(wakeWindowTimeout!!, 5000L)
                     }
                     if (recognizer === engine) {
                         engine.destroy()
                         recognizer = null
-                        scheduleRecognitionRestart(300L)
+                        scheduleRecognitionRestart(250L)
                     }
                 }
                 override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
@@ -131,6 +140,9 @@ class CapriListeningService : Service() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000L)
             }
             try {
                 engine.startListening(request)
@@ -169,14 +181,6 @@ class CapriListeningService : Service() {
     }
 
     private fun notification(): Notification {
-        val stopIntent = PendingIntent.getService(
-            this, 1, Intent(this, CapriListeningService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val openIntent = PendingIntent.getActivity(
-            this, 2, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
@@ -185,10 +189,8 @@ class CapriListeningService : Service() {
         }
         return builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Capri is listening")
-            .setContentText("Tap to review a wake-phrase request. Stop ends microphone access.")
-            .setContentIntent(openIntent)
+            .setContentText("Wake word active. Capri stays in the background.")
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop listening", stopIntent).build())
             .build()
     }
 
@@ -196,6 +198,8 @@ class CapriListeningService : Service() {
         stopping = true
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
         mainHandler.removeCallbacksAndMessages(null)
+        awaitingWakeCommand = false
+        wakeWindowTimeout = null
         stopListening()
         super.onDestroy()
     }
