@@ -39,7 +39,7 @@ Every proposed visual customization must be reviewable before it replaces Capri'
 - `AvatarRollback`: restores the before snapshot if application or verification fails.
 
 ## Current implementation status
-This document defines the required behavior. The current Android avatar renderer is a frame-based 2D renderer; it does not yet provide a 360-degree viewport, a separate proposal renderer, before/after capture, approval UI, atomic apply, or rollback. Do not describe these capabilities as implemented until they are built and tested. The existing anime art pack is also still absent, so the current renderer cannot yet show Capri's final character appearance.
+This document defines the required behavior. The current Android avatar renderer is a frame-based 2D renderer; it does not yet provide a 360-degree viewport, a separate proposal renderer, or before/after capture. A reusable approval dialog exists, but it is not wired into the app's chat flow or an actual snapshot renderer. Atomic apply and rollback are also not integrated. Do not describe the complete workflow as implemented until it is connected and tested. The existing anime art pack is also still absent, so the current renderer cannot yet show Capri's final character appearance.
 
 ## Viewport interaction foundation
 The platform-independent viewport model now provides bounded zoom and pan, pitch clamping, yaw wrapping, reset-to-default, and synchronized comparison camera state. Orbit calls fail closed when the active renderer reports no real orbit support. This is camera-state logic only: it is not yet connected to an Android preview surface, gesture handling, a 3D/2.5D rig, or rendered before/after images.
