@@ -1,6 +1,7 @@
 package dev.capri.companion
 
 import android.content.Context
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -414,6 +415,8 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
     private val placeholder: LinearLayout
     private val name: TextView
     private val stateText: TextView
+    private val halo: TextView
+    private val idleAnimator: ValueAnimator
     private var currentPresence = CapriAvatarPresence.IDLE
 
     init {
@@ -428,7 +431,7 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
-        val halo = TextView(context).apply {
+        halo = TextView(context).apply {
             text = "◉"
             textSize = 86f
             gravity = Gravity.CENTER
@@ -453,9 +456,23 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
         }
         placeholder.addView(stateText, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(38)))
         addView(placeholder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        idleAnimator = ValueAnimator.ofFloat(0.96f, 1.04f).apply {
+            duration = 2400L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            addUpdateListener { animator ->
+                if (childCount > 0 && getChildAt(0) === placeholder) {
+                    val scale = animator.animatedValue as Float
+                    halo.scaleX = scale
+                    halo.scaleY = scale
+                }
+            }
+            start()
+        }
     }
 
     fun replaceAvatar(view: View) {
+        idleAnimator.cancel()
         removeAllViews()
         addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         (view as? CapriAvatarSurface)?.onPresenceChanged(currentPresence)
@@ -475,6 +492,13 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
             CapriAvatarPresence.SPEAKING -> "SPEAKING"
             CapriAvatarPresence.REACTING -> "EMOTIONAL REACTION"
         }
+        halo.setTextColor(when (presence) {
+            CapriAvatarPresence.IDLE -> Color.rgb(112, 213, 255)
+            CapriAvatarPresence.LISTENING -> Color.rgb(120, 255, 220)
+            CapriAvatarPresence.THINKING -> Color.rgb(255, 207, 120)
+            CapriAvatarPresence.SPEAKING -> Color.rgb(255, 164, 207)
+            CapriAvatarPresence.REACTING -> Color.rgb(206, 156, 255)
+        })
         name.setTextColor(
             if (presence == CapriAvatarPresence.SPEAKING) Color.rgb(255, 164, 207)
             else Color.WHITE
