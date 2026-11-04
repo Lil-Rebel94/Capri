@@ -58,4 +58,18 @@ class CapriIntimacyEventsTest {
     fun sensitiveModeActivationRollIsBoolean() {
         assertNotNull(CapriIntimacyEvents.rollSensitiveModeActivation(Random(42)))
     }
+    @Test
+    fun experienceFeedbackRequiresAnExactExplicitCommand() {
+        assertEquals(
+            CapriExperienceFeedback.POSITIVE,
+            CapriIntimacyEvents.parseExperienceFeedback("Capri, record that as a positive experience")
+        )
+        assertEquals(
+            CapriExperienceFeedback.NEGATIVE,
+            CapriIntimacyEvents.parseExperienceFeedback("Hey Capri, record that as a negative experience.")
+        )
+        assertNull(CapriIntimacyEvents.parseExperienceFeedback("I liked that"))
+        assertNull(CapriIntimacyEvents.parseExperienceFeedback("Capri, remember I like this"))
+    }
+
 }
