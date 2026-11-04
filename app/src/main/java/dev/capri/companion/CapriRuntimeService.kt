@@ -147,6 +147,18 @@ class CapriRuntimeService : Service() {
                     .putBoolean(KEY_DESIRED_ON, true)
                     .putBoolean(KEY_ACTIVE, true)
                     .apply()
+                if (intent.getBooleanExtra(EXTRA_START_LISTENING, false)) {
+                    try {
+                        val listeningIntent = Intent(this, CapriListeningService::class.java)
+                            .setAction(CapriListeningService.ACTION_START)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(listeningIntent)
+                        else startService(listeningIntent)
+                    } catch (_: IllegalStateException) {
+                        // The runtime notification will offer a separate owner-tapped listening retry.
+                    } catch (_: SecurityException) {
+                        // Keep the runtime available; microphone permission is never bypassed.
+                    }
+                }
                 checkSavedGateway()
                 syncCloudWorker()
                 return START_STICKY
@@ -475,6 +487,7 @@ class CapriRuntimeService : Service() {
 
     companion object {
         const val ACTION_START = "dev.capri.companion.RUNTIME_START"
+        const val EXTRA_START_LISTENING = "start_listening_from_owner_action"
         const val ACTION_STOP = "dev.capri.companion.RUNTIME_STOP"
         const val PREFS = "capri_runtime_state"
         const val OWNER_PREFERENCES = "MainActivity_preferences"
