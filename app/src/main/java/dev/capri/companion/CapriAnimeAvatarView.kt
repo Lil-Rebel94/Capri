@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
-import org.json.JSONObject
 
 /**
  * Frame-based renderer for Capri's actual Edgerunners 2 character art.
