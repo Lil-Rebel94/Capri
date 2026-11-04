@@ -314,7 +314,6 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         val voice = actionButton("◉", Color.rgb(39, 82, 112)) { onVoice?.invoke() }
         composer.addView(voice, LinearLayout.LayoutParams(dp(44), dp(48)).apply { leftMargin = dp(6) })
         ambientButton = actionButton("MIC", Color.rgb(39, 82, 112)) { onAmbientListening?.invoke() }
-        composer.addView(ambientButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply { leftMargin = dp(6) })
         val local = actionButton("LOCAL", Color.rgb(28, 99, 115)) {
             val text = draftInput.text.toString().trim()
             if (text.isNotEmpty()) onLocalSend?.invoke(text)
