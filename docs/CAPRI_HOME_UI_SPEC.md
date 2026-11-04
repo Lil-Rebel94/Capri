@@ -101,3 +101,12 @@ This document is the current source of truth for Capri's first home-screen desig
 - Nude presentation is rejected for a non-adult avatar configuration.
 - Added unit tests for defaults, outfit selection, adult-only nude selection, and proportion bounds.
 - This is a configuration model only. It is not yet persisted, exposed in the UI, or connected to a layered avatar renderer. No art assets have been added.
+
+
+## Four-mode appearance selector and autonomy boundary — 2026-11-03
+- Added a persistent home-screen appearance selector with four choices: NORMAL, MAID, CAT, and NSFW. Selection is saved in app preferences and restored on launch.
+- Added `CapriAvatarModeSettings`, which rejects NSFW mode unless the Capri avatar is explicitly configured as an adult variant.
+- The current NSFW option is an adult, non-explicit presentation mode. Explicit visible genitalia and graphic sexual activity are not part of this implementation.
+- Added a separate opt-in autonomous avatar-performance policy model. It can only become eligible at LIBIDO 5/5, when the user has enabled it and an avatar is available. This is for non-sexual idle/performance animation only; it is not a sexual self-stimulation system.
+- The selector currently saves and displays the selected mode, but the renderer does not yet load mode-specific outfit/body asset packs. The four-way visual change is therefore not complete until the renderer and authorized artwork are integrated.
+- No GitHub Actions workflow was triggered. No APK build or S10 installation test was performed.
