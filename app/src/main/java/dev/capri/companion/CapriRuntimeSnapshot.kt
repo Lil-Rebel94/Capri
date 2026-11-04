@@ -26,10 +26,13 @@ data class CapriRuntimeSnapshot(
         private const val PREFS = "capri_runtime_state"
         private const val STALE_AFTER_MILLIS = 30_000L
 
+        internal fun isStale(updatedAtMillis: Long, nowMillis: Long): Boolean =
+            updatedAtMillis <= 0L || nowMillis - updatedAtMillis > STALE_AFTER_MILLIS
+
         fun read(context: Context, nowMillis: Long = System.currentTimeMillis()): CapriRuntimeSnapshot {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val updated = prefs.getLong(CapriRuntimeService.KEY_UPDATED_AT, 0L)
-            val stale = updated <= 0L || nowMillis - updated > STALE_AFTER_MILLIS
+            val stale = isStale(updated, nowMillis)
             val active = prefs.getBoolean(CapriRuntimeService.KEY_ACTIVE, false)
             val paused = prefs.getBoolean(CapriRuntimeService.KEY_PAUSED, false)
             val bootstrapped = prefs.getBoolean(CapriRuntimeService.KEY_BOOTSTRAPPED, false)
