@@ -73,7 +73,7 @@ object CapriVoicePackImporter {
             }
             if (backup.exists()) backup.deleteRecursively()
 
-            return ImportResult(destination, extracted.first, extracted.second, verified.second)
+            return ImportResult(destination, extracted.first, extracted.second, verifiedHash)
         } catch (error: Exception) {
             staging.deleteRecursively()
             if (backup.exists() && !destination.exists()) backup.renameTo(destination)
