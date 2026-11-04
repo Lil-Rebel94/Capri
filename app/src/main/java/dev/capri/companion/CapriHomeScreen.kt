@@ -41,6 +41,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private val connectionRows = LinearLayout(context)
     private val popupOverlay = FrameLayout(context)
     private val libidoDescription = TextView(context)
+    private val conversationPreview = TextView(context)
     private var selectedLibido = 1
 
     init {
@@ -88,6 +89,11 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     fun replaceAvatar(view: View) {
         avatarHost.replaceAvatar(view)
+    }
+
+    fun setConversationText(value: String) {
+        conversationPreview.text = value
+        conversationPreview.visibility = if (value.isBlank()) View.GONE else View.VISIBLE
     }
 
     fun setDraft(value: String) {
@@ -191,6 +197,27 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             secondary,
             FrameLayout.LayoutParams(dp(112), dp(82), Gravity.BOTTOM or Gravity.END).apply {
                 rightMargin = dp(12)
+                bottomMargin = dp(12)
+            }
+        )
+        conversationPreview.apply {
+            text = ""
+            textSize = 12f
+            maxLines = 3
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = rounded(0xCC0A1726.toInt(), Color.rgb(47, 105, 137), 1)
+            visibility = View.GONE
+        }
+        avatarArea.addView(
+            conversationPreview,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.START
+            ).apply {
+                leftMargin = dp(12)
+                rightMargin = dp(132)
                 bottomMargin = dp(12)
             }
         )
