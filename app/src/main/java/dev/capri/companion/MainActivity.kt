@@ -1169,10 +1169,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
             REQUEST_MICROPHONE -> {
-                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                val runtimeOn = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+                    .getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && runtimeOn) {
                     startAmbientListeningService()
                 } else {
-                    chatStatus.text = "Microphone permission denied. Capri is not listening."
+                    chatStatus.text = if (runtimeOn) {
+                        "Microphone permission denied. Capri is not listening."
+                    } else {
+                        "Capri was powered off before microphone permission completed. No listening session was started."
+                    }
                     ambientListeningRequested = false
                     if (::homeScreen.isInitialized) {
                         homeScreen.setAmbientListening(false)
