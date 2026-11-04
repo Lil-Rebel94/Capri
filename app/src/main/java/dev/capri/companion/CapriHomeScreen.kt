@@ -99,6 +99,10 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         conversationPreview.visibility = if (value.isBlank()) View.GONE else View.VISIBLE
     }
 
+    fun clearDraft() {
+        draftInput.text.clear()
+    }
+
     fun setDraft(value: String) {
         draftInput.setText(value)
         draftInput.setSelection(draftInput.text.length)
