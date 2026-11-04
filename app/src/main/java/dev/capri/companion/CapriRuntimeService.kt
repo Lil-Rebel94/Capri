@@ -12,6 +12,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import android.os.Binder
 import java.util.concurrent.Executors
@@ -37,6 +38,7 @@ class CapriRuntimeService : Service() {
         Thread(task, "Capri-Background-Conversation").apply { isDaemon = true }
     }
     private var speechReceiverRegistered = false
+    private var listeningStateReceiverRegistered = false
     @Volatile private var voiceOutput: TextToSpeech? = null
     @Volatile private var voiceOutputReady = false
     @Volatile private var pendingVoiceReply: String? = null
@@ -50,6 +52,14 @@ class CapriRuntimeService : Service() {
                 System.currentTimeMillis() - capturedAt !in 0L..30_000L) return
             if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_DESIRED_ON, false)) return
             conversationExecutor.execute { handleBackgroundVoiceCommand(command) }
+        }
+    }
+
+    private val listeningStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != ACTION_LISTENING_STATE_CHANGED) return
+            if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_DESIRED_ON, false)) return
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
         }
     }
 
@@ -69,6 +79,17 @@ class CapriRuntimeService : Service() {
             voiceOutputReady = status == TextToSpeech.SUCCESS
             if (voiceOutputReady) {
                 voiceOutput?.language = Locale.getDefault()
+                voiceOutput?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String) = Unit
+                    override fun onDone(utteranceId: String) {
+                        getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, 0L).apply()
+                    }
+                    override fun onError(utteranceId: String) {
+                        getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, 0L).apply()
+                    }
+                })
                 pendingVoiceReply?.let { queued ->
                     speakReply(queued)
                     pendingVoiceReply = null
@@ -83,6 +104,14 @@ class CapriRuntimeService : Service() {
             registerReceiver(spokenCommandReceiver, speechFilter)
         }
         speechReceiverRegistered = true
+        val listeningStateFilter = IntentFilter(ACTION_LISTENING_STATE_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(listeningStateReceiver, listeningStateFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(listeningStateReceiver, listeningStateFilter)
+        }
+        listeningStateReceiverRegistered = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -224,9 +253,10 @@ class CapriRuntimeService : Service() {
             pendingVoiceReply = reply
             return
         }
-        val durationGuard = (reply.length * 85L).coerceIn(8000L, 60_000L)
+        // Mute wake recognition until Android reports that Capri's own speech ended.
+        // A two-minute ceiling is a crash/error safety net; onDone/onError clear it sooner.
         getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
-            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + durationGuard)
+            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 120_000L)
             .apply()
         speech.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "capri-background-" + System.currentTimeMillis())
     }
@@ -279,13 +309,14 @@ class CapriRuntimeService : Service() {
         }
         val micActive = getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE)
             .getBoolean(CapriListeningService.KEY_ACTIVE, false)
-        return builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Capri runtime is on")
-            .setContentText("Wake-word listening: " + (if (micActive) "active" else "not active") + ". $gatewayStatus. Cloud worker: $workerStatus.")
+            .setContentText("Wake-word listening: " + (if (micActive) "active" else "not active") + ". ${gatewayStatus}. Cloud worker: ${workerStatus}.")
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Resume wake listening", resumeListening).build())
-            .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
-            .build()
+        if (!micActive) {
+            builder.addAction(Notification.Action.Builder(null, "Resume wake listening", resumeListening).build())
+        }
+        return builder.addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build()).build()
     }
 
     private fun checkSavedGateway() {
@@ -400,6 +431,10 @@ class CapriRuntimeService : Service() {
             runCatching { unregisterReceiver(spokenCommandReceiver) }
             speechReceiverRegistered = false
         }
+        if (listeningStateReceiverRegistered) {
+            runCatching { unregisterReceiver(listeningStateReceiver) }
+            listeningStateReceiverRegistered = false
+        }
         voiceOutput?.stop()
         voiceOutput?.shutdown()
         voiceOutput = null
@@ -423,6 +458,7 @@ class CapriRuntimeService : Service() {
         const val KEY_LAST_DIRECTED_INTERACTION_AT = "last_directed_interaction_at"
         const val ACTION_STOP_CLOUD_WORKER = "dev.capri.companion.RUNTIME_STOP_CLOUD_WORKER"
         const val ACTION_VOICE_REPLY = "dev.capri.companion.RUNTIME_VOICE_REPLY"
+        const val ACTION_LISTENING_STATE_CHANGED = "dev.capri.companion.LISTENING_STATE_CHANGED"
         const val EXTRA_VOICE_REPLY = "voice_reply"
         private const val CHANNEL_ID = "capri_runtime"
         private const val NOTIFICATION_ID = 620
