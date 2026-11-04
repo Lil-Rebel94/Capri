@@ -14,11 +14,12 @@ class CapriPreferenceInboxStoreTest {
 
     @Test fun addKeepsNewestWithinLimitAndPreservesVerbatimText() {
         val memory = Memory()
-        memory.store.add(item("1", "  exact wording\\nkept  "))
+        val exact = item("1", "  exact wording\\nkept  ")
+        memory.store.add(exact)
+        assertEquals(exact.originalText, memory.store.all().single().originalText)
         memory.store.add(item("2"))
         val result = memory.store.add(item("3"))
         assertEquals(listOf("2", "3"), result.map { it.id })
-        assertEquals("  exact wording\\nkept  ", memory.store.all().firstOrNull { it.id == "1" }?.originalText ?: "evicted")
     }
 
     @Test fun updateChangesLifecycleWithoutChangingOriginalText() {
