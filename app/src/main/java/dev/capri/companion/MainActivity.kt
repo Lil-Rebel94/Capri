@@ -570,7 +570,32 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         memoryHistory = TextView(this).apply { textSize = 15f; setPadding(0, padding, 0, padding) }
         content.addView(memoryHistory)
 
-        setContentView(ScrollView(this).apply { addView(content) })
+        val advancedPanel = ScrollView(this).apply { addView(content) }
+        content.removeView(chatHistory)
+        content.removeView(chatInput)
+        setContentView(
+            CapriHomeScreen(
+                context = this,
+                chatHistory = chatHistory,
+                chatInput = chatInput,
+                initialMood = selectedMoodLevel,
+                advancedPanel = advancedPanel,
+                onSend = { sendChatMessage() },
+                onMoodSelected = { level ->
+                    selectedMoodLevel = level
+                    getPreferences(MODE_PRIVATE).edit().putInt(KEY_MOOD_LEVEL, level.bars).apply()
+                },
+                runtimeStatus = {
+                    val snapshot = CapriRuntimeSnapshot.read(this)
+                    "${snapshot.displayState} — ${snapshot.status}"
+                },
+                connectionStatus = {
+                    val savedAddress = getPreferences(MODE_PRIVATE).getString(KEY_GATEWAY_URL, "").orEmpty()
+                    if (savedAddress.isBlank()) "No brain gateway address saved."
+                    else "Gateway address saved. Live connectivity is not assumed; use the connection test."
+                }
+            )
+        )
         showMode(selectedMode)
         showProfanityStyle(selectedProfanityStyle)
         refreshMemoryHistory()
