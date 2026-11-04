@@ -382,7 +382,7 @@ class CapriRuntimeService : Service() {
             .getBoolean(CapriListeningService.KEY_ACTIVE, false)
         builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Capri runtime is on")
-            .setContentText("Wake-word listening: " + (if (micActive) "active" else "not active") + ". ${gatewayStatus}. Cloud worker: ${workerStatus}.")
+            .setContentText("Android speech-recognition microphone: " + (if (micActive) "active" else "not active") + ". ${gatewayStatus}. Cloud worker: ${workerStatus}.")
             .setOngoing(true)
         if (!micActive) {
             builder.addAction(Notification.Action.Builder(null, "Resume wake listening", resumeListening).build())
