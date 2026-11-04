@@ -19,12 +19,9 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * Visible, user-started runtime process for Capri's non-microphone core.
- *
- * This is the first runtime foundation: it keeps a foreground service alive
- * independently of the Activity and exposes an explicit owner shutdown action.
- * It renews an owner-opted-in cloud-worker lease while the foreground runtime is alive.
- * Inference remains server-side; microphone capture belongs to a separate service.
+ * Visible, user-started runtime for Capri's background conversation and voice output.
+ * It owns local inference independently of the Activity and exposes an explicit
+ * owner shutdown action. Microphone capture remains a separate foreground service.
  */
 class CapriRuntimeService : Service() {
     inner class RuntimeBinder : Binder() {
@@ -224,6 +221,16 @@ class CapriRuntimeService : Service() {
             Intent(ACTION_VOICE_REPLY).setPackage(packageName)
                 .putExtra(EXTRA_VOICE_REPLY, reply)
         )
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            localInference.cancelGeneration()
+            conversationExecutor.execute {
+                localInference.unloadModel()
+            }
+        }
     }
 
     /** A wake phrase is only a brief presence hint; never carry stale hints across runtime restarts. */
