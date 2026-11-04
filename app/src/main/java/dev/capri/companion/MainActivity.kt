@@ -299,7 +299,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Save preference for Capri"
             setOnClickListener {
-                val originalText = preferenceInput.text.toString().trim()
+                val originalText = preferenceInput.text.toString()
                 if (originalText.isBlank()) {
                     preferenceInboxStatus.text = "Write an instruction first. Nothing was saved."
                 } else if (originalText.length > 32000) {
@@ -327,6 +327,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(preferenceInboxStatus)
         content.addView(preferenceInboxHistory)
+        content.addView(Button(this).apply {
+            text = "Clear saved instructions"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Clear Capri's preference inbox?")
+                    .setMessage("This permanently removes the locally saved instruction submissions from this device.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Clear") { _, _ ->
+                        memory.edit().remove(KEY_PREFERENCE_INBOX).apply()
+                        preferenceInboxStatus.text = "Saved instruction inbox cleared."
+                        refreshPreferenceInboxHistory()
+                    }
+                    .show()
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         refreshPreferenceInboxHistory()
 
         modeText = TextView(this).apply { textSize = 18f }
