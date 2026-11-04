@@ -5,6 +5,7 @@ import android.net.Uri
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
 import java.security.MessageDigest
 
 /**
@@ -94,10 +95,10 @@ object CapriGgufModelImporter {
             } ?: throw IllegalArgumentException("Android could not open the selected document.")
 
             if (target.exists()) throw ImportFailure.AlreadyExists()
-            if (!temporary.renameTo(target)) {
-                throw IllegalStateException("Could not finalize the imported model.")
-            }
-            return ImportResult(target, total, digest.digest().joinToString("") { "%02x".format(it) })
+            // Files.move without REPLACE_EXISTING refuses a filename collision.
+            // Keep the temporary file in the same directory so the move stays on-volume.
+            Files.move(temporary.toPath(), target.toPath())
+            return ImportResult(target, total, digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) })
         } finally {
             if (temporary.exists()) temporary.delete()
         }
