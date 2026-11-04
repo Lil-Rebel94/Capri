@@ -1626,26 +1626,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         modelImportExecutor.execute {
             val result = runCatching { localModelRuntime.generate(outgoing, 160) }
             runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
                 try {
-                    val reply = result.getOrNull()?.takeIf { it.isNotBlank() }
-                    if (reply != null) {
-                        chatMessages.add(JSONObject().put("role", "user").put("content", text))
-                        chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
-                        while (chatMessages.size > 40) chatMessages.removeAt(0)
-                        persistChatHistory()
-                        chatInput.text.clear()
-                        renderChatHistory()
-                        chatStatus.text = "Answered by the local model. No network request or AI Horde fallback was used."
-                        if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-local-" + System.currentTimeMillis())
-                    } else {
-                        chatStatus.text = "Local generation failed: " +
-                            (result.exceptionOrNull()?.message ?: "The model returned no text.")
+                    if (!isFinishing && !isDestroyed) {
+                        val reply = result.getOrNull()?.takeIf { it.isNotBlank() }
+                        if (reply != null) {
+                            chatMessages.add(JSONObject().put("role", "user").put("content", text))
+                            chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
+                            while (chatMessages.size > 40) chatMessages.removeAt(0)
+                            persistChatHistory()
+                            chatInput.text.clear()
+                            renderChatHistory()
+                            chatStatus.text = "Answered by the local model. No network request or AI Horde fallback was used."
+                            if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-local-" + System.currentTimeMillis())
+                        } else {
+                            chatStatus.text = "Local generation failed: " +
+                                (result.exceptionOrNull()?.message ?: "The model returned no text.")
+                        }
                     }
                 } finally {
                     chatRequestInProgress = false
                     localGenerationInProgress = false
-                    chatInput.isEnabled = true
+                    if (!isFinishing && !isDestroyed) chatInput.isEnabled = true
                 }
             }
         }
