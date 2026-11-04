@@ -1,6 +1,7 @@
 package dev.capri.companion
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -66,6 +67,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val localModelRuntime by lazy { CapriLocalInferenceRuntime() }
     private val localModelResourcePolicy by lazy { CapriModelResourcePolicy() }
     private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
+    private val voicePackImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-voice-pack-import").apply { isDaemon = true } }
+    @Volatile private var voicePackImportInProgress = false
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
@@ -176,6 +179,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
+            REQUEST_IMPORT_VOICE_PACK -> {
+                if (resultCode != RESULT_OK) return
+                val uri = data?.data ?: return
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                voicePackImportInProgress = true
+                showVoicePackManagerDialog("Verifying the official 316 MB archive and importing it into private storage…")
+                voicePackImportExecutor.execute {
+                    val result = runCatching { CapriVoicePackImporter.import(applicationContext.contentResolver, uri, applicationContext.filesDir) }
+                    voicePackImportInProgress = false
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        val message = result.fold(
+                            { installed ->
+                                getSharedPreferences(VOICE_PACK_PREFS, MODE_PRIVATE).edit()
+                                    .putString(KEY_VOICE_PACK_SHA, installed.archiveSha256)
+                                    .putLong(KEY_VOICE_PACK_BYTES, installed.extractedBytes)
+                                    .putInt(KEY_VOICE_PACK_FILES, installed.extractedFiles).apply()
+                                "Verified and installed " + CapriVoicePackImporter.PACK_NAME + ".\n" +
+                                    "SHA-256: " + installed.archiveSha256 + "\n" +
+                                    installed.extractedFiles + " files • " + installed.extractedBytes + " extracted bytes.\n" +
+                                    "Stored privately on this device. Kokoro playback is not connected yet."
+                            },
+                            { error -> "Voice pack import failed: " + (error.message ?: error.javaClass.simpleName) }
+                        )
+                        showVoicePackManagerDialog(message)
+                    }
+                }
+            }
             REQUEST_IMPORT_GGUF -> {
                 if (resultCode != RESULT_OK) return
                 val uri = data?.data ?: return
@@ -1044,6 +1075,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         homeScreen.onPowerToggle = { currentlyOn -> if (currentlyOn) confirmPowerOff() else startCapriRuntime() }
         homeScreen.onManageModel = { showModelManagerDialog() }
         homeScreen.onManageConnections = { showConnectionsDialog() }
+        homeScreen.onManageVoice = { showVoicePackManagerDialog() }
         setContentView(homeScreen)
         showMode(selectedMode)
         showProfanityStyle(selectedProfanityStyle)
@@ -3078,6 +3110,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onDestroy()
     }
 
+    private fun showVoicePackManagerDialog(statusOverride: String? = null) {
+        val voiceDirectory = java.io.File(applicationContext.filesDir, "voice/" + CapriVoicePackImporter.PACK_NAME)
+        val installed = voiceDirectory.isDirectory && java.io.File(voiceDirectory, "model.onnx").isFile && java.io.File(voiceDirectory, "voices.bin").isFile
+        val savedHash = getSharedPreferences(VOICE_PACK_PREFS, MODE_PRIVATE).getString(KEY_VOICE_PACK_SHA, null)
+        val status = statusOverride ?: when {
+            voicePackImportInProgress -> "Import is running. Keep Capri open until verification finishes."
+            installed && savedHash.equals(CapriVoicePackImporter.EXPECTED_ARCHIVE_SHA256, true) -> "Official voice pack installed and verified.\nKokoro Android playback is not connected yet."
+            installed -> "Voice files exist, but the official archive verification record is missing. Re-import the official ZIP."
+            else -> "Not installed. Choose the original capri-voice-1.zip from Capri Desktop. The importer verifies its exact size and SHA-256 before extracting anything."
+        }
+        val message = TextView(this).apply { text = status; textSize = 15f; setPadding(48, 24, 48, 12) }
+        val dialog = AlertDialog.Builder(this).setTitle("Capri voice — Kokoro").setView(message).setNegativeButton("Close", null).setPositiveButton("Choose voice ZIP", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = !voicePackImportInProgress
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }
+                startActivityForResult(picker, REQUEST_IMPORT_VOICE_PACK)
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
     private companion object {
         const val ACTION_USB_PERMISSION = "dev.capri.companion.USB_PERMISSION"
         const val REQUEST_BLE_PERMISSIONS = 4108
@@ -3093,6 +3147,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_CHAT_HISTORY = "recent_conversation"
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
         const val REQUEST_IMPORT_GGUF = 7301
+        const val REQUEST_IMPORT_VOICE_PACK = 7302
+        const val VOICE_PACK_PREFS = "capri_voice_pack"
+        const val KEY_VOICE_PACK_SHA = "verified_archive_sha256"
+        const val KEY_VOICE_PACK_BYTES = "extracted_bytes"
+        const val KEY_VOICE_PACK_FILES = "extracted_files"
         const val KEY_LIBIDO_LEVEL = "capri_libido_level"
         const val KEY_AI_HORDE_MODEL = "capri_ai_horde_model_id"
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
