@@ -233,8 +233,8 @@ class CapriListeningService : Service() {
             Notification.Builder(this)
         }
         return builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Capri is listening")
-            .setContentText("Wake word active. Capri stays in the background.")
+            .setContentTitle("Capri microphone active")
+            .setContentText("Using Android speech recognition; its provider may process audio. Power Off Capri to stop.")
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Power Off Capri", powerOff).build())
             .build()
