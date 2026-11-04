@@ -1257,18 +1257,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (status == TextToSpeech.SUCCESS && engine != null) {
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
+                    setWakeEchoGuard(120_000L)
                     runOnUiThread {
                         if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
                     }
                 }
 
                 override fun onDone(utteranceId: String?) {
+                    setWakeEchoGuard(1_500L)
                     runOnUiThread {
                         if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
                     }
                 }
 
                 override fun onError(utteranceId: String?) {
+                    setWakeEchoGuard(500L)
                     runOnUiThread {
                         if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
                     }
@@ -1302,13 +1305,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         sampleText.text = "“${CapriPersonality.sample(selectedMode, selectedProfanityStyle)}”"
     }
 
+    private fun setWakeEchoGuard(durationMs: Long) {
+        getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + durationMs)
+            .apply()
+    }
+
+    private fun speakCapriText(engine: TextToSpeech, value: String, queueMode: Int, utteranceId: String) {
+        setWakeEchoGuard(120_000L)
+        engine.speak(value, queueMode, null, utteranceId)
+    }
+
     private fun speakSelectedMode() {
         val engine = speech
         if (!speechReady || engine == null) {
             speechStatus.text = "Speech is not ready yet. Check Android Text-to-speech settings."
             return
         }
-        engine.speak(CapriPersonality.sample(selectedMode, selectedProfanityStyle), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
+        speakCapriText(engine, CapriPersonality.sample(selectedMode, selectedProfanityStyle), TextToSpeech.QUEUE_FLUSH, "capri-preview")
     }
 
     private fun testGatewayConnection() {
@@ -1781,7 +1795,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             homeScreen.setConversationText(reply)
                             homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
                             refreshHomeStatus()
-                            if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-local-" + System.currentTimeMillis())
+                            if (speechReady) speech?.let { speakCapriText(it, reply, TextToSpeech.QUEUE_ADD, "capri-local-" + System.currentTimeMillis()) }
                             else homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
                         } else {
                             val failure = result.exceptionOrNull()?.message ?: "The model returned no text."
@@ -2099,7 +2113,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         homeScreen.setConversationText(reply)
                         homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
                         refreshHomeStatus()
-                        if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
+                        if (speechReady) speech?.let { speakCapriText(it, reply, TextToSpeech.QUEUE_ADD, "capri-reply-" + System.currentTimeMillis()) }
                         else homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
                     } else {
                         chatStatus.text = failure ?: "Unknown AI Horde error."
@@ -2211,7 +2225,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     renderChatHistory()
                     prefs.edit().putLong(KEY_LAST_INITIATIVE_AT, createdAt).apply()
                     initiativeStatus.text = "Capri shared a " + selectedCandidate.kind.name.lowercase(Locale.getDefault()).replace('_', ' ') + "."
-                    if (speechReady) speech?.speak(selectedCandidate.text, TextToSpeech.QUEUE_ADD, null, "capri-initiative-$createdAt")
+                    if (speechReady) speech?.let { speakCapriText(it, selectedCandidate.text, TextToSpeech.QUEUE_ADD, "capri-initiative-" + createdAt) }
                 } finally {
                     initiativeRequestInProgress.set(false)
                 }
