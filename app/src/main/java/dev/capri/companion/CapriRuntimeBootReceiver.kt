@@ -22,6 +22,7 @@ class CapriRuntimeBootReceiver : BroadcastReceiver() {
 
         val start = Intent(context, CapriRuntimeService::class.java)
             .setAction(CapriRuntimeService.ACTION_START)
+            .putExtra(CapriRuntimeService.EXTRA_START_LISTENING, true)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(start)
