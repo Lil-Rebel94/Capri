@@ -1651,6 +1651,151 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun refreshLocalModelCatalogue() {
+        val record = runCatching { localModelRegistry.records().firstOrNull() }.getOrNull()
+        if (record == null) {
+            localModelReviewStatus.text = "No imported model is registered."
+            return
+        }
+        val file = java.io.File(java.io.File(applicationContext.filesDir, "models"), record.fileName)
+        importedLocalModel = CapriGgufModelImporter.ImportResult(file, record.sizeBytes, record.sha256)
+        if (localModelNameInput.text.isNullOrBlank()) localModelNameInput.setText(record.modelName)
+        if (localModelSourceInput.text.isNullOrBlank()) localModelSourceInput.setText(record.sourceUrl)
+        if (localModelLicenseInput.text.isNullOrBlank()) localModelLicenseInput.setText(record.licenseName)
+        if (localModelLicenseUrlInput.text.isNullOrBlank()) localModelLicenseUrlInput.setText(record.licenseUrl)
+        localModelReviewStatus.text = if (record.approved) {
+            "Owner review recorded for " + record.modelName + ". Hash-bound approval is rechecked before any load. Model is not loaded."
+        } else {
+            "Latest import: " + record.fileName + ". Still unapproved and cannot be loaded."
+        }
+        localModelImportStatus.text = "Catalogue SHA-256: " + record.sha256 + " • " + record.sizeBytes + " bytes"
+        localModelMetadataStatus.text = runCatching {
+            val metadata = CapriGgufMetadataReader.read(file)
+            "GGUF v" + metadata.version + " • " + (metadata.architecture ?: "unknown architecture") +
+                " • " + (metadata.contextLength?.let { "context " + it } ?: "context unspecified") +
+                " • " + if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — cannot load"
+        }.getOrElse { "GGUF metadata inspection failed: " + (it.message ?: "unknown error") }
+    }
+
+    private fun approveImportedLocalModel() {
+        val imported = importedLocalModel
+        if (imported == null) {
+            localModelReviewStatus.text = "Import a GGUF file before reviewing it."
+            return
+        }
+        val confirmed = localModelReviewConsent.isChecked
+        val modelName = localModelNameInput.text.toString()
+        val sourceUrl = localModelSourceInput.text.toString()
+        val licenseName = localModelLicenseInput.text.toString()
+        val licenseUrl = localModelLicenseUrlInput.text.toString()
+        localModelReviewStatus.text = "Verifying the complete model hash and recording owner review…"
+        modelImportExecutor.execute {
+            val result = runCatching {
+                localModelRegistry.approve(
+                    imported.file.name, imported.sha256, modelName, sourceUrl,
+                    licenseName, licenseUrl, confirmed
+                )
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    val outcome = result.getOrNull()
+                    localModelReviewStatus.text = outcome?.message
+                        ?: ("Review could not be saved: " + (result.exceptionOrNull()?.message
+                            ?: result.exceptionOrNull()?.javaClass?.simpleName.orEmpty()))
+                    if (outcome?.approved == true) localModelReviewConsent.isChecked = false
+                    refreshHomeStatus()
+                }
+            }
+        }
+    }
+
+    private fun revokeImportedLocalModel() {
+        val imported = importedLocalModel
+        if (imported == null) {
+            localModelReviewStatus.text = "No imported model is selected."
+            return
+        }
+        localModelReviewStatus.text = "Revoking approval…"
+        modelImportExecutor.execute {
+            val revoked = runCatching {
+                localModelRegistry.revoke(imported.file.name, imported.sha256)
+            }.getOrDefault(false)
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    localModelReviewConsent.isChecked = false
+                    localModelReviewStatus.text = if (revoked) {
+                        "Approval revoked. This exact model file is no longer eligible for future loading."
+                    } else {
+                        "No matching model record was found."
+                    }
+                    refreshHomeStatus()
+                }
+            }
+        }
+    }
+
+    private fun loadApprovedLocalModel() {
+        val imported = importedLocalModel
+        if (imported == null) {
+            localModelReviewStatus.text = "Import and review a model before loading."
+            return
+        }
+        localModelReviewStatus.text = "Checking live memory and verifying the approved file hash…"
+        homeScreen.setAvatarPresence(CapriAvatarPresence.THINKING)
+        modelImportExecutor.execute {
+            val outcome = runCatching {
+                val snapshot = CapriAndroidMemorySnapshot.read(applicationContext)
+                val footprint = CapriModelFootprint(
+                    weightsBytes = imported.sizeBytes,
+                    contextAndKvBytes = 256L * 1024L * 1024L,
+                    nativeRuntimeOverheadBytes = 512L * 1024L * 1024L
+                )
+                val assessment = localModelResourcePolicy.assess(snapshot, footprint)
+                if (!assessment.allowed) {
+                    "Load blocked by memory protection (" + assessment.block.name +
+                        "). Available: " + assessment.availableSystemBytes +
+                        " bytes; safe budget: " + assessment.safeBudgetBytes +
+                        " bytes; estimated peak: " + assessment.estimatedPeakBytes + " bytes."
+                } else if (localModelRuntime.loadApprovedModel(
+                        localModelRegistry, imported.file.name, imported.sha256, 1024, 2
+                    )
+                ) {
+                    localModelRuntime.status().message
+                } else {
+                    "Local model load failed or the model is not owner-approved."
+                }
+            }.getOrElse {
+                "Local model load failed: " + (it.message ?: it.javaClass.simpleName)
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    localModelReviewStatus.text = outcome
+                    homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                    refreshHomeStatus()
+                }
+            }
+        }
+    }
+
+    private fun unloadLocalModel() {
+        localModelReviewStatus.text = "Unloading local model…"
+        localModelRuntime.cancelGeneration()
+        modelImportExecutor.execute {
+            val unloaded = localModelRuntime.unloadModel()
+            val status = localModelRuntime.status()
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    localModelReviewStatus.text = if (unloaded) {
+                        "Local model unloaded. " + status.message
+                    } else {
+                        "Unload could not be confirmed. " + status.message
+                    }
+                    refreshHomeStatus()
+                }
+            }
+        }
+    }
+
     private fun sendChatMessage() {
         if (chatRequestInProgress) {
             chatStatus.text = "Capri is still answering. Give her a second."
