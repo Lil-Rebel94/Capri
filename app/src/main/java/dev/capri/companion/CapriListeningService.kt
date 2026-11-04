@@ -123,7 +123,21 @@ class CapriListeningService : Service() {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
-            engine.startListening(request)
+            try {
+                engine.startListening(request)
+            } catch (_: SecurityException) {
+                stopping = true
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).apply()
+                engine.destroy()
+                recognizer = null
+                stopSelf()
+            } catch (_: RuntimeException) {
+                engine.destroy()
+                recognizer = null
+                val delay = retryDelayMs
+                retryDelayMs = (retryDelayMs * 2).coerceAtMost(30000L)
+                scheduleRecognitionRestart(delay)
+            }
         }
     }
 
