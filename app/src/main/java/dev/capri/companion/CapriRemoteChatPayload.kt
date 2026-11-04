@@ -15,4 +15,21 @@ internal object CapriRemoteChatPayload {
             .put("messages", messages)
             .put("capri_profanity_style", profanityStyle)
     }
+
+    /**
+     * Builds the strict dedicated AI Horde request. The model is a single
+     * exact identifier; the gateway independently enforces its owner allowlist.
+     */
+    fun createAiHorde(messages: JSONArray, modelId: String, profanityStyle: String): JSONObject {
+        require(messages.length() in 1..19) { "AI Horde chat must contain 1 to 19 messages." }
+        require(modelId.isNotBlank() && modelId.length <= 200 && !modelId.contains(',')) {
+            "One exact AI Horde model ID is required."
+        }
+        require(profanityStyle.isNotBlank()) { "A profanity style is required." }
+        return JSONObject()
+            .put("messages", messages)
+            .put("models", JSONArray().put(modelId))
+            .put("public_context_confirmed", true)
+            .put("capri_profanity_style", profanityStyle)
+    }
 }
