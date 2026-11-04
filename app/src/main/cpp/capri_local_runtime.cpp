@@ -379,7 +379,7 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeGenerate(
     llama_sampler * top_k = llama_sampler_init_top_k(40);
     llama_sampler * top_p = llama_sampler_init_top_p(0.9f, 1);
     llama_sampler * temperature = llama_sampler_init_temp(0.75f);
-    llama_sampler * distribution = llama_sampler_init_dist(42);
+    llama_sampler * distribution = llama_sampler_init_dist(static_cast<uint32_t>(llama_time_us()));
     if (sampler == nullptr || top_k == nullptr || top_p == nullptr ||
         temperature == nullptr || distribution == nullptr) {
         if (top_k != nullptr) llama_sampler_free(top_k);
