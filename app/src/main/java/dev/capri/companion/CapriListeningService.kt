@@ -118,7 +118,8 @@ class CapriListeningService : Service() {
                             .apply()
                         sendBroadcast(Intent(ACTION_TRANSCRIPT).setPackage(packageName)
                             .putExtra(EXTRA_TRANSCRIPT, command)
-                            .putExtra(EXTRA_WAKE_DETECTED, true))
+                            .putExtra(EXTRA_WAKE_DETECTED, true)
+                            .putExtra(EXTRA_CAPTURED_AT, capturedAt))
                     } else if (wakeMatch != null && !awaitingWakeCommand) {
                         // The wake word alone starts a five-second command window.
                         awaitingWakeCommand = true
@@ -211,6 +212,7 @@ class CapriListeningService : Service() {
         const val ACTION_TRANSCRIPT = "dev.capri.companion.LISTENING_TRANSCRIPT"
         const val EXTRA_TRANSCRIPT = "transcript"
         const val EXTRA_WAKE_DETECTED = "wake_detected"
+        const val EXTRA_CAPTURED_AT = "captured_at"
         const val PREFS = "capri_listening_state"
         const val KEY_ACTIVE = "ambient_listening_active"
         const val KEY_PENDING_TRANSCRIPT = "pending_wake_transcript"
