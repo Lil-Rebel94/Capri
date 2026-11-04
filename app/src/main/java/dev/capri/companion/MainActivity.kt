@@ -13,6 +13,7 @@ import android.app.PendingIntent
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.provider.Settings
+import android.provider.OpenableColumns
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -47,6 +48,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var gatewayUrlInput: EditText
     private lateinit var gatewayTokenInput: EditText
     private lateinit var aiHordeModelInput: EditText
+    private lateinit var localModelImportStatus: TextView
+    private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
@@ -183,6 +186,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
     }
+    @Deprecated("Use the Activity Result API when the app's AndroidX Activity dependency is introduced.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_IMPORT_GGUF || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        runCatching {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        localModelImportStatus.text = "Importing selected GGUF into Capri's private storage…"
+        modelImportExecutor.execute {
+            try {
+                val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                    ?: "selected-model.gguf"
+                val result = CapriGgufModelImporter.import(
+                    applicationContext.contentResolver,
+                    uri,
+                    java.io.File(applicationContext.filesDir, "models"),
+                    displayName
+                )
+                runOnUiThread {
+                    localModelImportStatus.text = "Imported " + result.file.name + " (" + result.sizeBytes +
+                        " bytes). SHA-256: " + result.sha256 + ". Not loaded or approved yet."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    localModelImportStatus.text = "Model import failed: " + (error.message ?: error.javaClass.simpleName)
+                }
+            }
+        }
+    }
+
     private val chatMessages = mutableListOf<JSONObject>()
     @Volatile private var chatRequestInProgress = false
 
@@ -474,6 +509,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             inputType = android.text.InputType.TYPE_CLASS_TEXT
         }
         content.addView(aiHordeModelInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelImportStatus = TextView(this).apply {
+            text = "Local GGUF model: no import started."
+            textSize = 12f
+        }
+        content.addView(localModelImportStatus)
+        content.addView(Button(this).apply {
+            text = "Import local GGUF model"
+            setOnClickListener {
+                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/octet-stream"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(picker, REQUEST_IMPORT_GGUF)
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(TextView(this).apply {
             text = "Use one exact model ID that is also present in the gateway's CAPRI_AI_HORDE_ALLOWED_MODELS setting. Model discovery does not approve models."
             textSize = 12f
@@ -2281,6 +2332,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val CHAT_PREFS = "capri_local_chat"
         const val KEY_CHAT_HISTORY = "recent_conversation"
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
+        const val REQUEST_IMPORT_GGUF = 7301
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
         const val KEY_LAST_BACKGROUND_GOAL_ID = "last_background_goal_id"
         const val KEY_LAST_BACKGROUND_RESEARCH_TASK_ID = "last_background_research_task_id"
