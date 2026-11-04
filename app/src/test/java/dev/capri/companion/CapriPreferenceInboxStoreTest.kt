@@ -32,6 +32,18 @@ class CapriPreferenceInboxStoreTest {
         assertEquals(CapriPreferenceStage.UNDERSTOOD, memory.store.all().single().stage)
     }
 
+    @Test fun updateCannotRewriteOriginalSubmission() {
+        val memory = Memory()
+        val original = item("1", "Original wording")
+        memory.store.add(original)
+        try {
+            memory.store.update(original.copy(originalText = "rewritten"))
+            fail("Expected original wording to be immutable")
+        } catch (_: IllegalArgumentException) {
+            assertEquals("Original wording", memory.store.all().single().originalText)
+        }
+    }
+
     @Test fun deleteOnlyRemovesMatchingItem() {
         val memory = Memory()
         memory.store.add(item("1"))
