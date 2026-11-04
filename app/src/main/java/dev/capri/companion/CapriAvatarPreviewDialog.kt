@@ -15,7 +15,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.max
-import kotlin.math.min
 
 /** Resolves only artifacts actually produced by the active preview renderer. */
 fun interface CapriAvatarPreviewImageProvider {
@@ -78,7 +77,7 @@ class CapriAvatarPreviewDialog(
 
         val capabilityLabel = TextView(context).apply {
             text = buildString {
-                append(if (capabilities.supportsOrbit) "ORBIT AVAILABLE" else "ORBIT UNAVAILABLE // 2D OR NO DEPTH DATA")
+                append("ORBIT CONTROL NOT WIRED // NO ROTATION CLAIM")
                 append("  •  ")
                 append(if (capabilities.supportsZoom) "ZOOM" else "NO ZOOM")
                 append("  •  ")
