@@ -17,8 +17,6 @@ import android.provider.Settings
 import android.provider.OpenableColumns
 import android.os.Bundle
 import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -37,7 +35,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.io.ByteArrayOutputStream
 
-class MainActivity : Activity(), TextToSpeech.OnInitListener {
+class MainActivity : Activity() {
     private lateinit var homeScreen: CapriHomeScreen
     private var currentLibidoLevel = 1
     private var voiceReplyReceiverRegistered = false
@@ -46,7 +44,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var speechStatus: TextView
     private lateinit var memoryInput: EditText
     private lateinit var memoryHistory: TextView
-    private var speech: TextToSpeech? = null
     private var speechReady = false
     private var selectedMode = ActingMode.GLEEFUL_MISCHIEF
     private var selectedProfanityStyle = ProfanityStyle.NATURAL
@@ -353,7 +350,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
             text = "Stop speaking"
-            setOnClickListener { speech?.stop() }
+            setOnClickListener { CapriSpeechOutput.stop() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         content.addView(TextView(this).apply {
@@ -1068,10 +1065,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             sendLocalChatMessage()
         }
         homeScreen.onRemoteSend = { message -> requestRemoteSend(message) }
-        homeScreen.onVoice = {
-            homeScreen.setAvatarPresence(CapriAvatarPresence.LISTENING)
-            startVoiceInput()
-        }
         homeScreen.onPowerToggle = { currentlyOn -> if (currentlyOn) confirmPowerOff() else startCapriRuntime() }
         homeScreen.onManageModel = { showModelManagerDialog() }
         homeScreen.onManageConnections = { showConnectionsDialog() }
@@ -1080,7 +1073,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         showMode(selectedMode)
         showProfanityStyle(selectedProfanityStyle)
         refreshMemoryHistory()
-        speech = TextToSpeech(this, this)
+        CapriSpeechOutput.setStatusListener { state, message ->
+            speechReady = state == CapriSpeechOutput.State.READY
+            if (::speechStatus.isInitialized) speechStatus.text = message
+        }
+        CapriSpeechOutput.initialize(applicationContext)
         val usbFilter = IntentFilter().apply {
             addAction(ACTION_USB_PERMISSION)
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
@@ -1285,43 +1282,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         CapriUsbInspector.requestAccess(this, device, intent)
     }
 
-    override fun onInit(status: Int) {
-        val engine = speech
-        if (status == TextToSpeech.SUCCESS && engine != null) {
-            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    setWakeEchoGuard(120_000L)
-                    runOnUiThread {
-                        if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
-                    }
-                }
-
-                override fun onDone(utteranceId: String?) {
-                    setWakeEchoGuard(1_500L)
-                    runOnUiThread {
-                        if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
-                    }
-                }
-
-                override fun onError(utteranceId: String?) {
-                    setWakeEchoGuard(500L)
-                    runOnUiThread {
-                        if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
-                    }
-                }
-            })
-            val languageResult = engine.setLanguage(Locale.getDefault())
-            speechReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
-                languageResult != TextToSpeech.LANG_NOT_SUPPORTED
-            speechStatus.text = if (speechReady) {
-                "Device speech is ready. Voice and accent depend on your installed TTS engine."
-            } else {
-                "No supported voice for the device language. Install a compatible TTS voice in Android settings."
+    private fun speakCapriText(value: String, flush: Boolean, utteranceId: String) {
+        CapriSpeechOutput.speak(
+            applicationContext,
+            value,
+            flush = flush,
+            onStart = {
+                setWakeEchoGuard(120_000L)
+                if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
+            },
+            onDone = {
+                setWakeEchoGuard(1_500L)
+                if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+            },
+            onError = { message ->
+                setWakeEchoGuard(500L)
+                speechReady = false
+                if (::speechStatus.isInitialized) speechStatus.text = message
+                if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
             }
-        } else {
-            speechReady = false
-            speechStatus.text = "Speech engine unavailable. Acting modes still work as text."
-        }
+        )
     }
 
     private fun showMode(mode: ActingMode) {
@@ -1350,12 +1330,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun speakSelectedMode() {
-        val engine = speech
-        if (!speechReady || engine == null) {
-            speechStatus.text = "Speech is not ready yet. Check Android Text-to-speech settings."
-            return
-        }
-        speakCapriText(engine, CapriPersonality.sample(selectedMode, selectedProfanityStyle), TextToSpeech.QUEUE_FLUSH, "capri-preview")
+        if (!speechReady) CapriSpeechOutput.initialize(applicationContext)
+        speakCapriText(
+            CapriPersonality.sample(selectedMode, selectedProfanityStyle),
+            true,
+            "capri-preview"
+        )
     }
 
     private fun testGatewayConnection() {
@@ -1652,7 +1632,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setPositiveButton("Power off") { _, _ ->
                 localModelRuntime.cancelGeneration()
                 startService(Intent(this, CapriRuntimeService::class.java).setAction(CapriRuntimeService.ACTION_STOP))
-                speech?.stop()
+                CapriSpeechOutput.stop()
                 modelImportExecutor.execute {
                     localModelRuntime.unloadModel()
                     runOnUiThread {
@@ -1854,8 +1834,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             homeScreen.setConversationText(reply)
                             homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
                             refreshHomeStatus()
-                            if (speechReady) speech?.let { speakCapriText(it, reply, TextToSpeech.QUEUE_ADD, "capri-local-" + System.currentTimeMillis()) }
-                            else homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                            speakCapriText(reply, false, "capri-local-" + System.currentTimeMillis())
                         } else {
                             val failure = result.exceptionOrNull()?.message ?: "The model returned no text."
                             chatStatus.text = "Local generation failed: " + failure
@@ -2228,8 +2207,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         homeScreen.setConversationText(reply)
                         homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
                         refreshHomeStatus()
-                        if (speechReady) speech?.let { speakCapriText(it, reply, TextToSpeech.QUEUE_ADD, "capri-reply-" + System.currentTimeMillis()) }
-                        else homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                        speakCapriText(reply, false, "capri-reply-" + System.currentTimeMillis())
                     } else {
                         chatStatus.text = failure ?: "Unknown AI Horde error."
                         homeScreen.setConversationText(chatStatus.text.toString())
@@ -2340,7 +2318,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     renderChatHistory()
                     prefs.edit().putLong(KEY_LAST_INITIATIVE_AT, createdAt).apply()
                     initiativeStatus.text = "Capri shared a " + selectedCandidate.kind.name.lowercase(Locale.getDefault()).replace('_', ' ') + "."
-                    if (speechReady) speech?.let { speakCapriText(it, selectedCandidate.text, TextToSpeech.QUEUE_ADD, "capri-initiative-" + createdAt) }
+                    speakCapriText(selectedCandidate.text, false, "capri-initiative-" + createdAt)
                 } finally {
                     initiativeRequestInProgress.set(false)
                 }
@@ -3100,9 +3078,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         bleDiscovery = null
         nsdDiscovery?.stop()
         nsdDiscovery = null
-        speech?.stop()
-        speech?.shutdown()
-        speech = null
+        CapriSpeechOutput.setStatusListener(null)
         if (usbReceiverRegistered) {
             runCatching { unregisterReceiver(usbPermissionReceiver) }
             usbReceiverRegistered = false
