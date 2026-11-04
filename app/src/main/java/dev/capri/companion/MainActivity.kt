@@ -429,7 +429,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         chatStatus = TextView(this).apply {
-            text = "Brain not connected. Enter a hosted gateway address and token to chat."
+            text = "Local model chat is not installed yet. Remote chat requires a fresh public-context confirmation for every request."
             textSize = 14f
             setPadding(0, padding / 2, 0, padding / 2)
         }
@@ -1322,7 +1322,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val chatUrl = CapriGatewayUrl.chat(endpoint)
         chatRequestInProgress = true
         chatInput.isEnabled = false
-        chatStatus.text = "Sending securely to Capri's brain…"
+        chatStatus.text = "Sending the confirmed public conversation to the remote provider over HTTPS…"
         Thread {
             var answer: String? = null
             var failure: String? = null
