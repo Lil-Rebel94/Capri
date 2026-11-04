@@ -49,7 +49,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var gatewayTokenInput: EditText
     private lateinit var aiHordeModelInput: EditText
     private lateinit var localModelImportStatus: TextView
-    private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
