@@ -235,6 +235,7 @@ non-sensitive for each request. The remote chat payload must not contain
 `capri_memory` or saved local notes. Conversation messages are still included,
 so the owner must review the conversation itself before confirming. The
 confirmation is one-request only and defaults off.
+The optional conversation-starter request is also context-free: it sends a generic prompt only, not recent chat history or saved memory.
 
 Local learning means retaining and organizing explicitly permitted local
 memory, studying approved local material, and preparing improvement proposals.
