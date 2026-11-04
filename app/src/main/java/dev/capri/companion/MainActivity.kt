@@ -1417,6 +1417,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun requestAmbientListening() {
+        val runtimeOn = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+            .getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+        if (!runtimeOn) {
+            homeScreen.setConversationText("Power on Capri before enabling ambient listening.")
+            return
+        }
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
             return
