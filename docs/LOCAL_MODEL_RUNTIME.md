@@ -30,14 +30,14 @@ This is a 4B-class roleplay fine-tune described by its publisher as based on Qwe
 **Decision:** evaluate this candidate for quality first, not as an assumed S10 fit. A 4B model may exceed the S10's safe live-memory budget or run too slowly on its Snapdragon 855 CPU. If it fails resource or latency gates, test smaller candidates against the same quality rubric; do not silently accept a weak 1B model as the final brain.
 
 
-### 1. Primary candidate to evaluate: Novaciano Dolphin 3.0 L3.2 1B RP Uncensored GGUF
+### 1. Small-footprint comparison candidate: Novaciano Dolphin 3.0 L3.2 1B RP Uncensored GGUF
 
 Repository: https://huggingface.co/Novaciano/DOLPHIN3.0-L3.2-1B_RP_UNCENSORED-GGUF
 
 The model card labels this checkpoint NSFW, uncensored, roleplay, GGUF, and llama.cpp compatible. Its author says it combines Dolphin 3.0 with a roleplay instruction dataset. The model card identifies the license as Llama 3.2 and traces the base to Meta Llama 3.2 1B via Dolphin 3.0 Llama 3.2 1B.
 
-Why evaluate it first:
-- It is a 1B-class model, making it a more plausible S10 starting point than 4B–9B roleplay models.
+Why keep it in the comparison set:
+- It is a 1B-class model, making it a plausible low-memory comparison point. It is not the default winner: it must prove adequate intelligence, reasoning, and roleplay quality against the 4B-class candidate.
 - It is explicitly positioned for roleplay and NSFW use, rather than relying only on refusal-direction ablation.
 - The repository provides GGUF and llama.cpp usage guidance.
 
