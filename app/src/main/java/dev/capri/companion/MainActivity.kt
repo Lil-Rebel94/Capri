@@ -50,6 +50,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
     private lateinit var chatStatus: TextView
+    private lateinit var remoteChatPublicConsent: CheckBox
     private lateinit var initiativeOptIn: CheckBox
     private lateinit var initiativeStatus: TextView
     private lateinit var runtimeStatusText: TextView
@@ -461,8 +462,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Stop ambient listening"
             setOnClickListener { stopService(Intent(this@MainActivity, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP)) }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        remoteChatPublicConsent = CheckBox(this).apply {
+            text = "I confirm this conversation is public/non-sensitive and may be sent to the configured remote provider. Private memory will not be attached."
+            isChecked = false
+        }
+        content.addView(remoteChatPublicConsent)
         content.addView(Button(this).apply {
-            text = "Send to Capri"
+            text = "Send to Capri (remote)"
             setOnClickListener { sendChatMessage() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
@@ -1279,6 +1285,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             chatStatus.text = "Capri is still answering. Give her a second."
             return
         }
+        if (!CapriRemoteChatPolicy.isAllowed(remoteChatPublicConsent.isChecked)) {
+            chatStatus.text = "Remote chat is off by default. Confirm that this conversation is public and non-sensitive before sending it."
+            return
+        }
+        // Consent is one-request only. A later message requires a fresh explicit check.
+        remoteChatPublicConsent.isChecked = false
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
         val token = gatewayTokenInput.text.toString()
         val text = chatInput.text.toString().trim()
@@ -1302,20 +1314,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val outgoing = JSONArray()
         chatMessages.forEach { outgoing.put(JSONObject(it.toString())) }
         outgoing.put(userMessage)
-        val savedMemory = readMemories()
-        if (savedMemory == null) {
-            chatStatus.text = "Saved memories could not be decrypted. The original data was preserved; Capri did not send an incomplete memory set."
-            return
-        }
-        val memoryForBrain = JSONArray()
-        for (index in 0 until savedMemory.length()) {
-            val note = savedMemory.optJSONObject(index)?.optString("text").orEmpty().trim()
-            if (note.isNotEmpty()) memoryForBrain.put(note.take(1000))
-        }
+        // Remote chat intentionally excludes saved local memory. The owner has
+        // confirmed only that this conversation is public/non-sensitive.
         val payload = JSONObject()
             .put("messages", outgoing)
             .put("capri_profanity_style", selectedProfanityStyle.name)
-            .put("capri_memory", memoryForBrain)
         val chatUrl = CapriGatewayUrl.chat(endpoint)
         chatRequestInProgress = true
         chatInput.isEnabled = false
