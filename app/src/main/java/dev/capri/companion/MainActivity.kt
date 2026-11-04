@@ -383,6 +383,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private val chatMessages = mutableListOf<JSONObject>()
     @Volatile private var chatRequestInProgress = false
+    @Volatile private var localGenerationInProgress = false
 
     private val memory by lazy { getSharedPreferences(MEMORY_PREFS, MODE_PRIVATE) }
 
@@ -753,8 +754,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Stop local generation"
             setOnClickListener {
-                localModelRuntime.cancelGeneration()
-                chatStatus.text = "Local generation cancellation requested."
+                if (localGenerationInProgress) {
+                    localModelRuntime.cancelGeneration()
+                    chatStatus.text = "Local generation cancellation requested."
+                } else {
+                    chatStatus.text = "No local generation is running."
+                }
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
@@ -1615,6 +1620,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         outgoing.add("user" to text)
 
         chatRequestInProgress = true
+        localGenerationInProgress = true
         chatInput.isEnabled = false
         chatStatus.text = "Capri is thinking locally. This request stays on this device."
         modelImportExecutor.execute {
@@ -1638,6 +1644,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                 } finally {
                     chatRequestInProgress = false
+                    localGenerationInProgress = false
                     chatInput.isEnabled = true
                 }
             }
