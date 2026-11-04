@@ -637,7 +637,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         localModelLicenseUrlInput = EditText(this).apply {
             hint = "HTTPS license terms URL"
             setSingleLine(true)
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         content.addView(localModelLicenseUrlInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         localModelReviewConsent = CheckBox(this).apply {
