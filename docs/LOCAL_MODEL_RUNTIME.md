@@ -253,3 +253,17 @@ and payload-level omission of saved local memory are implemented in Android
 source. The local llama.cpp/JNI runtime and local chat routing remain
 unimplemented. Tests for the consent policy are authored but have not been
 run; no APK build or physical-device validation has been performed.
+
+
+## Owner-driven GGUF import (initial Android utility)
+
+CapriGgufModelImporter is now present as an initial private-storage import utility. The intended UI flow is Android's Storage Access Framework document picker, followed by an explicit owner selection and a worker-thread import into the app-private models directory.
+
+The importer:
+- accepts only a user-selected .gguf document and validates the GGUF magic header;
+- streams to a temporary file, computes SHA-256, checks cancellation and available storage while copying;
+- enforces a 6 GiB maximum and refuses an existing filename rather than intentionally replacing it;
+- finalizes the file in the same private directory and removes the temporary file on failure;
+- does not download, auto-select, load, or execute the imported model.
+
+**Integration status:** the utility is not yet connected to the Activity's document-picker UI, model catalogue/selection state, or a llama.cpp runtime. It has not been compiled or tested. Importing a file does not approve its model, prove its license, or make local inference operational.
