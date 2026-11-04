@@ -34,7 +34,6 @@ class CapriAvatarPreviewDialog(
 ) {
     private val beforeView = CapriPreviewImageView(context)
     private val afterView = CapriPreviewImageView(context)
-    private val approveButton = Button(context)
     private var dialog: AlertDialog? = null
 
     fun show(): AlertDialog {
@@ -100,7 +99,7 @@ class CapriAvatarPreviewDialog(
 
         val scroll = ScrollView(context).apply { addView(root) }
         approveButton.text = "APPROVE & APPLY"
-        approveButton.isEnabled = beforeBitmap != null && afterBitmap != null &&
+        val canApprove = beforeBitmap != null && afterBitmap != null &&
             prepared.session.status == CapriAvatarPreviewStatus.READY
         approveButton.setOnClickListener {
             val approved = prepared.session.approve()
@@ -116,7 +115,7 @@ class CapriAvatarPreviewDialog(
             .create()
         dialog?.setOnShowListener {
             val positive = dialog?.getButton(AlertDialog.BUTTON_POSITIVE)
-            positive?.isEnabled = approveButton.isEnabled
+            positive?.isEnabled = canApprove
             positive?.setOnClickListener {
                 onApprove(prepared.session.approve())
                 dialog?.dismiss()
@@ -166,7 +165,7 @@ class CapriAvatarPreviewDialog(
 
 /** Pinch-to-zoom and drag-to-pan for one genuine rendered preview image. */
 private class CapriPreviewImageView(context: Context) : ImageView(context), View.OnTouchListener {
-    private val imageMatrix = Matrix()
+    private val transform = Matrix()
     private var scale = 1f
     private var lastX = 0f
     private var lastY = 0f
@@ -190,19 +189,14 @@ private class CapriPreviewImageView(context: Context) : ImageView(context), View
         val next = value.coerceIn(0.5f, 4f)
         val factor = next / scale
         scale = next
-        imageMatrix.postScale(factor, factor, (width / 2f), (height / 2f))
-        imageMatrix.also { imageMatrix ->
-            imageMatrix.getValues(FloatArray(9))
-        }
-        imageMatrix.let { this.imageMatrix.set(it) }
-        imageMatrix = this.imageMatrix
-        setImageMatrix(this.imageMatrix)
+        transform.postScale(factor, factor, width / 2f, height / 2f)
+        setImageMatrix(transform)
     }
 
     fun resetView() {
         scale = 1f
-        imageMatrix.reset()
-        setImageMatrix(imageMatrix)
+        transform.reset()
+        setImageMatrix(transform)
     }
 
     override fun onTouch(view: View, event: MotionEvent): Boolean {
@@ -213,8 +207,8 @@ private class CapriPreviewImageView(context: Context) : ImageView(context), View
                 lastY = event.y
             }
             MotionEvent.ACTION_MOVE -> if (!detector.isInProgress) {
-                imageMatrix.postTranslate(event.x - lastX, event.y - lastY)
-                setImageMatrix(imageMatrix)
+                transform.postTranslate(event.x - lastX, event.y - lastY)
+                setImageMatrix(transform)
                 lastX = event.x
                 lastY = event.y
             }
