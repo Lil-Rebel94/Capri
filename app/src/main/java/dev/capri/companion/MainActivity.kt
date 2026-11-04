@@ -35,6 +35,8 @@ import java.net.URL
 import java.io.ByteArrayOutputStream
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
+    private lateinit var homeScreen: CapriHomeScreen
+    private var currentLibidoLevel = 1
     private lateinit var sampleText: TextView
     private lateinit var modeText: TextView
     private lateinit var speechStatus: TextView
@@ -1049,7 +1051,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         memoryHistory = TextView(this).apply { textSize = 15f; setPadding(0, padding, 0, padding) }
         content.addView(memoryHistory)
 
-        setContentView(ScrollView(this).apply { addView(content) })
+        homeScreen = CapriHomeScreen(this)
+        currentLibidoLevel = getPreferences(MODE_PRIVATE).getInt(KEY_LIBIDO_LEVEL, 1).coerceIn(1, 5)
+        homeScreen.setLibidoLevel(currentLibidoLevel)
+        homeScreen.onLibidoChanged = { level ->
+            currentLibidoLevel = level
+            getPreferences(MODE_PRIVATE).edit().putInt(KEY_LIBIDO_LEVEL, level).apply()
+            refreshHomeStatus()
+        }
+        homeScreen.onLocalSend = { message ->
+            chatInput.setText(message)
+            sendLocalChatMessage()
+        }
+        homeScreen.onRemoteSend = { message -> requestRemoteSend(message) }
+        homeScreen.onVoice = {
+            homeScreen.setAvatarPresence(CapriAvatarPresence.LISTENING)
+            startVoiceInput()
+        }
+        homeScreen.onPowerOff = { confirmPowerOff() }
+        setContentView(homeScreen)
         showMode(selectedMode)
         showProfanityStyle(selectedProfanityStyle)
         refreshMemoryHistory()
@@ -2519,6 +2539,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val KEY_CHAT_HISTORY = "recent_conversation"
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
         const val REQUEST_IMPORT_GGUF = 7301
+        const val KEY_LIBIDO_LEVEL = "capri_libido_level"
+        const val KEY_AI_HORDE_MODEL = "capri_ai_horde_model_id"
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
         const val KEY_LAST_BACKGROUND_GOAL_ID = "last_background_goal_id"
         const val KEY_LAST_BACKGROUND_RESEARCH_TASK_ID = "last_background_research_task_id"
