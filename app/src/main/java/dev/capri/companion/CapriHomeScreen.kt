@@ -8,15 +8,14 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * First native HUD shell. The avatar panel is deliberately replaceable:
- * a Capri-controlled 2D/2.5D renderer can take this slot later.
+ * Native HUD shell with a replaceable avatar surface. The current renderer
+ * displays Capri-specific anime frame sequences; a layered 2.5D rig can replace it.
  */
 class CapriHomeScreen(
     context: Context,
@@ -105,7 +104,7 @@ class CapriHomeScreen(
                 cornerRadius = dp(10).toFloat()
                 setStroke(dp(1), Color.rgb(38, 100, 68))
             }
-            contentDescription = "Capri avatar renderer surface. Current visual is a temporary placeholder."
+            contentDescription = "Capri from Cyberpunk Edgerunners 2 anime frame renderer"
             setPadding(dp(12), dp(22), dp(12), dp(22))
         }
         // Render Capri's actual anime-frame asset set here. No generic human avatar
