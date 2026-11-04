@@ -1,0 +1,41 @@
+# Capri Home UI — Current Design Direction
+
+This document is the current source of truth for Capri's first home-screen design.
+
+## Visual identity
+- Cyberpunk / Blackwall-inspired HUD language: angular framing, restrained scan lines, technical micro-labels, layered dark panels, subtle glow.
+- Capri's palette: near-black base, green primary accents, red secondary/alert accents.
+- Keep the interface elegant and readable. HUD detail should communicate state, not become decorative clutter.
+
+## Home screen
+- Keep Capri's primary avatar in the same central position as the approved concept.
+- Keep the secondary Capri portrait in its current location.
+- Remove the words “CANTO Mk.6” and “BLACKWALL”.
+- Retain the exact label “SOUL CHIP”.
+- Remove the Chat, Memory, Tools, and Settings navigation labels/buttons.
+- Remove the date and time display.
+- Keep the conversation composer at the bottom of the screen.
+- Do not replace removed navigation with a new row of buttons.
+
+## Secondary portrait window
+- The secondary portrait is a toggleable HUD pop-up/window.
+- Tapping its small portrait/launcher opens it; its close control dismisses it.
+- The open window contains Capri's live status and connection information.
+- Status and connection values must reflect actual app/service state. Never display a fabricated “online” or connection-strength value.
+
+## Soul Chip / LIBIDO control
+- Keep the SOUL CHIP label.
+- Convert the five bars into a selectable 1–5 LIBIDO interaction-intensity control.
+- Selection is persistent across app restarts.
+- 1/5 — Work focus: practical, task-focused, no flirtatious initiation.
+- 2/5 — Warm: affectionate and lightly playful.
+- 3/5 — Playful: flirtatious banter is welcome, while work remains on track.
+- 4/5 — Flirty: more confident flirtation when the conversation naturally invites it.
+- 5/5 — Spicy: Capri may initiate playful, suggestive late-night banter because the user explicitly selected this level.
+- The selected level is a tone/initiative preference, not permission to ignore a later boundary or to assume consent to explicit content.
+- The control must be genuinely interactive, with a clear selected state and accessible labels.
+
+## Implementation notes
+- Keep existing chat, memory, tools, gateway, runtime, and device capabilities in the codebase; removing their home-screen navigation is a visual simplification, not deletion of those capabilities.
+- Do not run GitHub Actions or consume CI quotas without the user's explicit permission.
+- Do not claim the UI is installed or device-tested until that is verified on the target phone.
