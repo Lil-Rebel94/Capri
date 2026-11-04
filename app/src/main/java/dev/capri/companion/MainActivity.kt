@@ -1078,7 +1078,9 @@ class MainActivity : Activity() {
             speechReady = state == CapriSpeechOutput.State.READY
             if (::speechStatus.isInitialized) speechStatus.text = message
         }
-        CapriSpeechOutput.initialize(applicationContext)
+        val runtimeWantsVoice = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+            .getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+        if (runtimeWantsVoice) CapriSpeechOutput.initialize(applicationContext)
         val usbFilter = IntentFilter().apply {
             addAction(ACTION_USB_PERMISSION)
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
