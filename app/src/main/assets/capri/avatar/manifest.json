@@ -8,9 +8,17 @@
     "REACTING": []
   },
   "modes": {
-    "NORMAL": {},
-    "MAID": {},
-    "CAT": {},
-    "NSFW": {}
+    "NORMAL": {
+      "portrait": "portraits/normal.png"
+    },
+    "MAID": {
+      "portrait": "portraits/maid.png"
+    },
+    "CAT": {
+      "portrait": "portraits/cat.png"
+    },
+    "NSFW": {
+      "portrait": "portraits/nsfw.png"
+    }
   }
 }
