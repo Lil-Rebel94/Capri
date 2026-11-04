@@ -286,14 +286,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val preferenceInboxHistory = TextView(this).apply { textSize = 14f }
         fun refreshPreferenceInboxHistory() {
             val items = readPreferenceSubmissions()
+            val visible = items.takeLast(10).asReversed()
             preferenceInboxHistory.text = if (items.isEmpty()) {
                 "No instructions saved yet."
             } else {
-                items.asReversed().joinToString("\n\n") { item ->
+                visible.joinToString("\n\n") { item ->
                     val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                         .format(Date(item.createdAtEpochMs))
                     "$time — ${item.stage} / ${item.domain}\n${item.originalText}"
-                }
+                } + if (items.size > visible.size) "\n\nShowing 10 newest of ${items.size}. Use Manage to remove older entries." else ""
             }
         }
         content.addView(Button(this).apply {
@@ -306,14 +307,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     preferenceInboxStatus.text = "Keep each submission under 32,000 characters."
                 } else {
                     runCatching {
-                        val inbox = readPreferenceSubmissions().toMutableList()
-                        inbox.add(CapriPreferenceSubmission(
+                        val inbox = preferenceInboxStore().add(CapriPreferenceSubmission(
                             id = java.util.UUID.randomUUID().toString(),
                             originalText = originalText,
                             createdAtEpochMs = System.currentTimeMillis()
                         ))
-                        while (inbox.size > MAX_PREFERENCE_SUBMISSIONS) inbox.removeAt(0)
-                        memory.edit().putString(KEY_PREFERENCE_INBOX, CapriPreferenceSubmissionCodec.encodeAll(inbox)).apply()
                         inbox.size
                     }.onSuccess { count ->
                         preferenceInput.text.clear()
@@ -328,6 +326,33 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(preferenceInboxStatus)
         content.addView(preferenceInboxHistory)
         content.addView(Button(this).apply {
+            text = "Manage saved instructions"
+            setOnClickListener {
+                val items = readPreferenceSubmissions().asReversed()
+                if (items.isEmpty()) {
+                    preferenceInboxStatus.text = "There are no saved instructions to manage."
+                } else {
+                    val labels = items.map { item ->
+                        val preview = item.originalText.replace("\\n", " ").take(90)
+                        "${item.stage} / ${item.domain} — $preview"
+                    }.toTypedArray()
+                    var selected = 0
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Choose an instruction to remove")
+                        .setSingleChoiceItems(labels, 0) { _, which -> selected = which }
+                        .setNegativeButton("Delete selected") { _, _ ->
+                            val target = items.getOrNull(selected)
+                            if (target != null && preferenceInboxStore().delete(target.id)) {
+                                preferenceInboxStatus.text = "Instruction removed from this device."
+                            }
+                            refreshPreferenceInboxHistory()
+                        }
+                        .setPositiveButton("Close", null)
+                        .show()
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
             text = "Clear saved instructions"
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
@@ -335,7 +360,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .setMessage("This permanently removes the locally saved instruction submissions from this device.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Clear") { _, _ ->
-                        memory.edit().remove(KEY_PREFERENCE_INBOX).apply()
+                        preferenceInboxStore().clear()
                         preferenceInboxStatus.text = "Saved instruction inbox cleared."
                         refreshPreferenceInboxHistory()
                     }
@@ -1126,9 +1151,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         JSONArray(memory.getString(KEY_MEMORIES, "[]"))
     }.getOrDefault(JSONArray())
 
-    private fun readPreferenceSubmissions(): List<CapriPreferenceSubmission> = runCatching {
-        CapriPreferenceSubmissionCodec.decodeAll(memory.getString(KEY_PREFERENCE_INBOX, "[]") ?: "[]")
-    }.getOrDefault(emptyList())
+    private fun preferenceInboxStore() = CapriPreferenceInboxStore(
+        readEncoded = { memory.getString(KEY_PREFERENCE_INBOX, "[]") ?: "[]" },
+        writeEncoded = { encoded -> memory.edit().putString(KEY_PREFERENCE_INBOX, encoded).apply() },
+        maxItems = MAX_PREFERENCE_SUBMISSIONS
+    )
+
+    private fun readPreferenceSubmissions(): List<CapriPreferenceSubmission> =
+        preferenceInboxStore().all()
 
     private fun refreshMemoryHistory() {
         val memories = readMemories()
