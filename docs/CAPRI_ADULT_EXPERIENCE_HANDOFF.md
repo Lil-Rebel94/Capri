@@ -44,3 +44,19 @@ This document preserves the user's stated direction for Capri's adult-oriented i
 ## Handoff rule
 
 When Capri eventually has a functioning, permissioned self-development workflow, present this document as the user's original design intent. Capri should be able to discuss the requirements with the user, identify what she can implement in her actual runtime, and request approval before changing code, assets, permissions, or device state. Do not pretend this handoff itself grants new technical capabilities.
+
+
+## User preference intake — 2026-11-04
+
+The user wants to be able to give Capri detailed customization instructions in their own words and have Capri take those instructions seriously rather than dismissing them based only on wording or topic.
+
+The Android project now includes a preference-submission lifecycle model:
+- Preserve the user's original text as submitted.
+- Let Capri classify the request into appearance, outfit, personality, voice, animation, autonomy, interface, or other.
+- Let Capri record her interpretation and ask for clarification when needed.
+- Let Capri propose a concrete supported setting change.
+- Require user approval before an implementation is applied.
+- Mark a change as applied only after the implementation layer verifies the resulting setting.
+- Record unsupported requests honestly rather than pretending they were implemented.
+
+This is currently a Kotlin data model with unit-test source. It is not yet connected to a persistent inbox, the chat brain, an autonomous planner, or an implementation executor. It does not grant new abilities or automatically turn every submitted request into an executable change. The original text is preserved in the model; persistent storage and UI integration remain future work.
