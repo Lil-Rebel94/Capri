@@ -87,6 +87,46 @@ class CapriAvatarAssetManifestTest {
     }
 
     @Test
+    fun parsesTemporaryPortraitSlotForEachAppearanceMode() {
+        val manifest = CapriAvatarAssetManifest.parse(
+            """{
+              "version":2,
+              "modes":{
+                "NORMAL":{"portrait":"portraits/normal/normal.png"},
+                "MAID":{"portrait":"portraits/maid/maid.png"},
+                "CAT":{"portrait":"portraits/cat/cat.png"},
+                "NSFW":{"portrait":"portraits/nsfw/nsfw.png"}
+              }
+            }"""
+        )
+
+        assertEquals("portraits/normal/normal.png", manifest.portraitFor(CapriAvatarMode.NORMAL))
+        assertEquals("portraits/maid/maid.png", manifest.portraitFor(CapriAvatarMode.MAID))
+        assertEquals("portraits/cat/cat.png", manifest.portraitFor(CapriAvatarMode.CAT))
+        assertEquals("portraits/nsfw/nsfw.png", manifest.portraitFor(CapriAvatarMode.NSFW))
+    }
+
+    @Test
+    fun rejectsPortraitPathsOutsidePortraitDirectoryAndTraversal() {
+        val manifest = CapriAvatarAssetManifest.parse(
+            """{
+              "version":2,
+              "modes":{
+                "NORMAL":{"portrait":"../secret.png"},
+                "MAID":{"portrait":"/absolute.png"},
+                "CAT":{"portrait":"frames/not-a-portrait.png"},
+                "NSFW":{"portrait":"portraits/nsfw/nsfw.png"}
+              }
+            }"""
+        )
+
+        assertEquals(null, manifest.portraitFor(CapriAvatarMode.NORMAL))
+        assertEquals(null, manifest.portraitFor(CapriAvatarMode.MAID))
+        assertEquals(null, manifest.portraitFor(CapriAvatarMode.CAT))
+        assertEquals("portraits/nsfw/nsfw.png", manifest.portraitFor(CapriAvatarMode.NSFW))
+    }
+
+    @Test
     fun rejectsUnknownManifestVersions() {
         var rejected = false
         try {
