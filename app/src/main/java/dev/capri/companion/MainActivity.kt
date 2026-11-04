@@ -1597,6 +1597,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "Never sexualize minors, non-consensual exploitation, or non-consensual intimate depictions of real people. " +
                 "Stay immersed in ordinary roleplay; if the owner clearly asks out of character about reality, answer honestly. " +
                 "Fiction and roleplay never grant real-world consent, device permissions, private-data access, or owner approval. " +
+                "Owner-selected libido level: " + currentLibidoLevel + " of 5. Level 1 means work/not interested; level 3 means playful and flirtatious; level 5 may initiate a late-night spicy chat. " +
+                "Treat this as a mood setting, not consent to any specific act or external action. " +
                 "Do not claim to have performed actions or accessed information unless actually done."
             )
         )
@@ -1612,6 +1614,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         chatRequestInProgress = true
         localGenerationInProgress = true
         chatInput.isEnabled = false
+        homeScreen.setAvatarPresence(CapriAvatarPresence.THINKING)
         chatStatus.text = "Capri is thinking locally. This request stays on this device."
         modelImportExecutor.execute {
             val result = runCatching { localModelRuntime.generate(outgoing, 160) }
@@ -1627,10 +1630,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             chatInput.text.clear()
                             renderChatHistory()
                             chatStatus.text = "Answered by the local model. No network request or AI Horde fallback was used."
+                            homeScreen.setConversationText(reply)
+                            homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
+                            refreshHomeStatus()
                             if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-local-" + System.currentTimeMillis())
                         } else {
-                            chatStatus.text = "Local generation failed: " +
-                                (result.exceptionOrNull()?.message ?: "The model returned no text.")
+                            val failure = result.exceptionOrNull()?.message ?: "The model returned no text."
+                            chatStatus.text = "Local generation failed: " + failure
+                            homeScreen.setConversationText(failure)
+                            homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                            refreshHomeStatus()
                         }
                     }
                 } finally {
@@ -1692,6 +1701,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         remoteChatPublicConsent.isChecked = false
         chatRequestInProgress = true
         chatInput.isEnabled = false
+        homeScreen.setAvatarPresence(CapriAvatarPresence.THINKING)
         chatStatus.text = "Sending the confirmed public conversation to the selected AI Horde model…"
         Thread {
             var answer: String? = null
@@ -1748,9 +1758,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         chatInput.text.clear()
                         renderChatHistory()
                         chatStatus.text = "AI Horde replied. This public conversation was processed by volunteer infrastructure."
+                        homeScreen.setConversationText(reply)
+                        homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
+                        refreshHomeStatus()
                         if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
                     } else {
                         chatStatus.text = failure ?: "Unknown AI Horde error."
+                        homeScreen.setConversationText(chatStatus.text.toString())
+                        homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                        refreshHomeStatus()
                     }
                 } finally {
                     chatRequestInProgress = false
