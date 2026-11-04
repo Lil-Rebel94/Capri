@@ -93,3 +93,11 @@ This document is the current source of truth for Capri's first home-screen desig
 - Keep proportion styling configurable independently of outfit selection and expression state.
 - Future optional nudity is a separate adult presentation mode. It is not implemented by the current frame renderer.
 - The supplied images are design references only; no image assets are bundled or claimed as integrated by this change.
+
+
+## Adult avatar configuration model — 2026-11-03
+- Added `CapriAvatarCustomization`, `CapriAvatarOutfit`, and `CapriAvatarCoverage` to represent adult-variant status, BASE/MAID/CAT outfit choice, and future CLOTHED/NUDE presentation selection.
+- Added `CapriAvatarBodyStyle` with the user's requested 42G-style bust label, lift emphasis, fuller hip and thigh emphasis, and thigh-gap emphasis.
+- Nude presentation is rejected for a non-adult avatar configuration.
+- Added unit tests for defaults, outfit selection, adult-only nude selection, and proportion bounds.
+- This is a configuration model only. It is not yet persisted, exposed in the UI, or connected to a layered avatar renderer. No art assets have been added.
