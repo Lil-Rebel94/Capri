@@ -121,26 +121,28 @@ Initial profile is only a hypothesis: Gemmasutra Mini 2B v1 ARM Q4_0 (approximat
 Architecture is planned; do not report local NSFW chat as operational until the runtime is integrated and a candidate passes the acceptance gate.
 
 
-## Existing Android privacy boundary that must be changed before local routing
+## Android privacy boundary — current source state
 
-The current `MainActivity.sendChatMessage()` builds a gateway payload containing
-both recent conversation messages and the saved `capri_memory` notes, then sends
-it to the remote gateway. This is the existing remote-chat behavior; it is not
-acceptable for a private/local request.
+The current `MainActivity.sendChatMessage()` constructs a deliberately minimal
+remote payload containing recent conversation messages and the selected
+profanity style. It does **not** attach saved `capri_memory` notes or device
+context. The owner must freshly confirm that the conversation is public and
+non-sensitive for each request; consent defaults off and is consumed immediately
+before dispatch. The optional conversation-starter action sends a generic prompt
+only, not chat history or saved memory.
 
-The local/private engine decision must happen **before** any remote payload is
-constructed. A local request must call the on-device runtime directly and must
-not invoke `CapriGatewayUrl.chat()`, open an `HttpURLConnection`, attach the
-gateway bearer token, or serialize `capri_memory` into a network request.
-Keep remote/public submission as a separate explicit path with its own public
-context confirmation and no local memory field. Add tests that inspect the
-actual serialized request and prove private notes are absent from every Horde
-and other remote payload.
+This is still a remote-only chat button, not the finished routing design. It
+currently targets the generic `/v1/chat/completions` endpoint, while the
+dedicated AI Horde route is `/v1/aihorde/chat`; the gateway intentionally blocks
+the generic endpoint when AI Horde is selected. The Android app therefore is
+not yet wired to working AI Horde chat. A future client must use the dedicated
+route, require an exact owner-approved model ID and one-request public-context
+confirmation, and keep private/local conversations out of all network paths.
 
 The Android Gradle module currently has no `externalNativeBuild`/CMake
-configuration and no `src/main/cpp` native runtime. The local engine is
-therefore not just waiting for a model file: the native build, JNI lifecycle,
-model import, routing, and chat UI integration are all outstanding.
+configuration and no `src/main/cpp` native runtime. The native build, JNI
+lifecycle, model import, local-versus-remote router, and chat UI integration
+remain outstanding.
 
 ## Minimum adult-fiction evaluation set
 
