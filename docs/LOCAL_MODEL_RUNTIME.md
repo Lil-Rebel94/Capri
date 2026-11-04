@@ -131,17 +131,20 @@ non-sensitive for each request; consent defaults off and is consumed immediately
 before dispatch. The optional conversation-starter action sends a generic prompt
 only, not chat history or saved memory.
 
-This is still a remote-only chat button, not the finished routing design. It
-currently targets the generic `/v1/chat/completions` endpoint, while the
-dedicated AI Horde route is `/v1/aihorde/chat`; the gateway intentionally blocks
-the generic endpoint when AI Horde is selected. The Android app therefore is
-not yet wired to working AI Horde chat. A future client must use the dedicated
-route, require an exact owner-approved model ID and one-request public-context
-confirmation, and keep private/local conversations out of all network paths.
+The Android remote-chat button now targets the dedicated `/v1/aihorde/chat`
+route instead of the generic `/v1/chat/completions` endpoint. The UI requires
+one exact model ID, and the gateway independently checks it against the
+owner-managed `CAPRI_AI_HORDE_ALLOWED_MODELS` allowlist. Each request carries
+the explicit public-context confirmation required by the gateway; the app
+requires the owner checkbox afresh and sends no saved local memory or device
+context. The caller history is capped at 19 messages to reserve a system-prompt
+slot. There is no automatic fallback. This route wiring is source-level only:
+no deployed gateway, approved model, live AI Horde inference, or end-to-end
+request has been verified.
 
 The Android Gradle module currently has no `externalNativeBuild`/CMake
 configuration and no `src/main/cpp` native runtime. The native build, JNI
-lifecycle, model import, local-versus-remote router, and chat UI integration
+lifecycle, model import, local-versus-remote router, and local chat UI integration
 remain outstanding.
 
 ## Minimum adult-fiction evaluation set
