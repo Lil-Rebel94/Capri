@@ -110,3 +110,14 @@ This document is the current source of truth for Capri's first home-screen desig
 - Added a separate opt-in autonomous avatar-performance policy model. It can only become eligible at LIBIDO 5/5, when the user has enabled it and an avatar is available. This is for non-sexual idle/performance animation only; it is not a sexual self-stimulation system.
 - The selector currently saves and displays the selected mode, but the renderer does not yet load mode-specific outfit/body asset packs. The four-way visual change is therefore not complete until the renderer and authorized artwork are integrated.
 - No GitHub Actions workflow was triggered. No APK build or S10 installation test was performed.
+
+
+## Required avatar change preview — 2026-11-04
+- Every visual customization request made through normal chat must produce a separate proposed avatar state and a before/after preview before the current avatar is replaced.
+- The preview must support side-by-side and before/after toggle comparison, plus zoom and pan.
+- Add interactive 360-degree orbit/rotation when the active avatar assets provide genuine 3D or layered 2.5D depth/turnaround data. Keep the same angle and zoom synchronized between before and after.
+- Include explicit Approve and Reject controls. Reject leaves the current avatar untouched; approval applies the proposal and verifies the result, with rollback to the before state if application fails.
+- Do not fake 360-degree rotation from a single flat image. When only 2D assets exist, clearly label rotation unavailable and provide the best honest 2D comparison.
+- Previewing must not mutate the live avatar. The preview is launched from the normal chat customization conversation, not from a second chat composer.
+- Detailed behavior and suggested implementation contracts are specified in `docs/CAPRI_AVATAR_CHANGE_PREVIEW_SPEC.md`.
+- This is a newly recorded requirement, not an implemented feature. Current renderer is frame-based 2D; before/after snapshots, preview rendering, viewport controls, approval UI, verified apply, and rollback remain outstanding.
