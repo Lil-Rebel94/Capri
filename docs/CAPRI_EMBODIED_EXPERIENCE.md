@@ -51,6 +51,8 @@ The event router—not the UI—decides whether a source is permitted and invoke
 - [x] Typed, bounded gateway context for the current embodied state.
 - [x] Compact experience-memory store with a 20-record limit and no raw transcripts.
 - [x] Store API to begin a typed moment and automatically consolidate its completion.
+- [x] Explicit manual chat command starts a persisted embodied moment.
+- [x] Sensitive-mode chat commands persist the 50%-gated activation result and explicit disable.
 - [x] Explicit outcome recording updates learned preference.
 - [x] Android sends consolidated experience memory with chat requests.
 - [x] Gateway validates and injects consolidated experience memory.
