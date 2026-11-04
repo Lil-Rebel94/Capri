@@ -31,7 +31,12 @@ class AIHordeError(RuntimeError):
 class AIHordeClient:
     """Minimal async chat submit/status/cancel adapter for AI Horde."""
 
-    def __init__(self, api_key: str | None = None, timeout_seconds: float = 30.0):
+    def __init__(
+        self,
+        api_key: str | None = None,
+        timeout_seconds: float = 30.0,
+        require_model_allowlist: bool = True,
+    ):
         try:
             validate_free_upstream(AI_HORDE_BASE_URL)
         except FreeProviderPolicyError:
@@ -40,7 +45,7 @@ class AIHordeClient:
             item.strip() for item in os.getenv("CAPRI_AI_HORDE_ALLOWED_MODELS", "").split(",")
             if item.strip()
         }
-        if not self._allowed_models:
+        if require_model_allowlist and not self._allowed_models:
             raise ValueError("AI Horde has no owner-approved model allowlist.")
         self._api_key = (api_key or ANONYMOUS_API_KEY).strip()
         if not self._api_key or len(self._api_key) > 256:
@@ -127,6 +132,41 @@ class AIHordeClient:
                 json=payload,
             )
         return self._read_json_response(response, require_id=True)
+
+    async def list_available_text_models(self) -> list[dict[str, Any]]:
+        """Read the live public catalogue; discovery never approves a model."""
+        async with httpx.AsyncClient(
+            timeout=self._timeout,
+            follow_redirects=False,
+            trust_env=False,
+        ) as client:
+            response = await client.get(
+                f"{AI_HORDE_BASE_URL}/v2/status/models?type=text",
+                headers={"Client-Agent": AI_HORDE_CLIENT_AGENT},
+            )
+        if len(response.content) > MAX_RESPONSE_BYTES:
+            raise AIHordeError("AI Horde model catalogue exceeded the size limit.")
+        if response.status_code < 200 or response.status_code >= 300:
+            raise AIHordeError(f"AI Horde returned HTTP {response.status_code}.")
+        try:
+            payload = response.json()
+        except (ValueError, TypeError):
+            raise AIHordeError("AI Horde returned an invalid model catalogue.") from None
+        if not isinstance(payload, list):
+            raise AIHordeError("AI Horde returned an unexpected model catalogue shape.")
+        models: list[dict[str, Any]] = []
+        for item in payload:
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                continue
+            name = item["name"].strip()
+            if not name or len(name) > 300:
+                continue
+            models.append({
+                "name": name,
+                "count": item.get("count") if isinstance(item.get("count"), int) else 0,
+                "queued": item.get("queued") if isinstance(item.get("queued"), int) else 0,
+            })
+        return models
 
     async def get_chat_status(self, request_id: str) -> dict[str, Any]:
         safe_id = self._validate_request_id(request_id)
