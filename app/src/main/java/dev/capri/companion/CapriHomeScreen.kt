@@ -3,6 +3,8 @@ package dev.capri.companion
 import android.content.Context
 import android.animation.ValueAnimator
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Drawable
@@ -16,9 +18,20 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.util.Base64
 
 
 /** Exact green/red color family sampled from the owner-approved 2160p HUD SVG. */
+private object CapriAvatarAsset {
+    private const val PATH = "capri/avatar/capri-avatar.webp.b64"
+
+    fun decode(context: Context): Bitmap? = runCatching {
+        val encoded = context.assets.open(PATH).bufferedReader().use { it.readText().trim() }
+        val bytes = Base64.decode(encoded, Base64.DEFAULT)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }.getOrNull()
+}
+
 private object CapriHudPalette {
     val background = Color.parseColor("#020504")
     val deepBackground = Color.parseColor("#010302")
@@ -58,7 +71,8 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onManageVoice: (() -> Unit)? = null
     var onLibidoChanged: ((Int) -> Unit)? = null
 
-    private val avatarHost = CapriAvatarHostView(context)
+    private val avatarBitmap = CapriAvatarAsset.decode(context)
+    private val avatarHost = CapriAvatarHostView(context, avatarBitmap)
     private val draftInput = EditText(context)
     private val libidoButtons = ArrayList<TextView>(5)
     private val statusRows = LinearLayout(context)
@@ -75,6 +89,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         setBackgroundColor(CapriHudPalette.background)
         buildHome()
         buildStatusWindow()
+        secondaryImage.setImageBitmap(avatarBitmap)
         popupOverlay.visibility = View.GONE
         addView(
             popupOverlay,
@@ -212,7 +227,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             contentDescription = "Open status and connections window"
         }
         secondaryImage.apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.FIT_CENTER
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(CapriHudPalette.deepPanel, CapriHudPalette.redPanel, CapriHudPalette.deepBackground)
@@ -469,11 +484,15 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 }
 
 /** Replaceable viewport for Capri's future owner-controlled 2D/2.5D avatar. */
-class CapriAvatarHostView(context: Context) : FrameLayout(context) {
+class CapriAvatarHostView(
+    context: Context,
+    avatarBitmap: Bitmap? = CapriAvatarAsset.decode(context)
+) : FrameLayout(context) {
     private val placeholder: LinearLayout
     private val name: TextView
     private val stateText: TextView
     private val halo: TextView
+    private val portrait: ImageView
     private val idleAnimator: ValueAnimator
     private var currentPresence = CapriAvatarPresence.IDLE
 
@@ -489,13 +508,31 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
+        val portraitFrame = FrameLayout(context).apply {
+            setBackgroundColor(CapriHudPalette.deepBackground)
+            clipChildren = true
+        }
+        portrait = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(avatarBitmap)
+            contentDescription = "Capri avatar"
+        }
+        portraitFrame.addView(
+            portrait,
+            FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        )
         halo = TextView(context).apply {
             text = "◉"
             textSize = 86f
             gravity = Gravity.CENTER
             setTextColor(CapriHudPalette.greenBright)
+            visibility = if (avatarBitmap == null) View.VISIBLE else View.GONE
         }
-        placeholder.addView(halo, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        portraitFrame.addView(
+            halo,
+            FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        )
+        placeholder.addView(portraitFrame, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         name = TextView(context).apply {
             text = "CAPRI"
             textSize = 25f
@@ -506,7 +543,7 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
         }
         placeholder.addView(name)
         stateText = TextView(context).apply {
-            text = "2D / 2.5D AVATAR SLOT"
+            text = if (avatarBitmap == null) "2D / 2.5D AVATAR SLOT" else "CAPRI // ONLINE"
             textSize = 10f
             letterSpacing = 0.14f
             gravity = Gravity.CENTER
@@ -514,15 +551,20 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
         }
         placeholder.addView(stateText, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(38)))
         addView(placeholder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        idleAnimator = ValueAnimator.ofFloat(0.96f, 1.04f).apply {
+        idleAnimator = ValueAnimator.ofFloat(0.985f, 1.015f).apply {
             duration = 2400L
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
             addUpdateListener { animator ->
                 if (childCount > 0 && getChildAt(0) === placeholder) {
                     val scale = animator.animatedValue as Float
-                    halo.scaleX = scale
-                    halo.scaleY = scale
+                    if (avatarBitmap != null) {
+                        portrait.scaleX = scale
+                        portrait.scaleY = scale
+                    } else {
+                        halo.scaleX = scale
+                        halo.scaleY = scale
+                    }
                 }
             }
             start()
