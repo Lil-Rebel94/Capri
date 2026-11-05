@@ -348,7 +348,7 @@ def test_research_enqueue_is_idempotent_and_enforces_agenda_quota(tmp_path):
             max_agenda_active_tasks=1, max_daily_tasks=1,
         )
 
-    with pytest.raises(ValueError, match="agenda active-task capacity"):
+    with pytest.raises(ValueError, match="daily task quota"): 
         store.enqueue_research_task(
             agenda_id="agenda-a", cycle_id="cycle-two",
             candidate_key="second-candidate-key", topic="Capri memory",
