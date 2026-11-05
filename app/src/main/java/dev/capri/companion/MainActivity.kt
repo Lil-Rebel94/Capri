@@ -1573,8 +1573,9 @@ class MainActivity : Activity() {
             return true
         }
         if (request.kind == CapriVocalCommand.Kind.MOAN) {
-            val endpoint = gatewayUrlInput.text.toString().trim()
-            val token = gatewayTokenInput.text.toString().trim()
+            val saved = CapriGatewayCredentials.readSaved(applicationContext)
+            val endpoint = gatewayUrlInput.text.toString().trim().ifBlank { saved?.endpoint.orEmpty() }
+            val token = gatewayTokenInput.text.toString().trim().ifBlank { saved?.token.orEmpty() }
             if (endpoint.isBlank() || token.isBlank()) {
                 val message = "The private vocal engine needs Capri's HTTPS gateway and owner token configured first."
                 chatStatus.text = message
