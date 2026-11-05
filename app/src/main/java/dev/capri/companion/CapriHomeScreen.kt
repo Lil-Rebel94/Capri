@@ -75,6 +75,9 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private val powerButton = TextView(context)
     private var poweredOn = false
     private var selectedLibido = 1
+    private var conversationText = ""
+    private var draftText = ""
+    private var avatarState = CapriAvatarPresence.IDLE.name
 
     init {
         setBackgroundColor(CapriHudPalette.background)
@@ -102,11 +105,13 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     }
 
     fun setAvatarPresence(presence: CapriAvatarPresence) {
-        runJs("setAvatarPresence(${JSONObject.quote(presence.name)});")
+        avatarState = presence.name
+        runJs("setAvatarPresence(${JSONObject.quote(avatarState)});")
     }
 
     fun setAvatarExpression(expression: String) {
-        runJs("setAvatarPresence(${JSONObject.quote(expression)});")
+        avatarState = expression
+        runJs("setAvatarPresence(${JSONObject.quote(avatarState)});")
     }
 
     fun replaceAvatar(view: View) {
@@ -118,15 +123,18 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     }
 
     fun setConversationText(value: String) {
-        runJs("setConversationText(${JSONObject.quote(value)});")
+        conversationText = value
+        runJs("setConversationText(${JSONObject.quote(conversationText)});")
     }
 
     fun clearDraft() {
-        runJs("setDraft(\"\");")
+        draftText = ""
+        runJs("setDraft(\\\"\\\");")
     }
 
     fun setDraft(value: String) {
-        runJs("setDraft(${JSONObject.quote(value)});")
+        draftText = value
+        runJs("setDraft(${JSONObject.quote(draftText)});")
     }
 
     fun setStatusItems(items: List<Pair<String, String>>) {
@@ -193,6 +201,11 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
                 fun startVoiceInput() {
                     this@CapriHomeScreen.post { onVoiceInput?.invoke() }
                 }
+
+                @JavascriptInterface
+                fun draftChanged(value: String) {
+                    draftText = value.take(6000)
+                }
             }, "CapriBridge")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
@@ -202,7 +215,10 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    runJs("setLibidoLevel($selectedLibido);setPowerState($poweredOn);")
+                    runJs("setLibidoLevel($selectedLibido);setPowerState($poweredOn);" +
+                        "setConversationText(${JSONObject.quote(conversationText)});" +
+                        "setDraft(${JSONObject.quote(draftText)});" +
+                        "setAvatarPresence(${JSONObject.quote(avatarState)});")
                 }
             }
             loadUrl("file:///android_asset/capri/ui/capri-home-shell.html")
