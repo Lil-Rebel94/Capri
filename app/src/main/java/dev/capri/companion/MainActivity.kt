@@ -68,6 +68,7 @@ class MainActivity : Activity() {
     private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
     private val voicePackImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-voice-pack-import").apply { isDaemon = true } }
     private val vocalPerformanceExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-vocal-performance").apply { isDaemon = true } }
+    private val vocalRequestGeneration = java.util.concurrent.atomic.AtomicLong(0L)
     @Volatile private var voicePackImportInProgress = false
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
@@ -1567,6 +1568,7 @@ class MainActivity : Activity() {
     private fun handleVocalCommandInUi(command: String): Boolean {
         val request = CapriVocalCommand.parse(command) ?: return false
         if (request.kind == CapriVocalCommand.Kind.STOP) {
+            vocalRequestGeneration.incrementAndGet()
             CapriSpeechOutput.stop()
             chatStatus.text = "Stopped Capri's audio."
             homeScreen.setConversationText(chatStatus.text.toString())
@@ -1584,12 +1586,14 @@ class MainActivity : Activity() {
                 return true
             }
             CapriSpeechOutput.stop()
+            val requestId = vocalRequestGeneration.incrementAndGet()
             chatStatus.text = "Preparing a private vocal performance…"
             homeScreen.setConversationText(chatStatus.text.toString())
             vocalPerformanceExecutor.execute {
                 val result = CapriVocalPerformanceClient.requestMoan(endpoint, token)
+                if (vocalRequestGeneration.get() != requestId) return@execute
                 runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (isFinishing || isDestroyed || vocalRequestGeneration.get() != requestId) return@runOnUiThread
                     result.fold(
                         { wav ->
                             chatStatus.text = "Capri is performing."
