@@ -8,14 +8,16 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;font-family:Arial,sans-serif}
-#stage{position:absolute;width:min(100vw,56.25vh);height:min(100vh,177.7777778vw);left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#020504}
-#art{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage{position:absolute;inset:0;width:100vw;height:100vh;overflow:hidden;background:#020504}
+@supports(height:100dvh){#stage{height:100dvh}}
+#art{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center}
 button,input{font:inherit}
 .hit{position:absolute;border:0;padding:0;margin:0;background:transparent;color:transparent;outline:none;cursor:pointer}
 #status{left:5.2%;top:4.1%;width:89.5%;height:4.0%;z-index:1}
 #power{left:78.5%;top:5.1%;width:14.5%;height:2.2%;z-index:4}
 #statusState{position:absolute;top:5.52%;right:8.5%;width:10%;height:1.8%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;background:rgba(2,8,6,.76);color:#a5ffc0;font:700 0.75vh/1 monospace;letter-spacing:.12em;text-shadow:0 0 4px #087c49;white-space:nowrap;z-index:3}
 #profile{left:63.8%;top:11.25%;width:30.4%;height:3.2%;z-index:2}
+#voiceQuick{left:63.8%;top:8.35%;width:30.4%;height:2.55%;z-index:6;border:1px solid rgba(36,232,121,.8);border-radius:3px;background:rgba(2,12,8,.88);color:#baffce;font:700 1.05vh/1 monospace;letter-spacing:.18em;text-shadow:0 0 6px #24e879}
 .level{width:4.45%;height:4.0%;top:37.1%;border:1px solid transparent;z-index:4}
 .level.active{border-color:#ff456b;box-shadow:0 0 9px #ff315d,inset 0 0 6px rgba(255,49,93,.55)}
 #level1{left:66.3%}#level2{left:71.5%}#level3{left:76.7%}#level4{left:81.9%}#level5{left:87.1%}
@@ -36,6 +38,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 <button id="power" class="hit" aria-label="Power Capri on or off" onclick="bridge('togglePower')"></button>
 <div id="statusState" aria-live="polite">OFFLINE</div>
 <button id="profile" class="hit" aria-label="Open profile link and system controls" onclick="bridge('openStatus')"></button>
+<button id="voiceQuick" class="hit" aria-label="Open Capri voice settings" onclick="bridge('openVoice')">VOICE</button>
 <button id="level1" class="hit level" aria-label="Set personality level 1" onclick="selectLevel(1)"></button>
 <button id="level2" class="hit level" aria-label="Set personality level 2" onclick="selectLevel(2)"></button>
 <button id="level3" class="hit level" aria-label="Set personality level 3" onclick="selectLevel(3)"></button>
@@ -52,8 +55,8 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 let remoteMode=false;
 function bridge(name){try{if(window.CapriBridge&&typeof window.CapriBridge[name]==='function')window.CapriBridge[name]()}catch(e){}}
 function selectLevel(level){
- document.querySelectorAll('.level').forEach((el,i)=>el.classList.toggle('active',i+1===level));
- try{window.CapriBridge&&window.CapriBridge.setLibido(level)}catch(e){}
+ setRelicLevel(level);
+ try{window.CapriBridge&&window.CapriBridge.setRelic(level)}catch(e){}
 }
 function draftChanged(value){try{window.CapriBridge&&window.CapriBridge.draftChanged(value)}catch(e){}}
 function sendMessage(){
@@ -70,8 +73,12 @@ function toggleMode(){
  indicator.style.textShadow=remoteMode?'0 0 5px #ff456b':'0 0 5px #087c49';
  document.getElementById('modeToggle').setAttribute('aria-label',remoteMode?'Remote chat selected. Switch to local chat':'Local chat selected. Switch to remote chat');
 }
-function setLibidoLevel(level){
- document.querySelectorAll('.level').forEach((el,i)=>el.classList.toggle('active',i+1===level));
+function setRelicLevel(level){
+ const selected=Math.max(1,Math.min(5,Number(level)||1));
+ document.querySelectorAll('.level').forEach((el,i)=>el.classList.toggle('active',i+1===selected));
+ const styles={1:'NORMAL',2:'NORMAL',3:'MAID',4:'CAT',5:'NSFW'};
+ document.body.dataset.avatarStyle=styles[selected];
+ document.getElementById('voiceQuick').setAttribute('aria-label','Open Capri voice settings. Current Relic level '+selected);
 }
 let powerOn=false;
 function setPowerState(isOn){
