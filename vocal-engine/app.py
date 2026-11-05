@@ -48,9 +48,21 @@ def run_seed_vc(source: Path, output_dir: Path, *, singing: bool) -> Path:
     return outputs[0]
 
 def persist_response(source: Path) -> Path:
-    response_path = ROOT / "runtime" / (os.urandom(16).hex() + ".wav")
-    response_path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, response_path)
+    size = source.stat().st_size
+    if size < 44 or size > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=502, detail="Converted audio is empty or exceeds the 30 MB response limit.")
+    runtime_dir = ROOT / "runtime"
+    runtime_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(runtime_dir, 0o700)
+    descriptor, name = tempfile.mkstemp(prefix="capri-vocal-", suffix=".wav", dir=runtime_dir)
+    response_path = Path(name)
+    try:
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "wb") as output, source.open("rb") as audio:
+            shutil.copyfileobj(audio, output)
+    except Exception:
+        response_path.unlink(missing_ok=True)
+        raise
     return response_path
 
 @app.get("/health")
