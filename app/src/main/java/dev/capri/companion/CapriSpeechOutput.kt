@@ -239,6 +239,28 @@ internal object CapriSpeechOutput {
                 check(written > 0) { "Android audio playback stopped unexpectedly." }
                 offset += written
             }
+            if (requests.get() == request) {
+                // AudioTrack.write() only queues PCM; it does not mean the
+                // speaker has finished playing it. Wait for the playback head
+                // to consume every frame before releasing the track, otherwise
+                // the final part of each phrase can be clipped.
+                val expectedFrames = samples.size.toLong()
+                val playbackDeadline = System.nanoTime() +
+                    TimeUnit.MILLISECONDS.toNanos(expectedFrames * 1_000L / sampleRate + 5_000L)
+                var playedFrames = output.playbackHeadPosition.toLong() and 0xffffffffL
+                while (playedFrames < expectedFrames && requests.get() == request) {
+                    check(System.nanoTime() < playbackDeadline) {
+                        "Android audio playback did not finish before the safety timeout."
+                    }
+                    Thread.sleep(10L)
+                    playedFrames = output.playbackHeadPosition.toLong() and 0xffffffffL
+                }
+                if (requests.get() == request) {
+                    check(playedFrames >= expectedFrames) {
+                        "Android audio playback ended before Capri's phrase finished."
+                    }
+                }
+            }
         } finally {
             if (runCatching { output.playState == AudioTrack.PLAYSTATE_PLAYING }.getOrDefault(false)) {
                 runCatching { output.stop() }
