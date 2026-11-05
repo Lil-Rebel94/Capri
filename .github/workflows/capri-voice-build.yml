@@ -68,6 +68,15 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US" \
               -noprompt
           fi
+      - name: Fetch Capri's Edgerunners 2 portrait for the app icon
+        shell: bash
+        run: |
+          mkdir -p app/src/main/res/mipmap-nodpi
+          curl --fail --location --retry 3 --retry-delay 2 --user-agent "Mozilla/5.0" \
+            "https://mudae.net/uploads/3127100/yHv4qwZ~LBAH9KIJh.png" \
+            --output app/src/main/res/mipmap-nodpi/ic_capri_online.png
+          test -s app/src/main/res/mipmap-nodpi/ic_capri_online.png
+          file app/src/main/res/mipmap-nodpi/ic_capri_online.png
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
