@@ -1563,7 +1563,28 @@ class MainActivity : Activity() {
         ))
     }
 
+    private fun handleVocalCommandInUi(command: String): Boolean {
+        val request = CapriVocalCommand.parse(command) ?: return false
+        val reply = when (request.kind) {
+            CapriVocalCommand.Kind.MOAN ->
+                "I heard you. My non-verbal vocal performance engine is still being built."
+            CapriVocalCommand.Kind.SING -> {
+                val title = request.direction.takeIf { it.isNotBlank() }
+                if (title == null) {
+                    "I heard you. My own-voice singing engine is still being built."
+                } else {
+                    "I heard you ask for $title. My own-voice singing engine is still being built."
+                }
+            }
+        }
+        chatStatus.text = reply
+        homeScreen.setConversationText(reply)
+        speakCapriText(reply, flush = true, utteranceId = "vocal-request")
+        return true
+    }
+
     private fun requestRemoteSend(message: String) {
+        if (handleVocalCommandInUi(message)) return
         val modelInput = EditText(this).apply {
             hint = "Exact owner-approved AI Horde model ID"
             setSingleLine(true)
@@ -1753,6 +1774,7 @@ class MainActivity : Activity() {
             homeScreen.setConversationText(chatStatus.text.toString())
             return
         }
+        if (handleVocalCommandInUi(text)) return
         val runtimeStatus = localModelRuntime.status()
         val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
         val loadedFile = runtimePrefs.getString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE, null)
@@ -2104,6 +2126,8 @@ class MainActivity : Activity() {
             chatStatus.text = "Capri is still answering. Give her a second."
             return
         }
+        val text = chatInput.text.toString().trim()
+        if (handleVocalCommandInUi(text)) return
         if (!CapriRemoteChatPolicy.isAllowed(remoteChatPublicConsent.isChecked)) {
             chatStatus.text = "Remote chat is off by default. Confirm that this conversation is public and non-sensitive before sending it."
             return
@@ -2111,7 +2135,6 @@ class MainActivity : Activity() {
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
         val token = gatewayTokenInput.text.toString()
         val modelId = aiHordeModelInput.text.toString().trim()
-        val text = chatInput.text.toString().trim()
         if (!endpoint.startsWith("https://", ignoreCase = true)) {
             chatStatus.text = "Set a valid HTTPS brain address first."
             return
