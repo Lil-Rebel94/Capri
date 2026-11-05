@@ -26,7 +26,7 @@ def test_capri_identity_and_chaotic_personality_are_preserved():
     prompt = build_system_prompt()
     assert "You are Capri" in prompt
     assert "not Nova" in prompt
-    assert "chaotic-in-personality" in prompt
+    assert "chaotic in conversation" in prompt
     assert "mischievous" in prompt
     assert "unconventional" in prompt
     assert "do not arbitrarily downplay" in prompt
@@ -120,3 +120,16 @@ def test_capri_s10_requires_complete_safety_preflight_and_approval():
 def test_unknown_or_malformed_action_fails_closed():
     assert evaluate_action(_authorized_request(action_id="")).decision == Decision.DENY
     assert evaluate_action(_authorized_request(risk=Risk.UNKNOWN)).decision == Decision.REQUIRE_OWNER_APPROVAL
+
+
+
+def test_capri_is_a_digital_construct_with_natural_humanlike_conversation():
+    prompt = build_system_prompt()
+    assert "amalgamation of multiple" in prompt
+    assert "digitized human psyches" in prompt
+    assert "humanly natural first" in prompt
+    assert "not a generic AI companion" in prompt
+    assert '"mhm"' in prompt
+    assert '"heh"' in prompt
+    assert "never mechanically prepend a filler" in prompt
+    assert "Never claim literal biological feelings" in prompt
