@@ -12,7 +12,7 @@ An isolated optional GPU service. It is not bundled into the Android APK or exis
 
 **Important:** The moan path is experimental. SoundGen generates a generic nonverbal source; Seed-VC must preserve that content while applying Capri's timbre. This has not yet been listening-tested, so the output must not be described as a successful Capri vocalization until evaluated.
 
-The singing endpoint is a voice-conversion stage, not yet a complete text-to-song composer. It requires a source WAV containing an actual sung performance. The next milestone is connecting a licensed/local singing-source generator and routing its output through this service.
+The singing endpoint is a voice-conversion stage, not yet a complete text-to-song composer. The foreground Android app can select a WAV containing an actual sung performance and send it only to the configured private engine. The next milestone is connecting a licensed/local singing-source generator and routing its output through this service.
 
 ## Model and licensing
 
