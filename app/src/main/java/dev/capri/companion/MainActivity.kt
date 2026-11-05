@@ -1065,7 +1065,7 @@ class MainActivity : Activity() {
 
         displayProfile = CapriDisplayProfile.apply(this)
         homeScreen = CapriHomeScreen(this)
-        currentRelicLevel = getPreferences(MODE_PRIVATE).getInt(KEY_RELIC_LEVEL, getPreferences(MODE_PRIVATE).getInt(KEY_LEGACY_LIBIDO_LEVEL, 1)).coerceIn(1, 5)
+        currentRelicLevel = getPreferences(MODE_PRIVATE).getInt(KEY_RELIC_LEVEL, getPreferences(MODE_PRIVATE).getInt(KEY_LEGACY_RELIC_LEVEL, 1)).coerceIn(1, 5)
         homeScreen.setRelicLevel(currentRelicLevel)
         chatMessages.lastOrNull { it.optString("role") == "assistant" }
             ?.optString("content")
@@ -3362,7 +3362,7 @@ class MainActivity : Activity() {
         const val KEY_VOICE_PACK_BYTES = "extracted_bytes"
         const val KEY_VOICE_PACK_FILES = "extracted_files"
         const val KEY_RELIC_LEVEL = "capri_relic_level"
-        const val KEY_LEGACY_LIBIDO_LEVEL = "capri_libido_level"
+        const val KEY_LEGACY_RELIC_LEVEL = "capri_libido_level"
         const val KEY_AI_HORDE_MODEL = "capri_ai_horde_model_id"
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
         const val KEY_LAST_BACKGROUND_GOAL_ID = "last_background_goal_id"
