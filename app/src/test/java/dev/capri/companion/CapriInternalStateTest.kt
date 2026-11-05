@@ -68,6 +68,18 @@ class CapriInternalStateTest {
     }
 
     @Test
+    fun negatedAffectionAndPraiseDoNotBecomePositiveSignals() {
+        assertEquals(
+            CapriInternalEventKind.CONVERSATION,
+            CapriInternalStateEngine.classifyOwnerMessage("Don't say I love you.")
+        )
+        assertEquals(
+            CapriInternalEventKind.CORRECTION,
+            CapriInternalStateEngine.classifyOwnerMessage("That wasn't a good job.")
+        )
+    }
+
+    @Test
     fun stateNaturallyDriftsTowardBaselineOverTime() {
         val active = CapriInternalStateEngine.apply(
             CapriInternalStateSnapshot(),
