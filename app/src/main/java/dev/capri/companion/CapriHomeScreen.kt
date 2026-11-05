@@ -129,7 +129,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     fun clearDraft() {
         draftText = ""
-        runJs("setDraft(\\\"\\\");")
+        runJs("setDraft(\"\");")
     }
 
     fun setDraft(value: String) {
