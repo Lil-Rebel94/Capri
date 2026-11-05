@@ -107,3 +107,15 @@ Direct owner requests are now intercepted in the persistent voice-command path a
 The one-shot moan request is independent of the persistent libido setting and does not modify that setting. It is available outside an intimate scene. The route does not yet play a moan or song; that requires the dedicated synthesis backends described above.
 
 A direct `stop`, `stop singing`, `stop moaning`, or `cancel voice` command now routes to the existing immediate audio cancellation path. It stops playback without speaking a confirmation over the audio being stopped.
+
+### Important singing-reference correction
+
+A closer source inspection shows SoulX-Singer's inference expects a prompt audio file **and prompt metadata**. Its preprocessing tools are designed for singing references: vocal extraction, lyric transcription, F0/note extraction, and lyric-aligned metadata. Therefore, an ordinary spoken Kokoro sample cannot be assumed to be a valid singing identity prompt. SoulX-Singer remains a high-quality candidate, but it needs a verified Capri-voice singing reference before it can be used directly.
+
+Seed-VC provides a different route: its singing-voice-conversion mode explicitly accepts a short spoken target reference (1–30 seconds) and converts a source singing track into that target voice while preserving the source pitch contour. Its published SVC checkpoint is around 200M parameters, but the repository and model card are GPL-3.0, the upstream repository is archived, and the model files total about 3.94 GB. It is a possible isolated research prototype, not the default integration choice. Legal/license compatibility, model integrity, and actual speaker similarity must be reviewed first.
+
+Revised order:
+1. Evaluate Seed-VC SVC as a controlled proof-of-concept using a private 5–10 second speaker-53 Kokoro reference and a public-domain/original singing source.
+2. Compare the result to speaker-53 reference audio and reject it if Capri's timbre drifts or the output sounds like the source singer.
+3. Keep SoulX-Singer as the alternative direct singing synthesizer if a verified Capri singing reference can be established.
+4. Do not fetch or install either model until an approved acquisition and self-hosted GPU plan exists.
