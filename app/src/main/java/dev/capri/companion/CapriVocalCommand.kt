@@ -21,7 +21,7 @@ internal object CapriVocalCommand {
     )
 
     private val stopPatterns = listOf(
-        Regex("""^(?:please\\s+)?(?:stop|stop\\s+talking|stop\\s+singing|stop\\s+moaning|quiet|cancel\\s+voice)(?:\\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE)
+        Regex("""^(?:please\s+)?(?:stop|stop\s+talking|stop\s+singing|stop\s+moaning|quiet|cancel\s+voice)(?:\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE)
     )
 
     private val simpleSingPattern = Regex(
