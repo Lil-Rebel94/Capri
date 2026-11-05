@@ -46,6 +46,18 @@ class CapriGatewayUrlTest {
     }
 
     @Test
+    fun privateVocalRoutesNormalizeToGatewayBase() {
+        assertEquals(
+            "https://brain.example",
+            CapriGatewayUrl.base("https://brain.example/v1/vocal/moan")
+        )
+        assertEquals(
+            "https://brain.example",
+            CapriGatewayUrl.base("https://brain.example/v1/vocal/sing/convert")
+        )
+    }
+
+    @Test
     fun aiHordeChatUrlUsesDedicatedRouteAndNormalizesKnownEndpoint() {
         assertEquals(
             "https://example.test/v1/aihorde/chat",
