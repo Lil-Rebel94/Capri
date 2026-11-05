@@ -559,7 +559,7 @@ async def chat_completions(
 
     style = request.capri_profanity_style.upper()
     try:
-        system_prompt = build_system_prompt(style)
+        system_prompt = build_system_prompt(style, request.capri_libido_level)
     except ValueError:
         raise HTTPException(status_code=422, detail="Unknown Capri profanity style.") from None
 
