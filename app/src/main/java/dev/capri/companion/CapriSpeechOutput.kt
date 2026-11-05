@@ -53,7 +53,10 @@ internal object CapriSpeechOutput {
         publish(State.LOADING, "Loading Capri's original local Kokoro voice…")
         executor.execute {
             try {
-                createEngine(app)
+                // A queued speech request may have initialized the engine first.
+                // The executor is serial, so check again here to avoid replacing
+                // a live native engine and leaking its memory.
+                if (engine == null) createEngine(app)
                 publish(State.READY, "Capri's original voice is ready — Kokoro speaker 53, US English.")
             } catch (error: LinkageError) {
                 publish(State.ERROR, "Capri's Kokoro native runtime could not load: " + (error.message ?: "missing native library."))
