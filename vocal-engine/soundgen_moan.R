@@ -10,9 +10,7 @@ soundgen(
   nSyl = 2, sylLen = c(520, 680), pauseLen = 140,
   pitch = list(time = c(0, 0.28, 0.72, 1), value = c(205, 285, 245, 175)),
   formants = "a", creakyBreathy = 0.45, temperature = 0.18,
-  jitterDep = 0.2, shimmerDep = 0.15, play = FALSE, saveAudio = TRUE
+  jitterDep = 0.2, shimmerDep = 0.15, play = FALSE, saveAudio = output_path
 )
-generated <- file.path(getwd(), "soundgen.wav")
-if (!file.exists(generated)) stop("soundgen did not create soundgen.wav")
-if (file.info(generated)$size < 1000) stop("Generated source audio is unexpectedly small")
-if (!file.copy(generated, output_path, overwrite = TRUE)) stop("Could not move generated audio")
+if (!file.exists(output_path)) stop("soundgen did not create the requested output WAV")
+if (file.info(output_path)$size < 1000) stop("Generated source audio is unexpectedly small")
