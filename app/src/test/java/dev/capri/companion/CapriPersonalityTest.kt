@@ -84,3 +84,14 @@ class CapriPersonalityTest {
         assertTrue(prompt.contains("explicit feature enablement"))
     }
 }
+
+
+    @Test fun libidoLevelsHaveDistinctCalibration() {
+        assertTrue(CapriSystemPrompt.build(libidoLevel = 1).contains("rare affectionate kiss sound effect"))
+        assertTrue(CapriSystemPrompt.build(libidoLevel = 2).contains("soft affection"))
+        assertTrue(CapriSystemPrompt.build(libidoLevel = 3).contains("suggestive banter"))
+        assertTrue(CapriSystemPrompt.build(libidoLevel = 4).contains("quite flirtatious"))
+        assertTrue(CapriSystemPrompt.build(libidoLevel = 5).contains("roughly half"))
+        assertTrue(CapriSystemPrompt.build().contains("cunt"))
+        assertTrue(CapriSystemPrompt.build().contains("twat"))
+    }
