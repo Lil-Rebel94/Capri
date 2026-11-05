@@ -208,6 +208,12 @@ class MainActivity : Activity() {
                     }
                 }
             }
+            REQUEST_IMPORT_SINGING_SOURCE -> {
+                if (resultCode != RESULT_OK) return
+                val uri = data?.data ?: return
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                convertSingingSource(uri)
+            }
             REQUEST_IMPORT_GGUF -> {
                 if (resultCode != RESULT_OK) return
                 val uri = data?.data ?: return
@@ -3164,6 +3170,67 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    /**
+     * Converts an owner-selected vocal-only WAV into Capri's canonical speaker-53
+     * identity through the private HTTPS vocal engine. The source is never sent
+     * to a public inference service.
+     */
+    private fun convertSingingSource(uri: android.net.Uri) {
+        val saved = CapriGatewayCredentials.readSaved(applicationContext)
+        val endpoint = gatewayUrlInput.text.toString().trim().ifBlank { saved?.endpoint.orEmpty() }
+        val token = gatewayTokenInput.text.toString().trim().ifBlank { saved?.token.orEmpty() }
+        if (endpoint.isBlank() || token.isBlank()) {
+            chatStatus.text = "Configure Capri's private HTTPS gateway and owner token before singing conversion."
+            return
+        }
+        chatStatus.text = "Importing the vocal-only WAV for private Capri-voice conversion…"
+        vocalPerformanceExecutor.execute {
+            val result = runCatching {
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Android could not open the selected audio file.")
+                val wav = input.use { stream ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 30 * 1024 * 1024) { "Singing source exceeds the 30 MB limit." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                }
+                CapriVocalPerformanceClient.convertSinging(endpoint, token, wav).getOrThrow()
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.fold(
+                    { wav ->
+                        chatStatus.text = "Capri's vocal-only singing sample is ready. Playing it now…"
+                        if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+                        CapriVocalPlayback.play(applicationContext, wav,
+                            onDone = {
+                                if (!isFinishing && !isDestroyed) {
+                                    chatStatus.text = "Capri's singing test finished."
+                                    if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+                                }
+                            },
+                            onError = { error ->
+                                chatStatus.text = error
+                                if (::homeScreen.isInitialized) homeScreen.setConversationText(error)
+                            })
+                    },
+                    { error ->
+                        val message = error.message ?: "Capri's singing conversion failed."
+                        chatStatus.text = message
+                        if (::homeScreen.isInitialized) homeScreen.setConversationText(message)
+                    }
+                )
+            }
+        }
+    }
+
     private fun showVoicePackManagerDialog(statusOverride: String? = null) {
         val voiceDirectory = java.io.File(applicationContext.filesDir, "voice/" + CapriVoicePackImporter.PACK_NAME)
         val requiredAssets = listOf(
@@ -3182,12 +3249,31 @@ class MainActivity : Activity() {
             else -> "Not installed. Choose the original capri-voice-1.zip from Capri Desktop. The importer verifies its exact size and SHA-256 before extracting anything."
         }
         val message = TextView(this).apply { text = status; textSize = 15f; setPadding(48, 24, 48, 12) }
-        val dialog = AlertDialog.Builder(this).setTitle("Capri voice — Kokoro").setView(message).setNegativeButton("Close", null).setPositiveButton("Choose voice ZIP", null).create()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Capri voice — Kokoro")
+            .setView(message)
+            .setNegativeButton("Close", null)
+            .setNeutralButton("Sing vocal-only WAV", null)
+            .setPositiveButton("Choose voice ZIP", null)
+            .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = !voicePackImportInProgress
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }
+                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/zip"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
                 startActivityForResult(picker, REQUEST_IMPORT_VOICE_PACK)
+                dialog.dismiss()
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "audio/wav"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(picker, REQUEST_IMPORT_SINGING_SOURCE)
                 dialog.dismiss()
             }
         }
@@ -3209,6 +3295,7 @@ class MainActivity : Activity() {
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
         const val REQUEST_IMPORT_GGUF = 7301
         const val REQUEST_IMPORT_VOICE_PACK = 7302
+        const val REQUEST_IMPORT_SINGING_SOURCE = 7303
         const val VOICE_PACK_PREFS = "capri_voice_pack"
         const val KEY_VOICE_PACK_SHA = "verified_archive_sha256"
         const val KEY_VOICE_PACK_BYTES = "extracted_bytes"
