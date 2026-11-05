@@ -2275,7 +2275,7 @@ class MainActivity : Activity() {
             val prompt = if (title == null) {
                 "Choose a WAV singing recording. I'll send it only to your configured private vocal engine and convert it into my voice; lyrics-to-song generation is still unfinished."
             } else {
-                "I heard you ask for $title. Choose a WAV singing recording to convert into my voice; generating a song from a title or lyrics is not connected yet."
+                "I heard you ask for $title. Choose a WAV singing recording. I'll send it only to your configured private vocal engine and convert it into my voice; generating a song from a title or lyrics is not connected yet."
             }
             chatStatus.text = prompt
             homeScreen.setConversationText(prompt)
