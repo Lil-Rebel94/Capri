@@ -2138,7 +2138,7 @@ class MainActivity : Activity() {
         // message for Capri's system prompt and keep the most recent context.
         chatMessages.takeLast(18).forEach { outgoing.put(JSONObject(it.toString())) }
         outgoing.put(userMessage)
-        val payload = CapriRemoteChatPayload.createAiHorde(outgoing, modelId, selectedProfanityStyle.name)
+        val payload = CapriRemoteChatPayload.createAiHorde(outgoing, modelId, selectedProfanityStyle.name, currentLibidoLevel)
         val chatUrl = CapriGatewayUrl.aiHordeChat(endpoint)
         val uri = runCatching { java.net.URI(chatUrl) }.getOrNull()
         if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
