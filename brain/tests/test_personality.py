@@ -142,7 +142,7 @@ def test_capri_has_contextual_cyberpunk_vocabulary_and_level_five_initiative():
     assert "At level 5" in prompt
     assert "leave Raven free to engage, decline, or change subject" in prompt
     assert "Libido is an owner-selected character-state setting" in prompt
-    assert "explicitly enabled" in prompt
+    assert "separate owner-enabled feature" in prompt
 
 
 def test_libido_level_five_allows_contextual_initiative_but_lower_levels_do_not():
