@@ -37,7 +37,6 @@ def main() -> None:
                 tokens=str(required["tokens"]),
                 data_dir=str(required["data_dir"]),
                 lexicon=str(required["lexicon"]),
-                lang="en-us",
             ),
             num_threads=2,
             provider="cpu",
@@ -48,8 +47,6 @@ def main() -> None:
         raise SystemExit("sherpa-onnx rejected the supplied Kokoro configuration.")
     tts = sherpa_onnx.OfflineTts(config)
     try:
-        if args.speaker_id < 0 or args.speaker_id >= tts.num_speakers:
-            raise SystemExit(f"Speaker ID {args.speaker_id} is outside this pack's speaker range.")
         audio = tts.generate(
             TEXT,
             sherpa_onnx.GenerationConfig(sid=args.speaker_id, speed=1.0),
@@ -59,7 +56,7 @@ def main() -> None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         sf.write(str(args.output), audio.samples, audio.sample_rate, subtype="PCM_16")
     finally:
-        tts.release()
+        del tts
     print(f"Created private speaker-{args.speaker_id} reference: {args.output}")
 
 if __name__ == "__main__":
