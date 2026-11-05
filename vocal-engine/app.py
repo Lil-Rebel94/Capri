@@ -18,12 +18,12 @@ def require_owner(authorization: str | None) -> None:
     if not TOKEN or scheme.lower() != "bearer" or not hmac.compare_digest(supplied, TOKEN):
         raise HTTPException(status_code=401, detail="Owner authentication failed.")
 
-def require_ready() -> None:
+def require_ready(*, require_soundgen: bool = False) -> None:
     if not torch.cuda.is_available():
         raise HTTPException(status_code=503, detail="The private vocal engine requires a CUDA GPU; no CPU fallback is enabled.")
     if not (SEED_VC_ROOT / "inference.py").is_file():
         raise HTTPException(status_code=503, detail="Seed-VC is not installed. Run the bootstrap script.")
-    if shutil.which("Rscript") is None:
+    if require_soundgen and shutil.which("Rscript") is None:
         raise HTTPException(status_code=503, detail="Rscript is unavailable; install R 4.x and the SoundGen package.")
     if not REFERENCE_WAV.is_file() or REFERENCE_WAV.stat().st_size < 16_000:
         raise HTTPException(status_code=503, detail="A private 5–30 second Capri speaker-53 reference WAV is required.")
@@ -64,14 +64,17 @@ def status(authorization: str | None = Header(default=None)) -> dict[str, object
     seed_vc = (SEED_VC_ROOT / "inference.py").is_file()
     reference = REFERENCE_WAV.is_file()
     soundgen_runtime = shutil.which("Rscript") is not None
+    base_ready = cuda and seed_vc and reference
     return {"cuda_available": cuda, "seed_vc_installed": seed_vc, "capri_reference_ready": reference,
             "soundgen_runtime": soundgen_runtime,
-            "ready": cuda and seed_vc and reference and soundgen_runtime}
+            "singing_conversion_ready": base_ready,
+            "moan_renderer_ready": base_ready and soundgen_runtime,
+            "ready": base_ready and soundgen_runtime}
 
 @app.post("/v1/moan")
 def create_moan(authorization: str | None = Header(default=None)) -> FileResponse:
     require_owner(authorization)
-    require_ready()
+    require_ready(require_soundgen=True)
     with tempfile.TemporaryDirectory(prefix="capri-vocal-") as temporary:
         work = Path(temporary)
         source_dir, output_dir = work / "source", work / "converted"
