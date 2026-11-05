@@ -71,6 +71,7 @@ No GitHub Actions dispatch, PR merge, production deployment, model download, rem
 - The private service requires an NVIDIA CUDA GPU and a locally generated speaker-53 reference WAV. No reference WAV or model checkpoints are committed.
 - The Android path can request a moan when valid HTTPS gateway credentials and a configured private engine are available. Foreground `sing` opens a WAV picker and converts the selected file through the private engine; it does not generate songs from lyrics or titles. Background mode cannot open the file picker. The background service requires explicitly saved encrypted gateway credentials.
 - No APK build, Android unit-test run, Python test run, gateway deployment, GPU inference, or S10 device test has been performed on this branch.
+- A source-level integration checklist passed 12/12 checks for command routing, cancellation, background continuity, gateway routes, CUDA-preserving bootstrap, and avatar wiring. This is not a Kotlin/Python compilation or test run.
 
 
 - Extended encrypted internal-state continuity into the persistent background runtime. Background local prompts now receive the saved compact state, owner voice-command events update it, and response success/failure is recorded. This context remains local-only.
