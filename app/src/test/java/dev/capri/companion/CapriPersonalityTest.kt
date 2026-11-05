@@ -73,7 +73,6 @@ class CapriPersonalityTest {
     @Test fun gatewayNormalizationTrimsWhitespaceAndTrailingSlashes() {
         assertEquals("https://brain.example/v1/status", CapriGatewayUrl.status("  https://brain.example///  "))
     }
-}
 
 
     @Test fun systemPromptIncludesCyberpunkVoiceAndContextualLibidoInitiative() {
@@ -84,3 +83,4 @@ class CapriPersonalityTest {
         assertTrue(prompt.contains("never pressure"))
         assertTrue(prompt.contains("explicit feature enablement"))
     }
+}
