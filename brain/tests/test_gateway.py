@@ -1031,3 +1031,18 @@ def test_chat_rejects_out_of_range_libido_level(monkeypatch):
             json={"capri_libido_level": 6, "messages": [{"role": "user", "content": "Hi"}]},
         )
     assert response.status_code == 422
+
+
+def test_regular_chat_passes_libido_level_into_personality_prompt(monkeypatch):
+    configured_env(monkeypatch)
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeAsyncClient)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer test-gateway-secret"},
+            json={"capri_libido_level": 3, "messages": [{"role": "user", "content": "Hey"}]},
+        )
+    assert response.status_code == 200
+    prompt = FakeAsyncClient.last_request["json"]["messages"][0]["content"]
+    assert "Current owner-selected level: 3/5" in prompt
+    assert "more flirtatious, with teasing, chemistry" in prompt
