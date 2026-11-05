@@ -1,0 +1,6 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+# Install the CUDA-matched PyTorch build separately before this file.
+sherpa-onnx>=1.12.24,<2.0
+soundfile>=0.13,<1.0
