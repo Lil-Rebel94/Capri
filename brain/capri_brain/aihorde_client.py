@@ -71,7 +71,7 @@ class AIHordeClient:
             if not isinstance(role, str) or role not in {"system", "user", "assistant"} or not isinstance(content, str):
                 raise ValueError("AI Horde role/content message is invalid.")
             if not content.strip() or len(content) > MAX_MESSAGE_CHARS:
-                raise ValueError("AI Horde message content is empty or too large.")
+                raise ValueError("AI Horde message content is empty or exceeds the size limit.")
             total += len(content)
             if total > MAX_TOTAL_CHARS:
                 raise ValueError("AI Horde conversation exceeds the public-context size limit.")
