@@ -1,0 +1,34 @@
+package dev.capri.companion
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class CapriVocalCommandTest {
+    @Test fun recognizesDirectMoanRequests() {
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.MOAN),
+            CapriVocalCommand.parse("moan"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.MOAN),
+            CapriVocalCommand.parse("Please moan for me!"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.MOAN),
+            CapriVocalCommand.parse("let me hear you moan"))
+    }
+
+    @Test fun recognizesSingingRequestsAndOptionalDirection() {
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING),
+            CapriVocalCommand.parse("sing"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING),
+            CapriVocalCommand.parse("Can you sing?"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING, "an original song"),
+            CapriVocalCommand.parse("sing an original song"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING, "Blue Moon"),
+            CapriVocalCommand.parse("sing me Blue Moon"))
+    }
+
+    @Test fun ignoresOrdinaryConversationAndNegatedRequests() {
+        assertNull(CapriVocalCommand.parse("I like singing"))
+        assertNull(CapriVocalCommand.parse("don't moan"))
+        assertNull(CapriVocalCommand.parse("what does singing mean"))
+        assertNull(CapriVocalCommand.parse(" "))
+    }
+}
