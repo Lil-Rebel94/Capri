@@ -77,3 +77,5 @@ No GitHub Actions dispatch, PR merge, production deployment, model download, rem
 ## Deferred branch reconciliation
 
 PR #4's `raven/fix-expiring-owner-grants` branch contains a separate authorization-ledger and task-scheduler implementation that is absent from the current owner-consent baseline. It is not a small patch against the current `CapriOwnerApprovalCoordinator` / execution-broker design. Do not merge it wholesale or duplicate two authorization systems. Review its expiry and task-binding invariants against the current approval architecture before deciding whether to port the specific protections.
+
+- Research identified SoulX-Singer as the preferred next singing prototype: its upstream offers lyrics/score-conditioned singing synthesis and singing voice conversion under Apache-2.0. A spoken speaker-53 reference may not be sufficient; test reference compatibility before adoption. Seed-VC remains a legacy experimental conversion path. See [the singing-generation research note](CAPRI_SINGING_GENERATION_RESEARCH.md).
