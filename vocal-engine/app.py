@@ -23,6 +23,8 @@ def require_ready() -> None:
         raise HTTPException(status_code=503, detail="The private vocal engine requires a CUDA GPU; no CPU fallback is enabled.")
     if not (SEED_VC_ROOT / "inference.py").is_file():
         raise HTTPException(status_code=503, detail="Seed-VC is not installed. Run the bootstrap script.")
+    if shutil.which("Rscript") is None:
+        raise HTTPException(status_code=503, detail="Rscript is unavailable; install R 4.x and the SoundGen package.")
     if not REFERENCE_WAV.is_file() or REFERENCE_WAV.stat().st_size < 16_000:
         raise HTTPException(status_code=503, detail="A private 5–30 second Capri speaker-53 reference WAV is required.")
 
@@ -61,8 +63,10 @@ def status(authorization: str | None = Header(default=None)) -> dict[str, object
     cuda = torch.cuda.is_available()
     seed_vc = (SEED_VC_ROOT / "inference.py").is_file()
     reference = REFERENCE_WAV.is_file()
+    soundgen_runtime = shutil.which("Rscript") is not None
     return {"cuda_available": cuda, "seed_vc_installed": seed_vc, "capri_reference_ready": reference,
-            "ready": cuda and seed_vc and reference}
+            "soundgen_runtime": soundgen_runtime,
+            "ready": cuda and seed_vc and reference and soundgen_runtime}
 
 @app.post("/v1/moan")
 def create_moan(authorization: str | None = Header(default=None)) -> FileResponse:
