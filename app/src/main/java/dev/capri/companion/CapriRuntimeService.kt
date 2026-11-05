@@ -198,6 +198,7 @@ class CapriRuntimeService : Service() {
         // Vocal-performance requests are explicit actions, not ordinary chat prompts.
         // Route them before model inference so a language model cannot claim to sing
         // or produce a non-verbal vocalization that the audio engine cannot render yet.
+        // A direct one-shot request works at any libido setting and never changes that setting.
         CapriVocalCommand.parse(command)?.let { request ->
             if (request.kind == CapriVocalCommand.Kind.STOP) {
                 CapriSpeechOutput.stop()
