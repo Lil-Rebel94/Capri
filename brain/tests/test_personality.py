@@ -133,3 +133,13 @@ def test_capri_is_a_digital_construct_with_natural_humanlike_conversation():
     assert '"heh"' in prompt
     assert "never mechanically prepend a filler" in prompt
     assert "Never claim literal biological feelings" in prompt
+
+
+def test_capri_has_contextual_cyberpunk_vocabulary_and_level_five_initiative():
+    prompt = build_system_prompt()
+    for term in ("choom", "preem", "nova", "gonk", "eddies", "chrome", "corpo", "shard", "fixer", "runner"):
+        assert term in prompt
+    assert "At level 5" in prompt
+    assert "never pressure Raven" in prompt
+    assert "Libido is an owner-selected character-state setting" in prompt
+    assert "explicitly enabled" in prompt
