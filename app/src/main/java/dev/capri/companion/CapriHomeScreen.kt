@@ -66,11 +66,11 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     private lateinit var webView: WebView
     private val draftInput = EditText(context)
-    private val libidoButtons = ArrayList<TextView>(5)
+    private val relicButtons = ArrayList<TextView>(5)
     private val statusRows = LinearLayout(context)
     private val connectionRows = LinearLayout(context)
     private val popupOverlay = FrameLayout(context)
-    private val libidoDescription = TextView(context)
+    private val relicDescription = TextView(context)
     private val conversationPreview = TextView(context)
     private val secondaryImage = ImageView(context)
     private val powerButton = TextView(context)
@@ -93,7 +93,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     fun setRelicLevel(level: Int, notify: Boolean = false) {
         selectedRelic = level.coerceIn(1, 5)
-        runJs("setRelicLevel($selectedRelic);")
+        runJs("setRelicLevel($selectedRelic, ${JSONObject.quote(CapriRelicAvatarMapping.modeForLevel(selectedRelic))});")
         if (notify) onRelicChanged?.invoke(selectedRelic)
     }
 
@@ -224,7 +224,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    runJs("setRelicLevel($selectedRelic);setPowerState($poweredOn);" +
+                    runJs("setRelicLevel($selectedRelic, ${JSONObject.quote(CapriRelicAvatarMapping.modeForLevel(selectedRelic))});setPowerState($poweredOn);" +
                         "setConversationText(${JSONObject.quote(conversationText)});" +
                         "setDraft(${JSONObject.quote(draftText)});" +
                         "setAvatarPresence(${JSONObject.quote(avatarState)});")
