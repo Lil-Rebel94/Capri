@@ -58,8 +58,9 @@ def persist_response(source: Path) -> Path:
     response_path = Path(name)
     try:
         os.fchmod(descriptor, 0o600)
-        with os.fdopen(descriptor, "wb") as output, source.open("rb") as audio:
-            shutil.copyfileobj(audio, output)
+        with os.fdopen(descriptor, "wb") as output:
+            with source.open("rb") as audio:
+                shutil.copyfileobj(audio, output)
     except Exception:
         response_path.unlink(missing_ok=True)
         raise
