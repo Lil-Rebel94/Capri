@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Capri</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;font-family:Arial,sans-serif}
+#stage{position:absolute;width:min(100vw,56.25vh);height:min(100vh,177.7777778vw);left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background:#020504}
+#art{position:absolute;inset:0;width:100%;height:100%;display:block}
+button,input{font:inherit}
+.hit{position:absolute;border:0;padding:0;margin:0;background:transparent;color:transparent;outline:none;cursor:pointer}
+#status{left:5.2%;top:4.1%;width:89.5%;height:4.0%}
+#power{left:95.1%;top:4.15%;width:4.2%;height:4.1%;border:1px solid #ff7189;background:rgba(8,8,8,.92);color:#ff9aae;font-size:clamp(15px,3.2vw,25px);font-weight:700;display:flex;align-items:center;justify-content:center;text-shadow:0 0 8px #ff456b}
+#voice{left:81.8%;top:11.55%;width:9.8%;height:2.5%;border:1px solid #ff7189;background:linear-gradient(90deg,rgba(255,69,107,.28),rgba(8,18,15,.94));color:#ffdce3;font-size:clamp(9px,2.0vw,15px);font-weight:700;letter-spacing:.14em;text-shadow:0 0 7px #ff456b;box-shadow:0 0 8px rgba(255,69,107,.28)}
+#profile{left:63.8%;top:11.1%;width:30.2%;height:30.8%;z-index:1}
+#voice{z-index:3}
+.level{width:4.6%;height:4.2%;top:37.1%;border:1px solid transparent;z-index:4}
+.level.active{border-color:#ff456b;box-shadow:0 0 9px #ff315d,inset 0 0 6px rgba(255,49,93,.55)}
+#level1{left:66.5%}#level2{left:71.7%}#level3{left:76.9%}#level4{left:82.1%}#level5{left:87.3%}
+#conversation{position:absolute;left:8.2%;top:82.3%;width:75%;height:2.4%;overflow:hidden;color:#c7d8cd;font-size:clamp(9px,1.8vw,14px);line-height:1.2;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap;text-overflow:ellipsis}
+#draft{position:absolute;left:8.1%;top:84.55%;width:75.8%;height:4.7%;border:0;outline:0;background:rgba(1,5,3,.16);color:#e4ffed;padding:0 1.2%;font-size:clamp(14px,2.5vw,20px);caret-color:#9affb5}
+#draft::placeholder{color:#c7d8cd;opacity:.95}
+#send{left:82.8%;top:88.1%;width:7.5%;height:4.6%;z-index:5}
+#mic{left:7.8%;top:89.7%;width:37%;height:3.2%;z-index:5}
+#mode{right:7.8%;top:80.5%;width:11%;height:2.2%;z-index:5;color:#9effb6;border:1px solid rgba(66,255,154,.45);background:rgba(2,8,6,.72);font-size:clamp(8px,1.6vw,12px);letter-spacing:.12em}
+#presence{position:absolute;left:8.2%;top:77.7%;font-size:clamp(8px,1.5vw,12px);color:#9effb6;letter-spacing:.15em;text-shadow:0 0 6px #087c49;pointer-events:none}
+button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="stage">
+<img id="art" src="capri-home-preview-2160.svg" alt="Capri's owner-approved 2160p cyberpunk HUD">
+<button id="status" class="hit" aria-label="Open Capri system status" onclick="bridge('openStatus')"></button>
+<button id="power" aria-label="Power Capri on or off" onclick="bridge('togglePower')">⏻</button>
+<button id="profile" class="hit" aria-label="Open Capri profile and voice settings" onclick="bridge('openVoice')"></button>
+<button id="voice" aria-label="Open voice pack manager" onclick="bridge('openVoice')">VOICE</button>
+<button id="level1" class="hit level" aria-label="Set personality level 1" onclick="selectLevel(1)"></button>
+<button id="level2" class="hit level" aria-label="Set personality level 2" onclick="selectLevel(2)"></button>
+<button id="level3" class="hit level" aria-label="Set personality level 3" onclick="selectLevel(3)"></button>
+<button id="level4" class="hit level" aria-label="Set personality level 4" onclick="selectLevel(4)"></button>
+<button id="level5" class="hit level" aria-label="Set personality level 5" onclick="selectLevel(5)"></button>
+<div id="presence">CAPRI // IDLE</div>
+<div id="conversation" aria-live="polite"></div>
+<input id="draft" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="true" placeholder="Talk to Capri..." aria-label="Message Capri" onkeydown="if(event.key==='Enter'){event.preventDefault();sendMessage()}">
+<button id="send" class="hit" aria-label="Send message to Capri" onclick="sendMessage()"></button>
+<button id="mic" class="hit" aria-label="Speak to Capri using microphone" onclick="bridge('startVoiceInput')"></button>
+<button id="mode" onclick="toggleMode()">LOCAL</button>
+</div>
+<script>
+let remoteMode=false;
+function bridge(name){try{if(window.CapriBridge&&typeof window.CapriBridge[name]==='function')window.CapriBridge[name]()}catch(e){}}
+function selectLevel(level){
+ document.querySelectorAll('.level').forEach((el,i)=>el.classList.toggle('active',i+1===level));
+ try{window.CapriBridge&&window.CapriBridge.setLibido(level)}catch(e){}
+}
+function sendMessage(){
+ const input=document.getElementById('draft'),value=input.value.trim();
+ if(!value)return;
+ try{window.CapriBridge&&window.CapriBridge.send(value,remoteMode)}catch(e){}
+ input.value='';
+}
+function toggleMode(){
+ remoteMode=!remoteMode;
+ const button=document.getElementById('mode');
+ button.textContent=remoteMode?'HORDE':'LOCAL';
+ button.style.color=remoteMode?'#ff9aae':'#9effb6';
+ button.style.borderColor=remoteMode?'rgba(255,69,107,.7)':'rgba(66,255,154,.45)';
+}
+function setLibidoLevel(level){
+ document.querySelectorAll('.level').forEach((el,i)=>el.classList.toggle('active',i+1===level));
+}
+function setPowerState(isOn){document.getElementById('power').textContent=isOn?'×':'⏻';}
+function setConversationText(value){
+ const el=document.getElementById('conversation');
+ el.textContent=value||'';
+ el.style.display=value?'block':'none';
+}
+function setDraft(value){document.getElementById('draft').value=value||'';}
+function setAvatarPresence(value){document.getElementById('presence').textContent='CAPRI // '+String(value||'IDLE').replaceAll('_',' ');}
+</script>
+</body>
+</html>
