@@ -45,4 +45,12 @@ class CapriToolManifestTest {
         val json = manifest().toJson().put("schema_version", 999)
         assertTrue(runCatching { CapriToolManifest.fromJson(json) }.isFailure)
     }
+
+    @Test fun duplicateCapabilitiesAreRejectedRatherThanSilentlyCollapsed() {
+        val json = manifest().toJson()
+        json.getJSONArray("requested_capabilities").put("files.read")
+        val result = runCatching { CapriToolManifest.fromJson(json) }
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("Duplicate capability"))
+    }
 }

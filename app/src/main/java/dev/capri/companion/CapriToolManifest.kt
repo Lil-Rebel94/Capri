@@ -70,6 +70,9 @@ data class CapriToolManifest(
                     add(capabilitiesJson.getString(index))
                 }
             }
+            require(capabilities.size == capabilitiesJson.length()) {
+                "Duplicate capability identifiers are not allowed."
+            }
             val manifest = CapriToolManifest(
                 id = json.getString("id"),
                 version = json.getInt("version"),
