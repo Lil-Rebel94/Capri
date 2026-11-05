@@ -63,7 +63,6 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onVoiceInput: (() -> Unit)? = null
     var onLibidoChanged: ((Int) -> Unit)? = null
 
-    private val avatarHost = CapriAvatarHostView(context)
     private lateinit var webView: WebView
     private val draftInput = EditText(context)
     private val libidoButtons = ArrayList<TextView>(5)
