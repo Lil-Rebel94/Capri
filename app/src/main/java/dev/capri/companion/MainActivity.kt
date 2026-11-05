@@ -67,6 +67,7 @@ class MainActivity : Activity() {
     private val localModelResourcePolicy by lazy { CapriModelResourcePolicy() }
     private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
     private val voicePackImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-voice-pack-import").apply { isDaemon = true } }
+    private val vocalPerformanceExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-vocal-performance").apply { isDaemon = true } }
     @Volatile private var voicePackImportInProgress = false
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
@@ -1571,18 +1572,57 @@ class MainActivity : Activity() {
             homeScreen.setConversationText(chatStatus.text.toString())
             return true
         }
-        val reply = when (request.kind) {
-            CapriVocalCommand.Kind.MOAN ->
-                "I heard you. My non-verbal vocal performance engine is still being built."
-            CapriVocalCommand.Kind.SING -> {
-                val title = request.direction.takeIf { it.isNotBlank() }
-                if (title == null) {
-                    "I heard you. My own-voice singing engine is still being built."
-                } else {
-                    "I heard you ask for $title. My own-voice singing engine is still being built."
+        if (request.kind == CapriVocalCommand.Kind.MOAN) {
+            val endpoint = gatewayUrlInput.text.toString().trim()
+            val token = gatewayTokenInput.text.toString().trim()
+            if (endpoint.isBlank() || token.isBlank()) {
+                val message = "The private vocal engine needs Capri's HTTPS gateway and owner token configured first."
+                chatStatus.text = message
+                homeScreen.setConversationText(message)
+                speakCapriText(message, flush = true, utteranceId = "vocal-engine-unconfigured")
+                return true
+            }
+            CapriSpeechOutput.stop()
+            chatStatus.text = "Preparing a private vocal performance…"
+            homeScreen.setConversationText(chatStatus.text.toString())
+            vocalPerformanceExecutor.execute {
+                val result = CapriVocalPerformanceClient.requestMoan(endpoint, token)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    result.fold(
+                        { wav ->
+                            chatStatus.text = "Capri is performing."
+                            homeScreen.setConversationText(chatStatus.text.toString())
+                            CapriVocalPlayback.play(applicationContext, wav,
+                                onDone = {
+                                    if (!isFinishing && !isDestroyed) {
+                                        chatStatus.text = "Vocal performance finished."
+                                        homeScreen.setConversationText(chatStatus.text.toString())
+                                    }
+                                },
+                                onError = { error ->
+                                    if (!isFinishing && !isDestroyed) {
+                                        chatStatus.text = error
+                                        homeScreen.setConversationText(error)
+                                    }
+                                })
+                        },
+                        { error ->
+                            val message = error.message ?: "Capri's private vocal engine is unavailable."
+                            chatStatus.text = message
+                            homeScreen.setConversationText(message)
+                            speakCapriText(message, flush = true, utteranceId = "vocal-engine-error")
+                        }
+                    )
                 }
             }
-            CapriVocalCommand.Kind.STOP -> error("Stop was handled before the reply is created.")
+            return true
+        }
+        val title = request.direction.takeIf { it.isNotBlank() }
+        val reply = if (title == null) {
+            "I can convert a singing recording into my voice, but my lyrics-to-song singer is not connected yet."
+        } else {
+            "I heard you ask for $title. My lyrics-to-song singer is not connected yet."
         }
         chatStatus.text = reply
         homeScreen.setConversationText(reply)
