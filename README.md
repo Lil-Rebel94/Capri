@@ -98,3 +98,8 @@ While Capri is open, its USB section listens for device attach/detach events, au
 
 
 - `CapriToolManifest` adds a versioned JSON manifest with bounded identifiers/descriptions, explicit capability declarations, SHA-256 artifact identity, network-capability checks, and rejection of privileged/destructive extensions from the generic install path.
+
+
+## Active integration workspace
+
+The current non-destructive integration work is tracked on `raven/integration-2026-11-05`. See [the integration track](docs/INTEGRATION_TRACK.md) for branch reconciliation, verification boundaries, and current work. The experimental private vocal path is documented in [the vocal performance design](docs/CAPRI_VOCAL_PERFORMANCE_DESIGN.md), and the current local singing-generation research is in [the singing generation research note](docs/CAPRI_SINGING_GENERATION_RESEARCH.md).
