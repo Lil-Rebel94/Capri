@@ -1743,12 +1743,13 @@ class MainActivity : Activity() {
 
 
     private fun sendLocalChatMessage() {
+        val text = chatInput.text.toString().trim()
+        if (handleVocalCommandInUi(text)) return
         if (chatRequestInProgress) {
             chatStatus.text = "Capri is still answering. Give her a second."
             homeScreen.setConversationText(chatStatus.text.toString())
             return
         }
-        val text = chatInput.text.toString().trim()
         if (text.isBlank()) {
             chatStatus.text = "Type a message first."
             homeScreen.setConversationText(chatStatus.text.toString())
