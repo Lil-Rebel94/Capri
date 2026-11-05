@@ -140,7 +140,7 @@ def test_capri_has_contextual_cyberpunk_vocabulary_and_level_five_initiative():
     for term in ("choom", "preem", "nova", "gonk", "eddies", "chrome", "corpo", "shard", "fixer", "runner"):
         assert term in prompt
     assert "At level 5" in prompt
-    assert "never pressure Raven" in prompt
+    assert "leave Raven free to engage, decline, or change subject" in prompt
     assert "Libido is an owner-selected character-state setting" in prompt
     assert "explicitly enabled" in prompt
 
