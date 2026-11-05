@@ -1,0 +1,53 @@
+# Capri Integration Track
+
+**Working branch:** `raven/integration-2026-11-05`  
+**Integration baseline:** `raven/persistent-internal-state`  
+**Created:** 2026-11-05
+
+## Purpose
+
+This branch is a non-destructive integration workspace. It preserves the existing feature branches and does not merge into `main`, trigger GitHub Actions, install anything on a phone, or change either S10.
+
+## Confirmed baseline
+
+The persistent-internal-state branch is the safest current base because it descends directly from `raven/owner-consent-workflow` and includes the owner-confirmed hybrid architecture:
+
+- Galaxy S10 as Capri's primary Android interface and endpoint.
+- Remote AI Horde inference for explicitly approved public, non-sensitive conversations.
+- Separate local GGUF inference for private/offline conversations.
+- No silent route switching or automatic fallback.
+- llama.cpp/JNI source integration exists, but real model inference on the S10 is unverified.
+- Persistent internal-state code and unit tests are present.
+- A canonical Kokoro speaker-53 voice identity is present, but device playback is unverified.
+
+## Branch findings
+
+- `raven/persistent-internal-state` is seven commits ahead of `raven/owner-consent-workflow`.
+- PR #7 contains the persistent internal-state work and has not been verified on an S10.
+- PR #6 contains direct vocal-request routing, cancellation, a private vocal-engine proxy, and a Seed-VC/SoundGen prototype. Its own description explicitly says natural moan synthesis and melodic singing are not complete, and the work is not merged.
+- `raven/vocal-performance-work` has a divergent history relative to the persistent-state baseline. Its README describes a local-first architecture and says llama.cpp is not implemented, contradicting the later owner-confirmed hybrid architecture and the actual JNI source on the integration baseline. Do not merge that branch wholesale.
+- PR #3 and PR #4 contain important identity, authorization, and expiry work. Their changes must be compared against the current baseline before any integration; do not assume that an open PR is already included.
+- The default `main` branch currently contains only a minimal README. Do not treat it as the current development baseline.
+
+## Integration order
+
+1. Preserve this branch as the isolated integration workspace.
+2. Compare PR #3/#4/#5/#6/#7 and their dependencies against this baseline. Identify exact missing commits/files and overlapping files before porting.
+3. Integrate the vocal feature in small slices. Keep voice samples, reference audio, and inference local to the owner's private engine. Keep the canonical speaker identity fixed; fail visibly rather than substitute another voice.
+4. Reconcile README and architecture documentation with the hybrid design.
+5. Review internal-state persistence, encryption boundaries, prompt injection points, lifecycle, and reset/clear controls.
+6. Verify with local/static checks where available. Do not dispatch GitHub Actions unless Raven separately authorizes the Actions run.
+7. Only after code verification, prepare an installable APK and clearly distinguish CI build success from actual S10 installation, playback, and inference tests.
+
+## Acceptance boundaries
+
+- A parser recognizing "moan" or "sing" is not synthesis.
+- A WAV conversion endpoint is not proof of natural moans or melodic singing.
+- Kokoro speech playback is not proof that speaker 53 is audible and correct on the S10.
+- A compiled JNI library is not proof that a GGUF model runs on the S10.
+- A successful APK build is not a device test.
+- No feature is marked complete without evidence from its relevant acceptance test.
+
+## Protected operations
+
+No GitHub Actions dispatch, PR merge, production deployment, model download, remote audio upload, phone installation, permission change, or device-control operation is authorized by this integration branch. Consequential operations remain separate, explicit decisions.
