@@ -10,6 +10,15 @@ on:
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
       - '.github/workflows/capri-voice-build.yml'
+  pull_request:
+    branches:
+      - raven/owner-consent-workflow
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - '.github/workflows/capri-voice-build.yml'
   workflow_dispatch:
 
 concurrency:
