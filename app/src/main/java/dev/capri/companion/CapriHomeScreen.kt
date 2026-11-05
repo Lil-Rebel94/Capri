@@ -16,6 +16,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import org.json.JSONObject
 
 
 /** Exact green/red color family sampled from the owner-approved 2160p HUD SVG. */
@@ -56,9 +60,11 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onManageModel: (() -> Unit)? = null
     var onManageConnections: (() -> Unit)? = null
     var onManageVoice: (() -> Unit)? = null
+    var onVoiceInput: (() -> Unit)? = null
     var onLibidoChanged: ((Int) -> Unit)? = null
 
     private val avatarHost = CapriAvatarHostView(context)
+    private lateinit var webView: WebView
     private val draftInput = EditText(context)
     private val libidoButtons = ArrayList<TextView>(5)
     private val statusRows = LinearLayout(context)
@@ -84,23 +90,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     fun setLibidoLevel(level: Int, notify: Boolean = false) {
         selectedLibido = level.coerceIn(1, 5)
-        libidoButtons.forEachIndexed { index, view ->
-            val selected = index + 1 == selectedLibido
-            view.background = rounded(
-                if (selected) CapriHudPalette.green else CapriHudPalette.panel,
-                if (selected) CapriHudPalette.greenBright else CapriHudPalette.greenBorder,
-                2
-            )
-            view.setTextColor(if (selected) Color.WHITE else CapriHudPalette.softText)
-            view.alpha = if (selected) 1f else 0.78f
-        }
-        libidoDescription.text = when (selectedLibido) {
-            1 -> "WORK MODE  •  Not interested"
-            2 -> "LEVEL 2  •  Between work mode and playful"
-            3 -> "PLAYFUL  •  Flirtatious, spicy energy"
-            4 -> "LEVEL 4  •  Between playful and late-night"
-            else -> "LATE NIGHT  •  May initiate a spicy chat"
-        }
+        runJs("setLibidoLevel($selectedLibido);")
         if (notify) onLibidoChanged?.invoke(selectedLibido)
     }
 
@@ -109,20 +99,19 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     fun setPowerState(isOn: Boolean) {
         poweredOn = isOn
-        powerButton.setTextColor(if (isOn) CapriHudPalette.red else CapriHudPalette.greenBright)
-        powerButton.contentDescription = if (isOn) "Power off Capri" else "Power on Capri"
+        runJs("setPowerState($isOn);")
     }
 
     fun setAvatarPresence(presence: CapriAvatarPresence) {
-        avatarHost.setPresence(presence)
+        runJs("setAvatarPresence(${JSONObject.quote(presence.name)});")
     }
 
     fun setAvatarExpression(expression: String) {
-        avatarHost.setExpression(expression)
+        runJs("setAvatarPresence(${JSONObject.quote(expression)});")
     }
 
     fun replaceAvatar(view: View) {
-        avatarHost.replaceAvatar(view)
+        // The approved SVG is the visual surface; future avatar rendering mounts inside that design.
     }
 
     fun setSecondaryImageDrawable(drawable: Drawable?) {
@@ -130,17 +119,15 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     }
 
     fun setConversationText(value: String) {
-        conversationPreview.text = value
-        conversationPreview.visibility = if (value.isBlank()) View.GONE else View.VISIBLE
+        runJs("setConversationText(${JSONObject.quote(value)});")
     }
 
     fun clearDraft() {
-        draftInput.text.clear()
+        runJs("setDraft(\"\");")
     }
 
     fun setDraft(value: String) {
-        draftInput.setText(value)
-        draftInput.setSelection(draftInput.text.length)
+        runJs("setDraft(${JSONObject.quote(value)});")
     }
 
     fun setStatusItems(items: List<Pair<String, String>>) {
@@ -160,180 +147,73 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     }
 
     private fun buildHome() {
-        val page = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-        }
-        val header = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val soulChip = TextView(context).apply {
-            text = "SOUL CHIP"
-            textSize = 15f
-            letterSpacing = 0.24f
-            setTextColor(CapriHudPalette.paleText)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        }
-        header.addView(soulChip, LinearLayout.LayoutParams(0, dp(42), 1f))
-        val chipLight = TextView(context).apply {
-            text = "●"
-            textSize = 18f
-            setTextColor(CapriHudPalette.greenBright)
-            gravity = Gravity.CENTER
-        }
-        header.addView(chipLight, LinearLayout.LayoutParams(dp(34), dp(42)))
-        powerButton.apply {
-            text = "⏻"
-            textSize = 24f
-            gravity = Gravity.CENTER
-            background = rounded(CapriHudPalette.redPanel, CapriHudPalette.redBorder, 2)
-            setOnClickListener { onPowerToggle?.invoke(poweredOn) }
-        }
-        header.addView(powerButton, LinearLayout.LayoutParams(dp(44), dp(42)).apply {
-            leftMargin = dp(8)
-        })
-        page.addView(header)
+        webView = WebView(context).apply {
+            setBackgroundColor(Color.BLACK)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = false
+            settings.allowFileAccess = true
+            settings.allowContentAccess = false
+            settings.allowFileAccessFromFileURLs = true
+            settings.allowUniversalAccessFromFileURLs = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.safeBrowsingEnabled = true
+            addJavascriptInterface(object {
+                @JavascriptInterface
+                fun openStatus() {
+                    this@CapriHomeScreen.post { openStatusWindow() }
+                }
 
-        val avatarArea = FrameLayout(context).apply {
-            background = rounded(CapriHudPalette.background, CapriHudPalette.greenBorder, 3)
-        }
-        avatarArea.addView(
-            avatarHost,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
-        val secondary = FrameLayout(context).apply {
-            background = rounded(CapriHudPalette.panel, CapriHudPalette.redBorder, 2)
-            elevation = dp(8).toFloat()
-            setOnClickListener { openStatusWindow() }
-            contentDescription = "Open status and connections window"
-        }
-        secondaryImage.apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(CapriHudPalette.deepPanel, CapriHudPalette.redPanel, CapriHudPalette.deepBackground)
-            ).apply { cornerRadius = dp(8).toFloat() }
-        }
-        secondary.addView(
-            secondaryImage,
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-        )
-        val secondaryLabel = TextView(context).apply {
-            text = "SYSTEM WINDOW  ↗"
-            textSize = 9f
-            letterSpacing = 0.12f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setBackgroundColor(0x99050A14.toInt())
-        }
-        secondary.addView(
-            secondaryLabel,
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(25), Gravity.BOTTOM)
-        )
-        avatarArea.addView(
-            secondary,
-            FrameLayout.LayoutParams(dp(112), dp(82), Gravity.BOTTOM or Gravity.END).apply {
-                rightMargin = dp(12)
-                bottomMargin = dp(12)
-            }
-        )
-        conversationPreview.apply {
-            text = ""
-            textSize = 12f
-            maxLines = 3
-            setTextColor(Color.WHITE)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = rounded(0xCC0A1726.toInt(), CapriHudPalette.greenBorder, 1)
-            visibility = View.GONE
-        }
-        avatarArea.addView(
-            conversationPreview,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM or Gravity.START
-            ).apply {
-                leftMargin = dp(12)
-                rightMargin = dp(132)
-                bottomMargin = dp(12)
-            }
-        )
-        page.addView(
-            avatarArea,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-                topMargin = dp(14)
-                bottomMargin = dp(16)
-            }
-        )
+                @JavascriptInterface
+                fun openVoice() {
+                    this@CapriHomeScreen.post { onManageVoice?.invoke() }
+                }
 
-        val libidoHeader = TextView(context).apply {
-            text = "LIBIDO"
-            textSize = 12f
-            letterSpacing = 0.22f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(CapriHudPalette.red)
-        }
-        page.addView(libidoHeader)
-        val levels = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        for (level in 1..5) {
-            val button = TextView(context).apply {
-                text = level.toString()
-                textSize = 16f
-                gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
-                setOnClickListener { setLibidoLevel(level, notify = true) }
+                @JavascriptInterface
+                fun togglePower() {
+                    this@CapriHomeScreen.post { onPowerToggle?.invoke(poweredOn) }
+                }
+
+                @JavascriptInterface
+                fun setLibido(level: Int) {
+                    this@CapriHomeScreen.post { setLibidoLevel(level, notify = true) }
+                }
+
+                @JavascriptInterface
+                fun send(message: String, remote: Boolean) {
+                    val clean = message.trim()
+                    if (clean.isEmpty()) return
+                    this@CapriHomeScreen.post {
+                        if (remote) onRemoteSend?.invoke(clean) else onLocalSend?.invoke(clean)
+                    }
+                }
+
+                @JavascriptInterface
+                fun startVoiceInput() {
+                    this@CapriHomeScreen.post { onVoiceInput?.invoke() }
+                }
+            }, "CapriBridge")
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?
+                ): Boolean = true
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    runJs("setLibidoLevel($selectedLibido);setPowerState($poweredOn);")
+                }
             }
-            libidoButtons.add(button)
-            levels.addView(button, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
-                leftMargin = if (level == 1) 0 else dp(6)
-            })
+            loadUrl("file:///android_asset/capri/ui/capri-home-shell.html")
         }
-        page.addView(levels, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(8) })
-        libidoDescription.textSize = 11f
-        libidoDescription.setTextColor(CapriHudPalette.paleText)
-        page.addView(libidoDescription, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(26)
-        ).apply { topMargin = dp(5) })
-        setLibidoLevel(1)
+        addView(webView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
 
-        val composer = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        draftInput.apply {
-            hint = "Say something to Capri…"
-            setTextColor(Color.WHITE)
-            setHintTextColor(CapriHudPalette.mutedText)
-            textSize = 14f
-            maxLines = 2
-            background = rounded(CapriHudPalette.deepPanel, CapriHudPalette.greenBorder, 2)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-        }
-        composer.addView(draftInput, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val local = actionButton("LOCAL", CapriHudPalette.greenDeep) {
-            val text = draftInput.text.toString().trim()
-            if (text.isNotEmpty()) onLocalSend?.invoke(text)
-        }
-        composer.addView(local, LinearLayout.LayoutParams(dp(58), dp(48)).apply { leftMargin = dp(6) })
-        val remote = actionButton("HORDE", CapriHudPalette.redBorder) {
-            val text = draftInput.text.toString().trim()
-            if (text.isNotEmpty()) onRemoteSend?.invoke(text)
-        }
-        composer.addView(remote, LinearLayout.LayoutParams(dp(62), dp(48)).apply { leftMargin = dp(6) })
-        page.addView(composer, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(10) })
-
-        addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    private fun runJs(script: String) {
+        if (!::webView.isInitialized) return
+        webView.post { webView.evaluateJavascript(script, null) }
     }
 
     private fun buildStatusWindow() {
