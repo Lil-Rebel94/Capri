@@ -12,6 +12,12 @@ class CapriVocalCommandTest {
             CapriVocalCommand.parse("Please moan for me!"))
         assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.MOAN),
             CapriVocalCommand.parse("let me hear you moan"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.MOAN),
+            CapriVocalCommand.parse("can you moan?"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.MOAN),
+            CapriVocalCommand.parse("make a moaning sound"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.MOAN),
+            CapriVocalCommand.parse("do a moan"))
     }
 
     @Test fun recognizesSingingRequestsAndOptionalDirection() {
@@ -29,6 +35,19 @@ class CapriVocalCommandTest {
             CapriVocalCommand.parse("sing me Blue Moon"))
         assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING, "Blue Moon"),
             CapriVocalCommand.parse("can you sing Blue Moon?"))
+    }
+
+    @Test fun recognizesImmediateStopRequests() {
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
+            CapriVocalCommand.parse("stop"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
+            CapriVocalCommand.parse("stop singing"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
+            CapriVocalCommand.parse("stop moaning"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
+            CapriVocalCommand.parse("stop talking"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
+            CapriVocalCommand.parse("cancel voice"))
     }
 
     @Test fun ignoresOrdinaryConversationAndNegatedRequests() {
