@@ -16,6 +16,8 @@ import android.view.WindowManager
  * display explicitly advertises a 120Hz mode at its current pixel dimensions.
  * Otherwise the system-selected mode is left alone (60Hz on Raven's S10 5G).
  */
+data class CapriDisplayMode(val width: Int, val height: Int, val refreshHz: Float, val modeId: Int)
+
 data class CapriDisplayProfile(
     val designWidth: Int = DESIGN_WIDTH,
     val designHeight: Int = DESIGN_HEIGHT,
@@ -33,6 +35,15 @@ data class CapriDisplayProfile(
         const val DESIGN_WIDTH = 2160
         const val DESIGN_HEIGHT = 3840
 
+        internal fun choose120Mode(
+            currentWidth: Int,
+            currentHeight: Int,
+            modes: List<CapriDisplayMode>
+        ): CapriDisplayMode? = modes
+            .filter { it.width == currentWidth && it.height == currentHeight }
+            .filter { it.refreshHz >= 119f }
+            .maxByOrNull { it.refreshHz }
+
         fun apply(activity: Activity): CapriDisplayProfile {
             val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 activity.display
@@ -47,10 +58,13 @@ data class CapriDisplayProfile(
             var requested: Int? = null
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && display != null) {
-                val supported120 = display.supportedModes
-                    .filter { it.physicalWidth == width && it.physicalHeight == height }
-                    .filter { it.refreshRate >= 119f }
-                    .maxByOrNull { it.refreshRate }
+                val supported120 = choose120Mode(
+                    width,
+                    height,
+                    display.supportedModes.map {
+                        CapriDisplayMode(it.physicalWidth, it.physicalHeight, it.refreshRate, it.modeId)
+                    }
+                )
 
                 if (supported120 != null) {
                     val attributes = activity.window.attributes
@@ -60,7 +74,7 @@ data class CapriDisplayProfile(
                 }
             }
 
-            val refreshed = if (requested != null) 120f else current?.refreshRate ?: 60f
+            val refreshed = current?.refreshRate ?: 60f
             return CapriDisplayProfile(
                 physicalWidth = width,
                 physicalHeight = height,
