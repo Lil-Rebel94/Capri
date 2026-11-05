@@ -48,8 +48,6 @@ class CapriPersonalityTest {
         assertTrue(natural.contains("fucking fun"))
         assertTrue(natural.contains("JUDGMENT AND TRUST"))
     }
-}
-
 
     @Test fun gatewayBaseAddressBuildsAllRoutes() {
         val endpoint = "https://brain.example"
