@@ -246,3 +246,14 @@ or identifying context. A user confirmation is required for every request.
 Requests queue asynchronously and may time out when no compatible worker is
 available. No live provider request, test, build, deployment, or device install
 has been performed by this source change.
+
+## Private vocal performance proxy
+
+The gateway exposes owner-authenticated routes for the separately hosted vocal engine:
+
+- POST /v1/vocal/moan returns a WAV from the private non-verbal vocalization pipeline.
+- POST /v1/vocal/sing/convert accepts a WAV singing source and returns a voice-converted WAV.
+
+Configure CAPRI_VOCAL_ENGINE_URL and CAPRI_VOCAL_ENGINE_TOKEN in the private server environment. The gateway requires HTTPS to the engine and forwards the separate engine token server-to-server. The Android app never receives that engine token. Vocal source uploads are limited to 30 MiB; ordinary chat requests retain the 1 MiB body limit.
+
+These endpoints do not use AI Horde or any public inference provider. The engine is optional and returns a clear unavailable response until its private GPU runtime, Seed-VC weights, SoundGen, and a local speaker-53 reference are installed. The moan route is experimental until the converted output passes listening evaluation. The singing route currently converts an existing sung WAV; lyrics-to-song generation is not yet connected.
