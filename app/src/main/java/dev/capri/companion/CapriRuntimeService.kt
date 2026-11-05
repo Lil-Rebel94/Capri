@@ -39,7 +39,6 @@ class CapriRuntimeService : Service() {
     private val vocalPerformanceExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Capri-Background-Vocal").apply { isDaemon = true }
     }
-    private val vocalRequestGeneration = AtomicLong(0L)
     private val fillerScheduler = Executors.newSingleThreadScheduledExecutor { task ->
         Thread(task, "Capri-Conversation-Filler").apply { isDaemon = true }
     }
@@ -58,7 +57,7 @@ class CapriRuntimeService : Service() {
             // A spoken STOP must pre-empt an in-flight vocal request immediately,
             // rather than waiting behind its network call on the conversation queue.
             if (CapriVocalCommand.parse(command)?.kind == CapriVocalCommand.Kind.STOP) {
-                vocalRequestGeneration.incrementAndGet()
+                CapriVocalRequestGate.cancel()
                 CapriSpeechOutput.stop()
             }
             conversationExecutor.execute { handleBackgroundVoiceCommand(command) }
@@ -211,7 +210,7 @@ class CapriRuntimeService : Service() {
         // A direct one-shot request works at any libido setting and never changes that setting.
         CapriVocalCommand.parse(command)?.let { request ->
             if (request.kind == CapriVocalCommand.Kind.STOP) {
-                vocalRequestGeneration.incrementAndGet()
+                CapriVocalRequestGate.cancel()
                 CapriSpeechOutput.stop()
                 sendBroadcast(
                     Intent(ACTION_VOICE_REPLY).setPackage(packageName)
@@ -228,16 +227,16 @@ class CapriRuntimeService : Service() {
                     return
                 }
                 CapriSpeechOutput.stop()
-                val requestId = vocalRequestGeneration.incrementAndGet()
+                val requestId = CapriVocalRequestGate.begin()
                 vocalPerformanceExecutor.execute {
                     val result = CapriVocalPerformanceClient.requestMoan(saved.endpoint, saved.token)
-                    if (vocalRequestGeneration.get() != requestId) return@execute
+                    if (!CapriVocalRequestGate.isCurrent(requestId)) return@execute
                     result.fold(
                         { wav ->
-                            if (vocalRequestGeneration.get() != requestId) return@fold
+                            if (!CapriVocalRequestGate.isCurrent(requestId)) return@fold
                             CapriVocalPlayback.play(applicationContext, wav,
                                 onError = { message ->
-                                    if (vocalRequestGeneration.get() == requestId) {
+                                    if (CapriVocalRequestGate.isCurrent(requestId)) {
                                         speakReply(message)
                                         sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
                                             .putExtra(EXTRA_VOICE_REPLY, message))
@@ -247,7 +246,7 @@ class CapriRuntimeService : Service() {
                                 .putExtra(EXTRA_VOICE_REPLY, "Capri is performing."))
                         },
                         { error ->
-                            if (vocalRequestGeneration.get() == requestId) {
+                            if (CapriVocalRequestGate.isCurrent(requestId)) {
                                 val message = error.message ?: "Capri's private vocal engine is unavailable."
                                 speakReply(message)
                                 sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
@@ -617,7 +616,7 @@ class CapriRuntimeService : Service() {
         workerControlFuture?.cancel(false)
         localInference.cancelGeneration()
         localInference.unloadModel()
-        vocalRequestGeneration.incrementAndGet()
+        CapriVocalRequestGate.cancel()
         conversationExecutor.shutdownNow()
         vocalPerformanceExecutor.shutdownNow()
         fillerScheduler.shutdownNow()
