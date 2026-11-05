@@ -195,6 +195,26 @@ class CapriRuntimeService : Service() {
      * Only an already owner-approved local model is eligible; there is no remote fallback.
      */
     private fun handleBackgroundVoiceCommand(command: String) {
+        // Vocal-performance requests are explicit actions, not ordinary chat prompts.
+        // Route them before model inference so a language model cannot claim to sing
+        // or produce a non-verbal vocalization that the audio engine cannot render yet.
+        CapriVocalCommand.parse(command)?.let { request ->
+            val reply = when (request.kind) {
+                CapriVocalCommand.Kind.MOAN ->
+                    "I heard you. My non-verbal vocal performance engine is still being built."
+                CapriVocalCommand.Kind.SING -> {
+                    val requested = request.direction.takeIf { it.isNotBlank() }?.let { " for $it" }.orEmpty()
+                    "I heard you$request ed. My own-voice singing engine is still being built."
+                        .replace("$request ed", requested)
+                }
+            }
+            speakReply(reply)
+            sendBroadcast(
+                Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                    .putExtra(EXTRA_VOICE_REPLY, reply)
+            )
+            return
+        }
         // If inference takes longer than a natural conversational pause, let Capri
         // acknowledge the wait in her own voice. A completed answer cancels this;
         // if the acknowledgement has already started, the final reply flushes it.
