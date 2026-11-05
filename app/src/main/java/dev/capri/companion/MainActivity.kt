@@ -1080,6 +1080,7 @@ class MainActivity : Activity() {
         homeScreen.onManageModel = { showModelManagerDialog() }
         homeScreen.onManageConnections = { showConnectionsDialog() }
         homeScreen.onManageVoice = { showVoicePackManagerDialog() }
+        homeScreen.onVoiceInput = { startVoiceInput() }
         setContentView(homeScreen)
         showMode(selectedMode)
         showProfanityStyle(selectedProfanityStyle)
