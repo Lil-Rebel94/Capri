@@ -77,7 +77,10 @@ function setRelicLevel(level){
  const selected=Math.max(1,Math.min(5,Number(level)||1));
  document.querySelectorAll('.level').forEach((el,i)=>el.classList.toggle('active',i+1===selected));
  const styles={1:'NORMAL',2:'NORMAL',3:'MAID',4:'CAT',5:'NSFW'};
+ const files={NORMAL:'capri-home-preview-2160.svg',MAID:'capri-home-preview-2160-maid.svg',CAT:'capri-home-preview-2160-cat.svg',NSFW:'capri-home-preview-2160-nsfw.svg'};
  document.body.dataset.avatarStyle=styles[selected];
+ const art=document.getElementById('art');
+ if(art.dataset.avatarStyle!==styles[selected]){art.dataset.avatarStyle=styles[selected];art.src=files[styles[selected]];}
  document.getElementById('voiceQuick').setAttribute('aria-label','Open Capri voice settings. Current Relic level '+selected);
 }
 let powerOn=false;
