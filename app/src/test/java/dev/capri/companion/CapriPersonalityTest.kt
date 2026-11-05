@@ -76,10 +76,10 @@ class CapriPersonalityTest {
 
 
     @Test fun systemPromptIncludesCyberpunkVoiceAndContextualLibidoInitiative() {
-        val prompt = CapriSystemPrompt.build()
+        val prompt = CapriSystemPrompt.build(libidoLevel = 5)
         assertTrue(prompt.contains("choom/choomba/choombatta"))
         assertTrue(prompt.contains("preem"))
-        assertTrue(prompt.contains("At level 5"))
+        assertTrue(prompt.contains("roughly half"))
         assertTrue(prompt.contains("Libido is not consent"))
         assertTrue(prompt.contains("separate owner enablement"))
     }
