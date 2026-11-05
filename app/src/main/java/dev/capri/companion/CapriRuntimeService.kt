@@ -226,8 +226,8 @@ class CapriRuntimeService : Service() {
                         .putExtra(EXTRA_VOICE_REPLY, "Private vocal engine is not configured."))
                     return
                 }
-                CapriSpeechOutput.stop()
                 val requestId = CapriVocalRequestGate.begin()
+                CapriSpeechOutput.stop()
                 vocalPerformanceExecutor.execute {
                     val result = CapriVocalPerformanceClient.requestMoan(saved.endpoint, saved.token)
                     if (!CapriVocalRequestGate.isCurrent(requestId)) return@execute
