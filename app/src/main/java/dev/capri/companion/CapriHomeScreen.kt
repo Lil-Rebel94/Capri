@@ -17,6 +17,26 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
+
+/** Exact green/red color family sampled from the owner-approved 2160p HUD SVG. */
+private object CapriHudPalette {
+    val background = Color.parseColor("#020504")
+    val deepBackground = Color.parseColor("#010302")
+    val panel = Color.parseColor("#07120f")
+    val deepPanel = Color.parseColor("#050b09")
+    val redPanel = Color.parseColor("#100609")
+    val green = Color.parseColor("#24e879")
+    val greenBright = Color.parseColor("#42ff9a")
+    val greenDeep = Color.parseColor("#087c49")
+    val greenBorder = Color.parseColor("#1e7046")
+    val red = Color.parseColor("#ff7189")
+    val redBright = Color.parseColor("#ff456b")
+    val redBorder = Color.parseColor("#9d183e")
+    val paleText = Color.parseColor("#d5ffe4")
+    val softText = Color.parseColor("#c7d8cd")
+    val mutedText = Color.parseColor("#6d9c7c")
+}
+
 enum class CapriAvatarPresence { IDLE, LISTENING, THINKING, SPEAKING, REACTING }
 
 interface CapriAvatarSurface {
@@ -52,7 +72,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private var selectedLibido = 1
 
     init {
-        setBackgroundColor(Color.rgb(5, 10, 20))
+        setBackgroundColor(CapriHudPalette.background)
         buildHome()
         buildStatusWindow()
         popupOverlay.visibility = View.GONE
@@ -67,11 +87,11 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         libidoButtons.forEachIndexed { index, view ->
             val selected = index + 1 == selectedLibido
             view.background = rounded(
-                if (selected) Color.rgb(36, 105, 143) else Color.rgb(15, 27, 43),
-                if (selected) Color.rgb(113, 222, 255) else Color.rgb(44, 66, 91),
+                if (selected) CapriHudPalette.green else CapriHudPalette.panel,
+                if (selected) CapriHudPalette.greenBright else CapriHudPalette.greenBorder,
                 2
             )
-            view.setTextColor(if (selected) Color.WHITE else Color.rgb(155, 177, 197))
+            view.setTextColor(if (selected) Color.WHITE else CapriHudPalette.softText)
             view.alpha = if (selected) 1f else 0.78f
         }
         libidoDescription.text = when (selectedLibido) {
@@ -89,7 +109,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     fun setPowerState(isOn: Boolean) {
         poweredOn = isOn
-        powerButton.setTextColor(if (isOn) Color.rgb(255, 142, 177) else Color.rgb(125, 220, 255))
+        powerButton.setTextColor(if (isOn) CapriHudPalette.red else CapriHudPalette.greenBright)
         powerButton.contentDescription = if (isOn) "Power off Capri" else "Power on Capri"
     }
 
@@ -152,14 +172,14 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             text = "SOUL CHIP"
             textSize = 15f
             letterSpacing = 0.24f
-            setTextColor(Color.rgb(154, 226, 255))
+            setTextColor(CapriHudPalette.paleText)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
         header.addView(soulChip, LinearLayout.LayoutParams(0, dp(42), 1f))
         val chipLight = TextView(context).apply {
             text = "●"
             textSize = 18f
-            setTextColor(Color.rgb(104, 224, 255))
+            setTextColor(CapriHudPalette.greenBright)
             gravity = Gravity.CENTER
         }
         header.addView(chipLight, LinearLayout.LayoutParams(dp(34), dp(42)))
@@ -167,7 +187,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             text = "⏻"
             textSize = 24f
             gravity = Gravity.CENTER
-            background = rounded(Color.rgb(24, 17, 31), Color.rgb(100, 51, 83), 2)
+            background = rounded(CapriHudPalette.redPanel, CapriHudPalette.redBorder, 2)
             setOnClickListener { onPowerToggle?.invoke(poweredOn) }
         }
         header.addView(powerButton, LinearLayout.LayoutParams(dp(44), dp(42)).apply {
@@ -176,7 +196,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         page.addView(header)
 
         val avatarArea = FrameLayout(context).apply {
-            background = rounded(Color.rgb(7, 16, 29), Color.rgb(24, 66, 91), 3)
+            background = rounded(CapriHudPalette.background, CapriHudPalette.greenBorder, 3)
         }
         avatarArea.addView(
             avatarHost,
@@ -186,7 +206,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             )
         )
         val secondary = FrameLayout(context).apply {
-            background = rounded(Color.rgb(13, 29, 46), Color.rgb(108, 76, 132), 2)
+            background = rounded(CapriHudPalette.panel, CapriHudPalette.redBorder, 2)
             elevation = dp(8).toFloat()
             setOnClickListener { openStatusWindow() }
             contentDescription = "Open status and connections window"
@@ -195,7 +215,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(28, 57, 80), Color.rgb(83, 49, 90), Color.rgb(12, 24, 39))
+                intArrayOf(CapriHudPalette.deepPanel, CapriHudPalette.redPanel, CapriHudPalette.deepBackground)
             ).apply { cornerRadius = dp(8).toFloat() }
         }
         secondary.addView(
@@ -227,7 +247,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             maxLines = 3
             setTextColor(Color.WHITE)
             setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = rounded(0xCC0A1726.toInt(), Color.rgb(47, 105, 137), 1)
+            background = rounded(0xCC0A1726.toInt(), CapriHudPalette.greenBorder, 1)
             visibility = View.GONE
         }
         avatarArea.addView(
@@ -255,7 +275,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             textSize = 12f
             letterSpacing = 0.22f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(255, 160, 196))
+            setTextColor(CapriHudPalette.red)
         }
         page.addView(libidoHeader)
         val levels = LinearLayout(context).apply {
@@ -279,7 +299,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(8) })
         libidoDescription.textSize = 11f
-        libidoDescription.setTextColor(Color.rgb(179, 199, 218))
+        libidoDescription.setTextColor(CapriHudPalette.paleText)
         page.addView(libidoDescription, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(26)
         ).apply { topMargin = dp(5) })
@@ -292,19 +312,19 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         draftInput.apply {
             hint = "Say something to Capri…"
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.rgb(111, 133, 155))
+            setHintTextColor(CapriHudPalette.mutedText)
             textSize = 14f
             maxLines = 2
-            background = rounded(Color.rgb(13, 23, 38), Color.rgb(43, 70, 95), 2)
+            background = rounded(CapriHudPalette.deepPanel, CapriHudPalette.greenBorder, 2)
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         composer.addView(draftInput, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val local = actionButton("LOCAL", Color.rgb(28, 99, 115)) {
+        val local = actionButton("LOCAL", CapriHudPalette.greenDeep) {
             val text = draftInput.text.toString().trim()
             if (text.isNotEmpty()) onLocalSend?.invoke(text)
         }
         composer.addView(local, LinearLayout.LayoutParams(dp(58), dp(48)).apply { leftMargin = dp(6) })
-        val remote = actionButton("HORDE", Color.rgb(91, 48, 100)) {
+        val remote = actionButton("HORDE", CapriHudPalette.redBorder) {
             val text = draftInput.text.toString().trim()
             if (text.isNotEmpty()) onRemoteSend?.invoke(text)
         }
@@ -325,7 +345,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(18))
-            background = rounded(Color.rgb(10, 20, 34), Color.rgb(81, 144, 177), 3)
+            background = rounded(CapriHudPalette.panel, CapriHudPalette.green, 3)
             elevation = dp(16).toFloat()
         }
         val titleRow = LinearLayout(context).apply {
@@ -337,7 +357,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             textSize = 15f
             letterSpacing = 0.12f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(160, 228, 255))
+            setTextColor(CapriHudPalette.paleText)
         }
         titleRow.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
         val close = TextView(context).apply {
@@ -357,18 +377,18 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             gravity = Gravity.CENTER
         }
         actions.addView(
-            actionButton("MODEL", Color.rgb(28, 99, 115)) { onManageModel?.invoke() },
+            actionButton("MODEL", CapriHudPalette.greenDeep) { onManageModel?.invoke() },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) }
         )
         actions.addView(
-            actionButton("LINKS", Color.rgb(91, 48, 100)) { onManageConnections?.invoke() },
+            actionButton("LINKS", CapriHudPalette.redBorder) { onManageConnections?.invoke() },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) }
         )
         panel.addView(actions, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
         ).apply { topMargin = dp(14) })
         panel.addView(
-            actionButton("VOICE", Color.rgb(139, 55, 75)) { onManageVoice?.invoke() },
+            actionButton("VOICE", CapriHudPalette.redBorder) { onManageVoice?.invoke() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
                 .apply { topMargin = dp(8) }
         )
@@ -394,7 +414,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             textSize = 11f
             letterSpacing = 0.2f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(255, 156, 197))
+            setTextColor(CapriHudPalette.red)
             setPadding(0, dp(12), 0, dp(7))
         }
         parent.addView(label)
@@ -413,7 +433,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             val key = TextView(context).apply {
                 text = name
                 textSize = 12f
-                setTextColor(Color.rgb(147, 177, 201))
+                setTextColor(CapriHudPalette.softText)
             }
             row.addView(key, LinearLayout.LayoutParams(dp(112), ViewGroup.LayoutParams.WRAP_CONTENT))
             val detail = TextView(context).apply {
@@ -434,7 +454,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            background = rounded(color, Color.rgb(80, 139, 171), 2)
+            background = rounded(color, CapriHudPalette.greenBorder, 2)
             setOnClickListener { action() }
         }
 
@@ -460,10 +480,10 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
     init {
         background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(8, 19, 34), Color.rgb(23, 32, 57), Color.rgb(55, 31, 62))
+            intArrayOf(CapriHudPalette.background, CapriHudPalette.deepPanel, CapriHudPalette.redPanel)
         ).apply {
             cornerRadius = (12 * resources.displayMetrics.density)
-            setStroke((1 * resources.displayMetrics.density).toInt(), Color.rgb(52, 114, 146))
+            setStroke((1 * resources.displayMetrics.density).toInt(), CapriHudPalette.greenBorder)
         }
         placeholder = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -473,7 +493,7 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
             text = "◉"
             textSize = 86f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(112, 213, 255))
+            setTextColor(CapriHudPalette.greenBright)
         }
         placeholder.addView(halo, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         name = TextView(context).apply {
@@ -490,7 +510,7 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
             textSize = 10f
             letterSpacing = 0.14f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(151, 192, 216))
+            setTextColor(CapriHudPalette.softText)
         }
         placeholder.addView(stateText, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(38)))
         addView(placeholder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -541,14 +561,14 @@ class CapriAvatarHostView(context: Context) : FrameLayout(context) {
             CapriAvatarPresence.REACTING -> "EMOTIONAL REACTION"
         }
         halo.setTextColor(when (presence) {
-            CapriAvatarPresence.IDLE -> Color.rgb(112, 213, 255)
-            CapriAvatarPresence.LISTENING -> Color.rgb(120, 255, 220)
-            CapriAvatarPresence.THINKING -> Color.rgb(255, 207, 120)
-            CapriAvatarPresence.SPEAKING -> Color.rgb(255, 164, 207)
-            CapriAvatarPresence.REACTING -> Color.rgb(206, 156, 255)
+            CapriAvatarPresence.IDLE -> CapriHudPalette.greenBright
+            CapriAvatarPresence.LISTENING -> CapriHudPalette.greenBright
+            CapriAvatarPresence.THINKING -> CapriHudPalette.red
+            CapriAvatarPresence.SPEAKING -> CapriHudPalette.red
+            CapriAvatarPresence.REACTING -> CapriHudPalette.redBright
         })
         name.setTextColor(
-            if (presence == CapriAvatarPresence.SPEAKING) Color.rgb(255, 164, 207)
+            if (presence == CapriAvatarPresence.SPEAKING) CapriHudPalette.red
             else Color.WHITE
         )
     }
