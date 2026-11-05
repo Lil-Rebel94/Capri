@@ -7,6 +7,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "dev.capri.companion"
+        manifestPlaceholders["appLabel"] = "Capri"
         minSdk = 28
         targetSdk = 35
         versionCode = 1
@@ -17,6 +18,15 @@ android {
             cmake {
                 cppFlags += "-std=c++17"
             }
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            // Keep the already-installed first prototype intact. Preview builds
+            // install side-by-side, while the cached debug key keeps later previews
+            // updateable without uninstalling or losing app-private data.
+            applicationIdSuffix = ".preview"
+            manifestPlaceholders["appLabel"] = "Capri Preview"
         }
     }
     compileOptions {
