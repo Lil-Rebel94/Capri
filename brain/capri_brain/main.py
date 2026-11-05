@@ -15,8 +15,8 @@ import re
 from typing import Any, Literal
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -1476,3 +1476,15 @@ async def review_improvement_proposal(
     if proposal is None:
         raise HTTPException(status_code=404, detail="Improvement proposal not found.")
     return proposal
+
+
+# Private vocal engine proxy. Voice samples and audio stay on the owner's
+# self-hosted engine; this route never forwards audio to AI Horde or a model API.
+def _vocal_engine_settings() -> tuple[str, str]:
+    base = os.getenv("CAPRI_VOCAL_ENGINE_URL", "").strip().rstrip("/")
+    token = os.getenv("CAPRI_VOCAL_ENGINE_TOKEN", "").strip()
+    if not base or not token:
+        raise HTTPException(status_code=503, detail="The private vocal engine is not configured.")
+    if not base.startswith("https://"):
+        raise HTTPException(status_code=503, detail="The private vocal engine must use HTTPS.")
+    return base, token
