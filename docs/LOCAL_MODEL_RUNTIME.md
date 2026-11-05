@@ -1,6 +1,6 @@
 # Capri Local Model Runtime and NSFW Acceptance Plan
 
-**Status:** Pinned llama.cpp source is wired through CMake FetchContent; JNI CPU model load/unload and synchronous local generation/cancellation plus an offline chat UI are implemented in source. Nothing has been compiled, tested, or device-verified.
+**Status (2026-11-05):** Pinned llama.cpp source, JNI CPU model load/unload/generation/cancellation, GGUF import/review, and the separate offline chat path are integrated. The Android debug APK and native CMake target compile successfully in GitHub Actions, and the Kotlin test suite passes. No GGUF weights have been imported or run; local inference, audio behavior, memory pressure, and thermal performance have not been tested on the S10.
 **Owner decision (2026-11-03):** Local/offline chat must support lawful, consensual adult NSFW fiction. This is a hard requirement.
 
 ## Runtime
@@ -109,16 +109,16 @@ Initial profile is only a hypothesis: Gemmasutra Mini 2B v1 ARM Q4_0 (approximat
 
 ## Implementation truth
 
-- llama.cpp core: pinned to commit `8642541b255bfb5dc39cd351a178be09013a55d6` and wired into the Android NDK CMake build; not compiled.
-- JNI/native source: CPU model load/unload, chat-template formatting, token generation, and cancellation are authored; not compiled or verified.
-- GGUF import, bounded metadata inspection, SHA-256 catalogue, and owner review/revocation are source-wired; not tested.
+- llama.cpp core: pinned to commit `8642541b255bfb5dc39cd351a178be09013a55d6`, wired into Android NDK CMake, and compiled successfully as part of the 2026-11-05 CI debug build; device execution remains unverified.
+- JNI/native source: CPU model load/unload, chat-template formatting, token generation, and cancellation compile in CI; native runtime behavior has not been exercised on a phone.
+- GGUF import, bounded metadata inspection, SHA-256 catalogue, and owner review/revocation are source-wired and covered by Kotlin tests; an actual model import/load has not been device-tested.
 - Local NSFW roleplay candidate selected: Gemmasutra Mini 2B v1 ARM Q4_0 (selection is provisional pending license review and device evaluation).
 - Local NSFW model performance and content acceptance verified: not yet.
-- Offline local chat UI and no-fallback routing are source-wired; not built or tested.
+- Offline local chat UI and no-fallback routing are included in the successful CI build; local inference has not been tested with real weights.
 - Local and AI Horde routes are separate; no automatic fallback is implemented.
 - S10 performance/thermal validation: not performed.
 
-The local runtime and offline chat are now source-integrated, but remain unbuilt and untested. Do not report local NSFW chat as operational until a controlled build succeeds and a candidate passes the acceptance gate.
+The local runtime and offline chat now pass the Android CI build, but no model has been imported or executed. Do not report local NSFW chat as operational until a model passes license review, loads on the intended hardware, and passes the acceptance gate.
 
 
 ## Android privacy boundary — current source state
@@ -142,7 +142,7 @@ slot. There is no automatic fallback. This route wiring is source-level only:
 no deployed gateway, approved model, live AI Horde inference, or end-to-end
 request has been verified.
 
-The Android Gradle module now wires `externalNativeBuild` to the pinned llama.cpp core. The JNI layer supports CPU model load/unload, chat-template formatting, token generation, and cancellation. The offline chat UI is source-wired and keeps its route separate from AI Horde. The custom NDK build path has not been compiled or verified.
+The Android Gradle module now wires `externalNativeBuild` to the pinned llama.cpp core. The JNI layer supports CPU model load/unload, chat-template formatting, token generation, and cancellation. The offline chat UI is source-wired and keeps its route separate from AI Horde. The custom NDK build path compiled successfully in the 2026-11-05 Android CI build; device execution remains unverified.
 
 ## Minimum adult-fiction evaluation set
 
@@ -221,16 +221,16 @@ Model admission must use live Android memory telemetry rather than a hard-coded
 assumption that all 16 GB are equally fast or available.
 
 
-## Local-first architecture decision (owner-confirmed, 2026-11-03)
+## Hybrid server-assisted architecture decision (owner-confirmed 2026-10-30; reaffirmed 2026-11-04)
 
-Capri's target operating model is **local-first with optional remote assistance**.
-A validated on-device model should handle ordinary conversation, private
-roleplay, reasoning, and local memory without a server. AI Horde is an optional
-remote provider for explicitly approved public-context tasks; it is not needed
-for local chat, memory, or routine operation. No automatic local-to-remote
-fallback is allowed.
+Capri's target is **hybrid and server-assisted, with local private/offline capability**.
+The Android phone is her primary interface and endpoint. AI Horde is the selected
+remote provider for explicitly approved public, non-sensitive requests. Private
+conversation and adult roleplay use the owner-approved local GGUF model; local
+chat and memory remain available offline. These are separate routes: no silent
+local-to-Horde or Horde-to-local fallback is allowed.
 
-The Android chat screen now has separate local-offline and AI Horde paths. Local chat requires an owner-approved model loaded in the native runtime; its messages are processed on-device and are not sent to AI Horde. Remote chat remains a separate, clearly labeled path: the owner must freshly confirm that the current conversation is public and non-sensitive for each request. The remote payload must not contain `capri_memory` or saved local notes. Conversation messages are still included, so the owner must review the conversation itself before confirming. Consent is one-request only and defaults off.
+The Android chat screen has separate local and AI Horde paths. Local chat requires an owner-approved model loaded in the native runtime; its messages are processed on-device and are not sent to AI Horde. Remote chat is a separate, clearly labeled path: the owner must freshly confirm that the current conversation is public and non-sensitive for each request. The remote payload must not contain `capri_memory`, saved local notes, or the encrypted internal-state record. Conversation messages are still included, so the owner must review the conversation itself before confirming. Consent is one-request only and defaults off.
 The optional conversation-starter request is also context-free: it sends a generic prompt only, not recent chat history or saved memory.
 
 Local learning means retaining and organizing explicitly permitted local

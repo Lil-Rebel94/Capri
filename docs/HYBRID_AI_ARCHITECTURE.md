@@ -2,8 +2,8 @@
 
 **Status:** Authoritative intended architecture and implementation audit  
 **Applies to:** Android endpoint, Capri Brain Gateway, future presence hub, and authorized worker devices  
-**Last source inspection:** 2026-10-29  
-**Repository branch inspected:** `nova/initial-android-scaffold`
+**Last source inspection:** 2026-11-05  
+**Repository branch inspected:** `raven/owner-consent-workflow`
 
 ## 1. Product architecture decision
 
@@ -45,17 +45,17 @@ Offline mode must never pretend that a remote action, model inference, device co
 
 **Local model decision:** Capri's first on-device inference path is planned around llama.cpp + GGUF embedded in the Android app through NDK/JNI. Local lawful, consensual adult NSFW fiction is a hard acceptance requirement. The provisional first hardware candidate is Gemmasutra Mini 2B v1 ARM Q4_0; it has not been installed, evaluated, or tested on the S10. AI Horde remains a separate remote provider for explicitly public requests; it is not an automatic fallback for private local requests. See [LOCAL_MODEL_RUNTIME.md](LOCAL_MODEL_RUNTIME.md).
 
-**Current truth:** The app already has local UI, explicit local notes, local preference storage, Android TTS, and device discovery code. However, chat currently requires an HTTPS gateway URL and session token; a failed request displays an error. There is no embedded local inference runtime, no offline LLM fallback, no durable chat transcript, and no implemented offline request queue. See [LOCAL_MODEL_RUNTIME.md](LOCAL_MODEL_RUNTIME.md) for the staged implementation decision and device safeguards.
+**Current truth:** The app has a distinct local GGUF chat path and a separate AI Horde route. The llama.cpp/JNI runtime is wired into CMake and compiled successfully in the 2026-11-05 Android CI debug build. No model weights have been imported or executed, and the S10 has not been tested. AI Horde still requires a live deployed gateway, approved model, and fresh one-request public-context confirmation. Local chat history is encrypted in app-private storage; a first encrypted local-only internal-state engine now contributes compact continuity context to local prompts. There is no automatic fallback between routes or implemented offline request queue. See [LOCAL_MODEL_RUNTIME.md](LOCAL_MODEL_RUNTIME.md) for the staged implementation decision and device safeguards.
 
 ## 3. Workload placement
 
 | Workload | Intended primary location | Current implementation truth |
 |---|---|---|
-| Main language-model inference | Local llama.cpp GGUF for private/offline requests; optional AI Horde for owner-approved public requests | Android chat is source-wired to the dedicated AI Horde route with model-ID input and one-request public confirmation; live inference unverified. Local runtime planned, not implemented |
+| Main language-model inference | Hybrid: local llama.cpp GGUF for private/adult/offline requests; AI Horde for explicitly approved public requests | Both routes are source-integrated and separate; Android CI compiles the native runtime, but no model weights have been run and no live AI Horde inference has been verified |
 | Capri identity/personality prompt | Gateway plus endpoint settings | Server-side prompt and local acting/profanity settings exist; unified cross-device identity sync is not implemented |
 | Chat UI and endpoint interaction | Android phone initially | Implemented in the Android app |
 | Explicit local notes | Android local storage initially | Implemented, bounded to 50 notes |
-| Conversation history | Shared core/session in future; local cache at endpoint | Current chat history is in-memory only, max 40 messages |
+| Conversation history | Local encrypted history at endpoint; optional shared sync only with explicit design/approval | Recent local chat history is encrypted in app-private storage (up to 40 messages); cross-device synchronization is not implemented |
 | Voice output | Local endpoint TTS initially; future selectable voice service | Android installed TTS preview and online reply speech exist; custom voice pipeline not implemented |
 | Speech recognition | Appropriate endpoint or remote service based on privacy/latency | Not implemented in this repository |
 | Avatar rendering | Device with suitable graphics/display | Not implemented |
