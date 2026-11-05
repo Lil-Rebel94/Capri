@@ -74,3 +74,13 @@ class CapriPersonalityTest {
         assertEquals("https://brain.example/v1/status", CapriGatewayUrl.status("  https://brain.example///  "))
     }
 }
+
+
+    @Test fun systemPromptIncludesCyberpunkVoiceAndContextualLibidoInitiative() {
+        val prompt = CapriSystemPrompt.build()
+        assertTrue(prompt.contains("choom/choomba/choombatta"))
+        assertTrue(prompt.contains("preem"))
+        assertTrue(prompt.contains("At level 5"))
+        assertTrue(prompt.contains("never pressure"))
+        assertTrue(prompt.contains("explicit feature enablement"))
+    }
