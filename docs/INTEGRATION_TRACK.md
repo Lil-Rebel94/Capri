@@ -26,7 +26,8 @@ The persistent-internal-state branch is the safest current base because it desce
 - PR #7 contains the persistent internal-state work and has not been verified on an S10.
 - PR #6 contains direct vocal-request routing, cancellation, a private vocal-engine proxy, and a Seed-VC/SoundGen prototype. Its own description explicitly says natural moan synthesis and melodic singing are not complete, and the work is not merged.
 - `raven/vocal-performance-work` has a divergent history relative to the persistent-state baseline. Its README describes a local-first architecture and says llama.cpp is not implemented, contradicting the later owner-confirmed hybrid architecture and the actual JNI source on the integration baseline. Do not merge that branch wholesale.
-- PR #3 and PR #4 contain important identity, authorization, and expiry work. Their changes must be compared against the current baseline before any integration; do not assume that an open PR is already included.
+- `raven/capri-identity-capability-charter` is an ancestor of `raven/owner-consent-workflow`, which is an ancestor of the persistent-state baseline. The identity charter and the owner-consent/background-runtime foundation are therefore already included in this baseline.
+- `raven/fix-expiring-owner-grants` is a separate divergent line of development. Its task-bound authorization ledger and task scheduler are not present in this baseline; their specific expiry protections remain deferred for architectural reconciliation.
 - The default `main` branch currently contains only a minimal README. Do not treat it as the current development baseline.
 
 ## Integration order
