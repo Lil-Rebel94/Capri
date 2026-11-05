@@ -157,6 +157,23 @@ internal object CapriInternalStateEngine {
         )
     }
 
+    fun describe(state: CapriInternalStateSnapshot): String {
+        fun band(value: Double, low: String, middle: String, high: String): String = when {
+            value < 0.34 -> low
+            value > 0.66 -> high
+            else -> middle
+        }
+        val memories = state.memories.takeLast(12).asReversed().joinToString("\n") {
+            "• " + it.summary
+        }.ifBlank { "No compact experience memories have been recorded yet." }
+        return "Mood tone: " + band(state.valence, "subdued", "steady", "upbeat") + "\n" +
+            "Activation: " + band(state.activation, "calm", "alert", "energized") + "\n" +
+            "Relational warmth: " + band(state.connection, "reserved", "familiar", "warm and close") + "\n" +
+            "Curiosity: " + band(state.curiosity, "settled", "curious", "strongly curious") + "\n" +
+            "Energy: " + band(state.energy, "low", "steady", "high") + "\n\n" +
+            "Recent compact memories (not raw transcripts):\n" + memories
+    }
+
     fun promptContext(state: CapriInternalStateSnapshot): String {
         fun band(value: Double, low: String, middle: String, high: String): String = when {
             value < 0.34 -> low

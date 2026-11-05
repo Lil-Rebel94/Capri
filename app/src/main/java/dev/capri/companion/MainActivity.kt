@@ -852,6 +852,10 @@ class MainActivity : Activity() {
                 chatStatus.text = "Saved conversation cleared from this device."
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Review Capri's internal state & memories"
+            setOnClickListener { showInternalStateDialog() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(TextView(this).apply {
             text = "CAPRI TOOLBOX"; textSize = 20f
             setPadding(0, padding, 0, padding / 2)
@@ -2982,6 +2986,42 @@ class MainActivity : Activity() {
                 if (!isFinishing && !isDestroyed) researchResults.text = display
             }
         }.start()
+    }
+
+    private fun showInternalStateDialog() {
+        val state = runCatching { internalStateStore.snapshot() }
+            .getOrDefault(CapriInternalStateSnapshot())
+        AlertDialog.Builder(this)
+            .setTitle("Capri's internal continuity")
+            .setMessage(
+                CapriInternalStateEngine.describe(state) +
+                    "\n\nThis is encrypted, local-only computational state. It is not a transcript or a claim of biological feeling."
+            )
+            .setPositiveButton("Clear compact memories") { _, _ ->
+                val result = runCatching { internalStateStore.clearMemories() }
+                chatStatus.text = if (result.isSuccess) {
+                    "Capri's compact experience memories were cleared. Her current state was preserved."
+                } else {
+                    "Capri's memories could not be cleared."
+                }
+            }
+            .setNeutralButton("Reset all internal state") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Reset Capri's internal state?")
+                    .setMessage("This clears her saved continuity signals and compact experience memories. It does not clear chat history or explicit memory notes.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Reset") { _, _ ->
+                        val result = runCatching { internalStateStore.reset() }
+                        chatStatus.text = if (result.isSuccess) {
+                            "Capri's internal continuity state was reset."
+                        } else {
+                            "Capri's internal state could not be reset."
+                        }
+                    }
+                    .show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun restoreChatHistory() {
