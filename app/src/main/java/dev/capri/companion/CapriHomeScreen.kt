@@ -76,7 +76,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private var poweredOn = false
     private var selectedLibido = 1
     private var conversationText = ""
-    private var draftText = ""
+    @Volatile private var draftText = ""
     private var avatarState = CapriAvatarPresence.IDLE.name
 
     init {
@@ -162,7 +162,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             settings.domStorageEnabled = false
             settings.allowFileAccess = true
             settings.allowContentAccess = false
-            settings.allowFileAccessFromFileURLs = true
+            settings.allowFileAccessFromFileURLs = false
             settings.allowUniversalAccessFromFileURLs = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
