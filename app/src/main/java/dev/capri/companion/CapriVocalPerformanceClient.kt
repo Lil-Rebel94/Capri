@@ -35,24 +35,29 @@ internal object CapriVocalPerformanceClient {
         }
     }
 
-    fun convertSinging(endpoint: String, token: String, wav: ByteArray): Result<ByteArray> = runCatching {
+    fun convertSinging(endpoint: String, token: String, wav: ByteArray, requestId: Long): Result<ByteArray> = runCatching {
+        check(CapriVocalRequestGate.isCurrent(requestId)) { "Vocal request was cancelled." }
         require(isWav(wav)) { "Select a valid WAV singing source." }
         require(wav.size <= MAX_AUDIO_BYTES) { "Singing source exceeds 30 MB." }
         val boundary = "CapriBoundary" + UUID.randomUUID().toString().replace("-", "")
         val connection = open(endpoint, token, "/v1/vocal/sing/convert", "POST")
+        activeRequests[requestId] = connection
         try {
+            check(CapriVocalRequestGate.isCurrent(requestId)) { "Vocal request was cancelled." }
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             DataOutputStream(connection.outputStream).use { output ->
-                output.writeBytes("--$boundary\r\n")
-                output.writeBytes("Content-Disposition: form-data; name=\"audio\"; filename=\"singing.wav\"\r\n")
-                output.writeBytes("Content-Type: audio/wav\r\n\r\n")
+                output.writeBytes("--$boundary\\r\\n")
+                output.writeBytes("Content-Disposition: form-data; name=\\"audio\\"; filename=\\"singing.wav\\"\\r\\n")
+                output.writeBytes("Content-Type: audio/wav\\r\\n\\r\\n")
                 output.write(wav)
-                output.writeBytes("\r\n--$boundary--\r\n")
+                output.writeBytes("\\r\\n--$boundary--\\r\\n")
                 output.flush()
             }
+            check(CapriVocalRequestGate.isCurrent(requestId)) { "Vocal request was cancelled." }
             readWavResponse(connection)
         } finally {
+            activeRequests.remove(requestId, connection)
             connection.disconnect()
         }
     }
