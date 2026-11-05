@@ -1066,6 +1066,10 @@ class MainActivity : Activity() {
         homeScreen = CapriHomeScreen(this)
         currentLibidoLevel = getPreferences(MODE_PRIVATE).getInt(KEY_LIBIDO_LEVEL, 1).coerceIn(1, 5)
         homeScreen.setLibidoLevel(currentLibidoLevel)
+        chatMessages.lastOrNull { it.optString("role") == "assistant" }
+            ?.optString("content")
+            ?.takeIf { it.isNotBlank() }
+            ?.let(homeScreen::setConversationText)
         homeScreen.onLibidoChanged = { level ->
             currentLibidoLevel = level
             getPreferences(MODE_PRIVATE).edit().putInt(KEY_LIBIDO_LEVEL, level).apply()
