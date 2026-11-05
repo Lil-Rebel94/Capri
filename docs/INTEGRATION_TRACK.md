@@ -62,6 +62,7 @@ No GitHub Actions dispatch, PR merge, production deployment, model download, rem
 - Added cancellation for in-flight vocal requests and active audio playback.
 - Connected the authenticated brain-gateway proxy routes for moan and WAV singing conversion, including the multipart dependency and focused proxy tests.
 - Kept the private GPU engine separate from the brain gateway and Android APK.
+- Extracted the approved portrait already embedded in the 2160p HUD sample into a bundled Android asset and connected it to the main avatar viewport and secondary image. The image is local/static with a subtle idle pulse; it is not yet a live 2D/2.5D animated avatar.
 
 ## Current voice limitations
 
