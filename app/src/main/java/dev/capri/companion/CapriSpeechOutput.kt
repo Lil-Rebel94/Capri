@@ -93,11 +93,17 @@ internal object CapriSpeechOutput {
                 if (engine == null) createEngine(app)
                 if (requests.get() != request) return@execute
                 val activeEngine = engine ?: throw IllegalStateException("Capri's original voice is not initialized.")
-                val audio = activeEngine.generate(spoken, CapriVoiceIdentity.SPEAKER_ID, CapriVoiceIdentity.SPEED)
-                if (requests.get() != request) return@execute
-                require(audio.sampleRate in 8_000..MAX_SAMPLE_RATE) { "Kokoro returned an unsupported audio sample rate." }
-                require(audio.samples.isNotEmpty()) { "Capri's voice engine returned no audio." }
-                play(audio.samples, audio.sampleRate, request, onStart)
+                val speechChunks = CapriSpeechChunker.split(spoken)
+                speechChunks.forEachIndexed { index, chunk ->
+                    if (requests.get() != request) return@execute
+                    val audio = activeEngine.generate(chunk, CapriVoiceIdentity.SPEAKER_ID, CapriVoiceIdentity.SPEED)
+                    if (requests.get() != request) return@execute
+                    require(audio.sampleRate in 8_000..MAX_SAMPLE_RATE) { "Kokoro returned an unsupported audio sample rate." }
+                    require(audio.samples.isNotEmpty()) { "Capri's voice engine returned no audio." }
+                    // Synthesize and play one natural phrase at a time. The exact
+                    // canonical speaker is retained; no alternate voice is used.
+                    play(audio.samples, audio.sampleRate, request, if (index == 0) onStart else null)
+                }
                 if (requests.get() == request) {
                     publish(State.READY, "Capri's original local voice is ready.")
                     onDone?.let { callback -> main.post { callback() } }
