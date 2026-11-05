@@ -45,6 +45,8 @@ class CapriVocalCommandTest {
         assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
             CapriVocalCommand.parse("stop moaning"))
         assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
+            CapriVocalCommand.parse("stop talking"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
             CapriVocalCommand.parse("cancel voice"))
     }
 
