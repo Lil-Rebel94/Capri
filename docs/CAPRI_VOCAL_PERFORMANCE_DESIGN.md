@@ -134,3 +134,16 @@ When enabled, Capri may choose to sing an original melody or an owner-approved/p
 Default state is off until the owner explicitly enables it. It never starts during a phone call, while another app owns audio focus, or while the owner is speaking. The feature must not upload private voice references or use copyrighted lyrics without authorization. Capri can compose original lyrics and melodies; any self-chosen song should be original or public-domain unless the owner supplies or licenses the material.
 
 Moans remain request/scene-triggered only; there is no random autonomous moaning.
+
+
+## Implemented private-engine integration (2026-11-05)
+
+The first isolated private vocal-engine source integration is now present on the draft vocal-performance PR:
+
+- The FastAPI service exposes authenticated `/v1/moan` and `/v1/sing/convert` routes. The latter converts an owner-supplied WAV singing performance; it does not compose a song from lyrics.
+- The moan prototype synthesizes a generic non-verbal source with SoundGen and attempts timbre conversion with Seed-VC using a locally generated Kokoro speaker-53 reference. This is experimental and has not passed a listening test; it is not yet an accepted Capri vocal performance.
+- The Android client can request the rendered WAV through the authenticated HTTPS gateway, play it, and cancel playback. No APK has been installed on a phone.
+- The private service reports singing-conversion readiness separately from the SoundGen-dependent moan renderer, so a missing R runtime does not block the independent singing-conversion route.
+- Model checkpoints remain outside Git and must be fetched on the owner-controlled GPU host. The current assistant execution environment cannot fetch the checkpoints or run CUDA inference, so no output has been generated or listened to.
+
+**Acceptance status:** source integration only. Model download, private-host deployment, generated-audio evaluation, and real-device validation remain outstanding. The draft PR has not been merged.
