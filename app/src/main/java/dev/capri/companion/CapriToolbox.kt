@@ -55,9 +55,9 @@ object CapriToolbox {
         ),
         CapriTool(
             "speech_output", "Voice", "Speak replies",
-            "Read Capri's replies aloud using the installed Android text-to-speech engine.",
+            "Read Capri's replies aloud using her local Kokoro speaker pack (speaker 53).",
             CapriToolStatus.AVAILABLE,
-            "Can be stopped by the user at any time."
+            "Requires the original verified voice pack to be imported; playback is local and can be stopped by the user at any time."
         ),
         CapriTool(
             "brain_gateway", "AI brain", "Hosted brain connector",
