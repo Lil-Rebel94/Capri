@@ -51,3 +51,21 @@ The persistent-internal-state branch is the safest current base because it desce
 ## Protected operations
 
 No GitHub Actions dispatch, PR merge, production deployment, model download, remote audio upload, phone installation, permission change, or device-control operation is authorized by this integration branch. Consequential operations remain separate, explicit decisions.
+
+
+## Work completed on this branch
+
+- Created this isolated branch from the persistent-state baseline; existing feature branches and `main` remain untouched.
+- Ported the direct moan/sing/stop parser and added stop-command regression coverage.
+- Wired one-shot moan requests into the foreground chat path and persistent background voice-command path.
+- Added cancellation for in-flight vocal requests and active audio playback.
+- Connected the authenticated brain-gateway proxy routes for moan and WAV singing conversion, including the multipart dependency and focused proxy tests.
+- Kept the private GPU engine separate from the brain gateway and Android APK.
+
+## Current voice limitations
+
+- The private SoundGen/Seed-VC moan pipeline is present as experimental source code, but has not been executed or listening-tested.
+- Singing currently means conversion of an owner-provided WAV performance into the reference voice. Text/title-to-song generation is not implemented.
+- The private service requires an NVIDIA CUDA GPU and a locally generated speaker-53 reference WAV. No reference WAV or model checkpoints are committed.
+- The Android path can request a moan when valid HTTPS gateway credentials and a configured private engine are available. The background service requires explicitly saved encrypted gateway credentials.
+- No APK build, Android unit-test run, Python test run, gateway deployment, GPU inference, or S10 device test has been performed on this branch.
