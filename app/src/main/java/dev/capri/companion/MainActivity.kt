@@ -37,7 +37,7 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity : Activity() {
     private lateinit var homeScreen: CapriHomeScreen
-    private var currentLibidoLevel = 1
+    private var currentLibidoLevel = 1\n    @Volatile private var activityResumed = false\n    private var displayProfile: CapriDisplayProfile? = null
     private var voiceReplyReceiverRegistered = false
     private lateinit var sampleText: TextView
     private lateinit var modeText: TextView
@@ -1053,7 +1053,7 @@ class MainActivity : Activity() {
         memoryHistory = TextView(this).apply { textSize = 15f; setPadding(0, padding, 0, padding) }
         content.addView(memoryHistory)
 
-        homeScreen = CapriHomeScreen(this)
+        displayProfile = CapriDisplayProfile.apply(this)\n        homeScreen = CapriHomeScreen(this)
         currentLibidoLevel = getPreferences(MODE_PRIVATE).getInt(KEY_LIBIDO_LEVEL, 1).coerceIn(1, 5)
         homeScreen.setLibidoLevel(currentLibidoLevel)
         homeScreen.onLibidoChanged = { level ->
@@ -1550,7 +1550,7 @@ class MainActivity : Activity() {
         homeScreen.setStatusItems(listOf(
             "Android runtime" to runtime,
             "Local engine" to local.message,
-            "Libido" to currentLibidoLevel.toString() + " / 5"
+            "Libido" to currentLibidoLevel.toString() + " / 5",\n            "Display" to (displayProfile?.summary ?: "Native display scaling")
         ))
         homeScreen.setConnectionItems(listOf(
             "Local model" to if (local.modelLoaded) "Loaded on device" else "Not loaded",
