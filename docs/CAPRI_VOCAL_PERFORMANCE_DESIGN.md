@@ -51,7 +51,7 @@ A pitch-shifted speech sample may be useful as a research prototype, but it is n
 - Canonical voice identity: source-integrated, device playback not yet verified.
 - Direct moan/sing command recognition: source-integrated with unit tests authored; CI not yet verified.
 - Experimental non-verbal source generation plus Seed-VC voice conversion is implemented in the private CUDA service, but it has not been executed or listening-tested; it is not an accepted Capri moan yet.
-- Same-identity lyrics/score-to-singing synthesis: not implemented. A private WAV singing-conversion endpoint exists, but there is no in-app source picker or connected singing-source generator.
+- Same-identity lyrics/score-to-singing synthesis: not implemented. A private WAV singing-conversion endpoint and foreground in-app source picker are connected, but no lyrics/score-to-song generator is connected.
 - Dedicated UI controls and scene triggers: not implemented; direct text/voice commands are the current entry points.
 - No additional voice model or audio pack has been downloaded.
 - No device installation or microphone/audio testing has been performed.
