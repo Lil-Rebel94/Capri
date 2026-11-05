@@ -143,3 +143,13 @@ def test_capri_has_contextual_cyberpunk_vocabulary_and_level_five_initiative():
     assert "never pressure Raven" in prompt
     assert "Libido is an owner-selected character-state setting" in prompt
     assert "explicitly enabled" in prompt
+
+
+def test_libido_level_five_allows_contextual_initiative_but_lower_levels_do_not():
+    high = build_system_prompt(libido_level=5)
+    low = build_system_prompt(libido_level=2)
+    assert "Current owner-selected level: 5/5" in high
+    assert "may independently initiate adult flirtation" in high
+    assert "never pressure Raven" in high
+    assert "Current owner-selected level: 2/5" in low
+    assert "do not independently steer ordinary conversation into sexual content" in low
