@@ -67,10 +67,12 @@ internal object CapriProposalIntegrity {
         get(key) as? String ?: error("Proposal field '$key' must be a string.")
 
     private fun JSONArray.readStrings(min: Int, max: Int, maxLength: Int): List<String> {
-        require(length() in min..max)
+        val source = this
+        require(source.length() in min..max)
         return buildList {
-            for (index in 0 until length()) {
-                val value = get(index) as? String ?: error("Proposal arrays must contain only strings.")
+            for (index in 0 until source.length()) {
+                val value = source.get(index) as? String
+                    ?: error("Proposal arrays must contain only strings.")
                 require(value.isNotBlank() && value.length <= maxLength)
                 add(value)
             }
