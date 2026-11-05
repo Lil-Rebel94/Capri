@@ -99,3 +99,9 @@ Both performances should be separate optional services behind Capri's voice-perf
 - **Privacy:** no voice reference, generated audio, lyrics, or personal memory is uploaded to third-party inference providers. Self-hosted only unless Raven explicitly approves another route.
 
 No candidate has been installed, downloaded, benchmarked, or accepted yet.
+
+## Command routing now present in source
+
+Direct owner requests are now intercepted in the persistent voice-command path and in both local and remote chat composers. Commands such as "moan", "can you moan?", "make a moaning sound", "sing", and "sing me Blue Moon" do not go to a language model or AI Horde. Capri currently responds in her canonical Kokoro speech voice that the requested performance engine is still being built. This prevents a text model from pretending it has generated the sound.
+
+The one-shot moan request is independent of the persistent libido setting and does not modify that setting. It is available outside an intimate scene. The route does not yet play a moan or song; that requires the dedicated synthesis backends described above.
