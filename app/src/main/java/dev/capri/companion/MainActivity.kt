@@ -1584,8 +1584,8 @@ class MainActivity : Activity() {
                 speakCapriText(message, flush = true, utteranceId = "vocal-engine-unconfigured")
                 return true
             }
-            CapriSpeechOutput.stop()
             val requestId = CapriVocalRequestGate.begin()
+            CapriSpeechOutput.stop()
             chatStatus.text = "Preparing a private vocal performance…"
             homeScreen.setConversationText(chatStatus.text.toString())
             vocalPerformanceExecutor.execute {
