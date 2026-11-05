@@ -209,6 +209,11 @@ class MainActivity : Activity() {
                     }
                 }
             }
+            REQUEST_SINGING_SOURCE -> {
+                if (resultCode != RESULT_OK) return
+                val uri = data?.data ?: return
+                startSingingSourceConversion(uri)
+            }
             REQUEST_IMPORT_GGUF -> {
                 if (resultCode != RESULT_OK) return
                 val uri = data?.data ?: return
@@ -1486,6 +1491,85 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    private fun launchSingingSourcePicker() {
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(picker, REQUEST_SINGING_SOURCE)
+    }
+
+    private fun startSingingSourceConversion(uri: android.net.Uri) {
+        val saved = CapriGatewayCredentials.readSaved(applicationContext)
+        val endpoint = gatewayUrlInput.text.toString().trim().ifBlank { saved?.endpoint.orEmpty() }
+        val token = gatewayTokenInput.text.toString().trim().ifBlank { saved?.token.orEmpty() }
+        if (endpoint.isBlank() || token.isBlank()) {
+            chatStatus.text = "The private singing converter needs Capri's HTTPS gateway and owner token configured first."
+            if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+            return
+        }
+
+        val requestId = CapriVocalRequestGate.begin()
+        CapriVocalPerformanceClient.cancelAll()
+        CapriVocalPlayback.stop()
+        CapriSpeechOutput.stop()
+        chatStatus.text = "Reading the selected singing recording…"
+        if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+
+        vocalPerformanceExecutor.execute {
+            val result = runCatching {
+                val output = ByteArrayOutputStream()
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Android could not open the selected singing file.")
+                input.use { stream ->
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0
+                    while (true) {
+                        check(CapriVocalRequestGate.isCurrent(requestId)) { "Singing conversion was cancelled." }
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_SINGING_SOURCE_BYTES) { "Select a WAV singing source smaller than 20 MB." }
+                        output.write(buffer, 0, count)
+                    }
+                }
+                CapriVocalPerformanceClient.convertSinging(endpoint, token, output.toByteArray(), requestId).getOrThrow()
+            }
+            if (!CapriVocalRequestGate.isCurrent(requestId)) return@execute
+            runOnUiThread {
+                if (isFinishing || isDestroyed || !CapriVocalRequestGate.isCurrent(requestId)) return@runOnUiThread
+                result.fold(
+                    { wav ->
+                        chatStatus.text = "Capri is performing the converted singing recording."
+                        if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+                        CapriVocalPlayback.play(
+                            applicationContext,
+                            wav,
+                            onDone = {
+                                if (!isFinishing && !isDestroyed) {
+                                    chatStatus.text = "Singing performance finished."
+                                    if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+                                }
+                            },
+                            onError = { error ->
+                                if (!isFinishing && !isDestroyed) {
+                                    chatStatus.text = error
+                                    if (::homeScreen.isInitialized) homeScreen.setConversationText(error)
+                                }
+                            }
+                        )
+                    },
+                    { error ->
+                        val message = error.message ?: "Capri's private singing converter is unavailable."
+                        chatStatus.text = message
+                        if (::homeScreen.isInitialized) homeScreen.setConversationText(message)
+                    }
+                )
+            }
+        }
+    }
+
     private fun launchModelPicker() {
         val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -2177,15 +2261,25 @@ class MainActivity : Activity() {
                 }
                 return true
             }
-            val title = request.direction.takeIf { it.isNotBlank() }
-            val reply = if (title == null) {
-                "My singing generator is not connected yet, so I cannot sing a requested song yet."
-            } else {
-                "I heard you ask for $title. My lyrics-to-song singer is not connected yet."
+            val saved = CapriGatewayCredentials.readSaved(applicationContext)
+            val endpoint = gatewayUrlInput.text.toString().trim().ifBlank { saved?.endpoint.orEmpty() }
+            val token = gatewayTokenInput.text.toString().trim().ifBlank { saved?.token.orEmpty() }
+            if (endpoint.isBlank() || token.isBlank()) {
+                val message = "The private singing converter needs Capri's HTTPS gateway and owner token configured first."
+                chatStatus.text = message
+                homeScreen.setConversationText(message)
+                speakCapriText(message, flush = true, utteranceId = "singing-engine-unconfigured")
+                return true
             }
-            chatStatus.text = reply
-            homeScreen.setConversationText(reply)
-            speakCapriText(reply, flush = true, utteranceId = "vocal-request")
+            val title = request.direction.takeIf { it.isNotBlank() }
+            val prompt = if (title == null) {
+                "Choose a WAV singing recording. I'll convert the performance into my voice; lyrics-to-song generation is still a separate unfinished feature."
+            } else {
+                "I heard you ask for $title. Choose a WAV singing recording to convert into my voice; generating a song from a title or lyrics is not connected yet."
+            }
+            chatStatus.text = prompt
+            homeScreen.setConversationText(prompt)
+            launchSingingSourcePicker()
             return true
         }
 
@@ -3269,6 +3363,8 @@ class MainActivity : Activity() {
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
         const val REQUEST_IMPORT_GGUF = 7301
         const val REQUEST_IMPORT_VOICE_PACK = 7302
+        const val REQUEST_SINGING_SOURCE = 7310
+        const val MAX_SINGING_SOURCE_BYTES = 20 * 1024 * 1024
         const val VOICE_PACK_PREFS = "capri_voice_pack"
         const val KEY_VOICE_PACK_SHA = "verified_archive_sha256"
         const val KEY_VOICE_PACK_BYTES = "extracted_bytes"
