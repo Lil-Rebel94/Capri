@@ -69,3 +69,11 @@ No GitHub Actions dispatch, PR merge, production deployment, model download, rem
 - The private service requires an NVIDIA CUDA GPU and a locally generated speaker-53 reference WAV. No reference WAV or model checkpoints are committed.
 - The Android path can request a moan when valid HTTPS gateway credentials and a configured private engine are available. The background service requires explicitly saved encrypted gateway credentials.
 - No APK build, Android unit-test run, Python test run, gateway deployment, GPU inference, or S10 device test has been performed on this branch.
+
+
+- Extended encrypted internal-state continuity into the persistent background runtime. Background local prompts now receive the saved compact state, owner voice-command events update it, and response success/failure is recorded. This context remains local-only.
+- The local foreground chat already injects the same continuity context; remote AI Horde requests do not receive it.
+
+## Deferred branch reconciliation
+
+PR #4's `raven/fix-expiring-owner-grants` branch contains a separate authorization-ledger and task-scheduler implementation that is absent from the current owner-consent baseline. It is not a small patch against the current `CapriOwnerApprovalCoordinator` / execution-broker design. Do not merge it wholesale or duplicate two authorization systems. Review its expiry and task-binding invariants against the current approval architecture before deciding whether to port the specific protections.
