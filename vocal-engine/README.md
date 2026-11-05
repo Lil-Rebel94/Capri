@@ -57,3 +57,7 @@ Set CAPRI_VOCAL_REFERENCE_WAV to that output path. The generated reference stays
 - POST /v1/sing/convert returns WAV; multipart field audio must be a WAV singing source.
 
 All endpoints except /health require owner bearer authentication. Uploads are limited to 30 MB. Singing conversion uses F0 conditioning and a higher diffusion-step count. Stop/cancel and Android playback integration are the next app-side tasks.
+
+## Future singing direction
+
+Seed-VC remains the current experimental conversion adapter, not the selected long-term singing generator. SoulX-Singer is now the preferred research candidate because its official project includes both score/lyrics-conditioned synthesis and singing voice conversion under Apache-2.0. Its reference-voice input may expect clean singing rather than ordinary speech, so Capri's speaker-53 Kokoro reference must be tested before integration. See [the singing-generation research note](../docs/CAPRI_SINGING_GENERATION_RESEARCH.md). Do not download SoulX-Singer weights or its preprocessing models until the owner approves model acquisition.
