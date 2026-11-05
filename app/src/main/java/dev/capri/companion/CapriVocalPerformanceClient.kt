@@ -47,11 +47,11 @@ internal object CapriVocalPerformanceClient {
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             DataOutputStream(connection.outputStream).use { output ->
-                output.writeBytes("--$boundary\\r\\n")
-                output.writeBytes("Content-Disposition: form-data; name=\\"audio\\"; filename=\\"singing.wav\\"\\r\\n")
-                output.writeBytes("Content-Type: audio/wav\\r\\n\\r\\n")
+                output.writeBytes("--$boundary\r\n")
+                output.writeBytes("Content-Disposition: form-data; name=\"audio\"; filename=\"singing.wav\"\r\n")
+                output.writeBytes("Content-Type: audio/wav\r\n\r\n")
                 output.write(wav)
-                output.writeBytes("\\r\\n--$boundary--\\r\\n")
+                output.writeBytes("\r\n--$boundary--\r\n")
                 output.flush()
             }
             check(CapriVocalRequestGate.isCurrent(requestId)) { "Vocal request was cancelled." }
