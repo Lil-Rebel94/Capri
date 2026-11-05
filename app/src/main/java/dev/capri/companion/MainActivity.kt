@@ -2147,6 +2147,8 @@ class MainActivity : Activity() {
             chatStatus.text = "That message is too long. Keep it under 16,000 characters."
             return
         }
+        // Record continuity locally; this state is deliberately not added to the remote payload.
+        runCatching { internalStateStore.recordOwnerMessage(text) }
         val userMessage = JSONObject().put("role", "user").put("content", text)
         val outgoing = JSONArray()
         // The Horde route accepts at most 19 caller messages; reserve one server
@@ -2213,6 +2215,13 @@ class MainActivity : Activity() {
                     chatRequestInProgress = false
                     chatInput.isEnabled = true
                     val reply = answer
+                    runCatching {
+                        internalStateStore.record(
+                            if (reply != null) CapriInternalEventKind.RESPONSE_COMPLETED
+                            else CapriInternalEventKind.RESPONSE_FAILED,
+                            0.35
+                        )
+                    }
                     if (reply != null) {
                         chatMessages.add(userMessage)
                         chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))

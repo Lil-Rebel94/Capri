@@ -211,7 +211,7 @@ internal object CapriInternalStateEngine {
             CapriInternalEventKind.CURIOSITY ->
                 "A topic sparked curiosity; follow useful threads without forcing them."
             CapriInternalEventKind.RESPONSE_FAILED ->
-                "A local response failed; explain the blocker and never claim success without evidence."
+                "A response failed; explain the blocker and never claim success without evidence."
             else -> return null
         }
         return CapriInternalMemory(now, kind, summary)
