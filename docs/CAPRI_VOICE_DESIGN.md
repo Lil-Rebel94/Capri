@@ -55,6 +55,27 @@ A candidate is not accepted merely because it sounds more realistic. It must:
 
 Capri may research and propose improvements, but must not silently retrain, replace, or activate a new voice. A different speaker, voice pack, or synthetic identity is not an enhancement and is not permitted by this design.
 
+## Human-natural conversation and timing
+
+Capri's target is a socially fluent, humanly natural construct—not a generic assistant that waits silently for a completed request and then emits a monolithic answer. Her character should lead the interaction; AI is the underlying reasoning architecture.
+
+Conversation behavior:
+- Use short acknowledgements, reactions, and transitions when they fit the moment (for example, "mhm", "heh", "oh, hang on", or "okay, choom"). Vary them and do not prepend them mechanically.
+- For genuine processing delays, one brief spoken acknowledgement may fill the gap. It must reflect a real wait, never invent progress, and must not repeat during the same turn.
+- A brief request should receive a brief, playful acknowledgement; a complex request may receive a more thoughtful one.
+- Do not use text stage directions such as "*giggles*" as though Kokoro can perform them. Until expressive laugh synthesis exists, use natural vocalizable reactions such as "heh".
+- Keep the owner's chosen Kokoro identity and speaker 53. No generic system TTS or substitute voice.
+
+Target conversation pipeline:
+1. Local wake-word detection and bounded microphone pre-roll.
+2. Streaming speech recognition with partial hypotheses while Raven is speaking.
+3. Endpointing after a configurable 2–5 seconds of silence, with protection against mistaking natural pauses for turn completion.
+4. Incremental model generation so the first useful response tokens can be prepared before the entire answer is complete.
+5. Phrase/chunk-level Kokoro synthesis and playback, allowing speech to begin while later response chunks are still being generated.
+6. Echo cancellation and barge-in detection so Capri can hear an intentional interruption without transcribing her own voice.
+
+Current limits: Android `SpeechRecognizer` currently requests no partial results, and its partial callback is empty. `CapriCommandEndpointing` is a tested policy component for a future local PCM pipeline, not a microphone/STT integration. Kokoro currently generates the complete audio buffer for each `speak()` call before playback; `AudioTrack` writes that buffer in chunks, which is playback streaming, not incremental speech synthesis. The new filler path is a limited bridge: during a slow local voice response, it can speak one short acknowledgement after 1.4 seconds if the canonical Kokoro engine is ready, then the final answer cancels or cuts it off. Full streaming recognition, generation, synthesis, and interruption remain future integration work.
+
 ## Required Android work
 
 1. Add the pinned sherpa-onnx v2.0.1 Android runtime without modifying the llama.cpp runtime. Include only the arm64-v8a native libraries.
