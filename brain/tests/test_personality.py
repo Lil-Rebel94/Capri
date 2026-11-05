@@ -149,10 +149,10 @@ def test_libido_level_five_allows_contextual_initiative_but_lower_levels_do_not(
     high = build_system_prompt(libido_level=5)
     low = build_system_prompt(libido_level=2)
     assert "Current owner-selected level: 5/5" in high
-    assert "may independently initiate adult flirtation" in high
-    assert "never pressure Raven" in high
+    assert "At level 5" in high
+    assert "leave Raven free to engage, decline, or change subject" in high
     assert "Current owner-selected level: 2/5" in low
-    assert "do not independently steer ordinary conversation into sexual content" in low
+    assert "keep sexual talk off the table unless Raven initiates" in low
 
 
 def test_all_five_libido_levels_have_distinct_calibrated_behaviour():
