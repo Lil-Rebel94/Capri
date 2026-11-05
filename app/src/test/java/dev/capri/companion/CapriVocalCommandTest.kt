@@ -50,6 +50,15 @@ class CapriVocalCommandTest {
             CapriVocalCommand.parse("cancel voice"))
     }
 
+    @Test fun recognizesStopCommands() {
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
+            CapriVocalCommand.parse("stop"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
+            CapriVocalCommand.parse("stop singing"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.STOP),
+            CapriVocalCommand.parse("cancel voice"))
+    }
+
     @Test fun ignoresOrdinaryConversationAndNegatedRequests() {
         assertNull(CapriVocalCommand.parse("I like singing"))
         assertNull(CapriVocalCommand.parse("don't moan"))
