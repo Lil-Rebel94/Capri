@@ -6,7 +6,7 @@
 
 ## Purpose
 
-This branch is a non-destructive integration workspace. It preserves the existing feature branches and does not merge into `main`, trigger GitHub Actions, install anything on a phone, or change either S10.
+This branch is a non-destructive integration workspace. It preserves the existing feature branches and does not merge into `main` or install anything on a phone. Raven has authorized GitHub Actions verification for this integration branch only.
 
 ## Confirmed baseline
 
@@ -37,7 +37,7 @@ The persistent-internal-state branch is the safest current base because it desce
 3. Integrate the vocal feature in small slices. Keep voice samples, reference audio, and inference local to the owner's private engine. Keep the canonical speaker identity fixed; fail visibly rather than substitute another voice.
 4. Reconcile README and architecture documentation with the hybrid design.
 5. Review internal-state persistence, encryption boundaries, prompt injection points, lifecycle, and reset/clear controls.
-6. Verify with local/static checks where available. Do not dispatch GitHub Actions unless Raven separately authorizes the Actions run.
+6. Run the authorized integration-branch GitHub Actions workflow; keep all other branches and `main` outside this authorization.
 7. Only after code verification, prepare an installable APK and clearly distinguish CI build success from actual S10 installation, playback, and inference tests.
 
 ## Acceptance boundaries
@@ -51,8 +51,7 @@ The persistent-internal-state branch is the safest current base because it desce
 
 ## Protected operations
 
-No GitHub Actions dispatch, PR merge, production deployment, model download, remote audio upload, phone installation, permission change, or device-control operation is authorized by this integration branch. Consequential operations remain separate, explicit decisions.
-
+GitHub Actions is authorized only for `raven/integration-2026-11-05`. PR merge, production deployment, model download, remote audio upload, phone installation, permission change, and device-control operations are not authorized by this integration branch. Consequential operations remain separate, explicit decisions.
 
 ## Work completed on this branch
 
@@ -63,6 +62,8 @@ No GitHub Actions dispatch, PR merge, production deployment, model download, rem
 - Connected the authenticated brain-gateway proxy routes for moan and WAV singing conversion, including the multipart dependency and focused proxy tests.
 - Kept the private GPU engine separate from the brain gateway and Android APK.
 - Extracted the approved portrait already embedded in the 2160p HUD sample into a bundled Android asset and connected it to the main avatar viewport and secondary image. The image is local/static with a subtle idle pulse; it is not yet a live 2D/2.5D animated avatar.
+- Extended encrypted internal-state continuity into the persistent background runtime. Background local prompts now receive the saved compact state, owner voice-command events update it, and response success/failure is recorded. This context remains local-only.
+- The local foreground chat already injects the same continuity context; remote AI Horde requests do not receive it.
 
 ## Current voice limitations
 
@@ -72,10 +73,6 @@ No GitHub Actions dispatch, PR merge, production deployment, model download, rem
 - The Android path can request a moan when valid HTTPS gateway credentials and a configured private engine are available. Foreground `sing` opens a WAV picker and converts the selected file through the private engine; it does not generate songs from lyrics or titles. Background mode cannot open the file picker. The background service requires explicitly saved encrypted gateway credentials.
 - No APK build, Android unit-test run, Python test run, gateway deployment, GPU inference, or S10 device test has been performed on this branch.
 - A source-level integration checklist passed 12/12 checks for command routing, cancellation, background continuity, gateway routes, CUDA-preserving bootstrap, and avatar wiring. This is not a Kotlin/Python compilation or test run.
-
-
-- Extended encrypted internal-state continuity into the persistent background runtime. Background local prompts now receive the saved compact state, owner voice-command events update it, and response success/failure is recorded. This context remains local-only.
-- The local foreground chat already injects the same continuity context; remote AI Horde requests do not receive it.
 
 ## Deferred branch reconciliation
 
