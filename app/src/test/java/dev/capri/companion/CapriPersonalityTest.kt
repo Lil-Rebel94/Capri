@@ -50,15 +50,15 @@ class CapriPersonalityTest {
     }
 }
 
-class CapriGatewayUrlTest {
-    @org.junit.Test fun baseAddressBuildsAllRoutes() {
+
+    @Test fun gatewayBaseAddressBuildsAllRoutes() {
         val endpoint = "https://brain.example"
-        org.junit.Assert.assertEquals("https://brain.example/health", CapriGatewayUrl.health(endpoint))
-        org.junit.Assert.assertEquals("https://brain.example/v1/status", CapriGatewayUrl.status(endpoint))
-        org.junit.Assert.assertEquals("https://brain.example/v1/chat/completions", CapriGatewayUrl.chat(endpoint))
+        assertEquals("https://brain.example/health", CapriGatewayUrl.health(endpoint))
+        assertEquals("https://brain.example/v1/status", CapriGatewayUrl.status(endpoint))
+        assertEquals("https://brain.example/v1/chat/completions", CapriGatewayUrl.chat(endpoint))
     }
 
-    @org.junit.Test fun knownEndpointSuffixesNormalizeConsistently() {
+    @Test fun gatewayKnownEndpointSuffixesNormalizeConsistently() {
         val endpoints = listOf(
             "https://brain.example/health",
             "https://brain.example/v1/status",
@@ -66,14 +66,13 @@ class CapriGatewayUrlTest {
             "https://brain.example/"
         )
         endpoints.forEach { endpoint ->
-            org.junit.Assert.assertEquals("https://brain.example/health", CapriGatewayUrl.health(endpoint))
-            org.junit.Assert.assertEquals("https://brain.example/v1/status", CapriGatewayUrl.status(endpoint))
-            org.junit.Assert.assertEquals("https://brain.example/v1/chat/completions", CapriGatewayUrl.chat(endpoint))
+            assertEquals("https://brain.example/health", CapriGatewayUrl.health(endpoint))
+            assertEquals("https://brain.example/v1/status", CapriGatewayUrl.status(endpoint))
+            assertEquals("https://brain.example/v1/chat/completions", CapriGatewayUrl.chat(endpoint))
         }
     }
 
-    @org.junit.Test fun normalizationTrimsWhitespaceAndTrailingSlashes() {
-        org.junit.Assert.assertEquals("https://brain.example/v1/status",
-            CapriGatewayUrl.status("  https://brain.example///  "))
+    @Test fun gatewayNormalizationTrimsWhitespaceAndTrailingSlashes() {
+        assertEquals("https://brain.example/v1/status", CapriGatewayUrl.status("  https://brain.example///  "))
     }
 }
