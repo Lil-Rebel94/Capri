@@ -3,7 +3,8 @@ package dev.capri.companion
 /**
  * Small, spoken acknowledgements used only when a response is taking long enough
  * that an otherwise silent gap becomes noticeable. These are real utterances,
- * not fake progress claims or text-only stage directions.
+ * not fake progress claims or text-only stage directions. Runtime policy allows
+ * at most one acknowledgement per turn and cancels it as soon as the answer is ready.
  */
 internal object CapriConversationalFiller {
     const val MIN_DELAY_MS = 1_400L
