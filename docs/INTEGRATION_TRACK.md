@@ -69,7 +69,7 @@ No GitHub Actions dispatch, PR merge, production deployment, model download, rem
 - The private SoundGen/Seed-VC moan pipeline is present as experimental source code, but has not been executed or listening-tested.
 - Singing currently means conversion of an owner-provided WAV performance into the reference voice. Text/title-to-song generation is not implemented.
 - The private service requires an NVIDIA CUDA GPU and a locally generated speaker-53 reference WAV. No reference WAV or model checkpoints are committed.
-- The Android path can request a moan when valid HTTPS gateway credentials and a configured private engine are available. The background service requires explicitly saved encrypted gateway credentials.
+- The Android path can request a moan when valid HTTPS gateway credentials and a configured private engine are available. Foreground `sing` opens a WAV picker and converts the selected file through the private engine; it does not generate songs from lyrics or titles. Background mode cannot open the file picker. The background service requires explicitly saved encrypted gateway credentials.
 - No APK build, Android unit-test run, Python test run, gateway deployment, GPU inference, or S10 device test has been performed on this branch.
 
 
