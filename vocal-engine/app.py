@@ -4,6 +4,7 @@ from pathlib import Path
 import torch
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 
 ROOT = Path(__file__).resolve().parent
 SEED_VC_ROOT = Path(os.getenv("CAPRI_SEED_VC_ROOT", ROOT / "vendor" / "seed-vc")).resolve()
@@ -78,7 +79,7 @@ def create_moan(authorization: str | None = Header(default=None)) -> FileRespons
             raise HTTPException(status_code=502, detail="Non-verbal source synthesis failed.")
         converted = run_seed_vc(source, output_dir, singing=False)
         response_path = persist_response(converted)
-    return FileResponse(response_path, media_type="audio/wav", filename="capri-vocalization.wav")
+    return FileResponse(response_path, media_type="audio/wav", filename="capri-vocalization.wav", background=BackgroundTask(response_path.unlink, missing_ok=True))
 
 @app.post("/v1/sing/convert")
 async def convert_singing(authorization: str | None = Header(default=None),
@@ -98,4 +99,4 @@ async def convert_singing(authorization: str | None = Header(default=None),
         output_dir.mkdir(); source.write_bytes(payload)
         converted = run_seed_vc(source, output_dir, singing=True)
         response_path = persist_response(converted)
-    return FileResponse(response_path, media_type="audio/wav", filename="capri-singing.wav")
+    return FileResponse(response_path, media_type="audio/wav", filename="capri-singing.wav", background=BackgroundTask(response_path.unlink, missing_ok=True))
