@@ -104,4 +104,4 @@ def test_protected_device_preflight_still_applies_after_valid_consent():
         target_owner_authorized=True,
     )
     assert result.decision is Decision.DENY
-    assert "preflight" in result.reason
+    assert "lacks verified compatibility" in result.reason
