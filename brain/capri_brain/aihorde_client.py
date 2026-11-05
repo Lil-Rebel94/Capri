@@ -69,7 +69,7 @@ class AIHordeClient:
             role = item["role"]
             content = item["content"]
             if not isinstance(role, str) or role not in {"system", "user", "assistant"} or not isinstance(content, str):
-                raise ValueError("AI Horde message role or content is invalid.")
+                raise ValueError("AI Horde role/content message is invalid.")
             if not content.strip() or len(content) > MAX_MESSAGE_CHARS:
                 raise ValueError("AI Horde message content is empty or too large.")
             total += len(content)
