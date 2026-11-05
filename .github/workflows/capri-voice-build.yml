@@ -74,10 +74,12 @@ jobs:
           gradle-version: '8.9'
       - name: Run unit tests and assemble debug APK
         run: gradle --no-daemon --stacktrace --dependency-verification lenient :app:testDebugUnitTest :app:assembleDebug
-      - name: Upload debug APK (one-day retention)
+      - name: Name installable package Capri.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk Capri.apk
+      - name: Upload Capri APK (one-day retention)
         uses: actions/upload-artifact@v4
         with:
-          name: capri-android-preview
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Capri
+          path: Capri.apk
           if-no-files-found: error
           retention-days: 1
