@@ -16,7 +16,7 @@ class CapriRemoteChatPayloadTest {
 
         val payload = CapriRemoteChatPayload.create(messages, "NATURAL", 4)
 
-        assertEquals(setOf("messages", "capri_profanity_style"), payload.keySet())
+        assertEquals(setOf("messages", "capri_profanity_style", "capri_libido_level"), payload.keySet())
         assertEquals("NATURAL", payload.getString("capri_profanity_style"))
         assertEquals(4, payload.getInt("capri_libido_level"))
         assertEquals("A public test prompt", payload.getJSONArray("messages")
