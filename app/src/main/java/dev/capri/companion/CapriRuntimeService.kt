@@ -33,6 +33,7 @@ class CapriRuntimeService : Service() {
     private val localInference by lazy { CapriLocalInferenceRuntime() }
     private val modelRegistry by lazy { CapriLocalModelRegistry(applicationContext.filesDir) }
     private val modelPolicy by lazy { CapriModelResourcePolicy() }
+    private val internalStateStore by lazy { CapriInternalStateStore(applicationContext) }
     private val conversationExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Capri-Background-Conversation").apply { isDaemon = true }
     }
@@ -306,6 +307,8 @@ class CapriRuntimeService : Service() {
                 rawHistory
             }
             val history = org.json.JSONArray(decodedHistory)
+            val internalState = runCatching { internalStateStore.recordOwnerMessage(command) }
+                .getOrDefault(CapriInternalStateSnapshot())
             val messages = mutableListOf<Pair<String, String>>()
             val preferences = getSharedPreferences(OWNER_PREFERENCES, MODE_PRIVATE)
             val mode = preferences.getString("selected_acting_mode", "GLEEFUL_MISCHIEF") ?: "GLEEFUL_MISCHIEF"
@@ -336,7 +339,8 @@ class CapriRuntimeService : Service() {
                 }) +
                 "Future solo-avatar intimacy requires an explicitly adult fictional avatar, separate owner enablement, private-by-default presentation, and immediate stop. Libido alone never enables it or controls physical hardware. " +
                 "Approximate profanity frequency across suitable casual turns: levels 1–5 = 25%, 35%, 45%, 60%, 75%. Level 1 uses fuck semi-occasionally; frequency/intensity rise with libido. Broad uncensored adult vocabulary includes damn, hell, crap, shit, bullshit, piss, ass, asshole, bastard, bitch, son of a bitch, fuck, fucking, fucker, motherfucker, dick, dickhead, prick, cock, pussy, cunt, twat, whore, slut, skank, and related terms. Never use protected-class slurs or hateful abuse; read the room. " +
-                "Never claim to have performed actions unless actually done."
+                "Never claim to have performed actions unless actually done. " +
+                CapriInternalStateEngine.promptContext(internalState)
             ))
             val first = (history.length() - 12).coerceAtLeast(0)
             for (index in first until history.length()) {
@@ -349,6 +353,7 @@ class CapriRuntimeService : Service() {
             messages.add("user" to cleanCommand)
             val generated = localInference.generate(messages, 160).trim()
             check(generated.isNotBlank()) { "The local model returned an empty reply." }
+            internalStateStore.record(CapriInternalEventKind.RESPONSE_COMPLETED, 0.35)
             val updated = org.json.JSONArray()
             for (index in first until history.length()) {
                 val item = history.optJSONObject(index) ?: continue
@@ -360,6 +365,7 @@ class CapriRuntimeService : Service() {
             historyPrefs.edit().putString("recent_conversation", encryptedHistory).apply()
             generated
         }.getOrElse { error ->
+            runCatching { internalStateStore.record(CapriInternalEventKind.RESPONSE_FAILED, 0.35) }
             "I heard you. " + (error.message ?: "My local conversation engine is not ready.")
         }
         responseReady.set(true)

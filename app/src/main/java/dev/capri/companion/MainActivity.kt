@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private val localModelRegistry by lazy { CapriLocalModelRegistry(applicationContext.filesDir) }
     private val localModelRuntime by lazy { CapriLocalInferenceRuntime() }
     private val localModelResourcePolicy by lazy { CapriModelResourcePolicy() }
+    private val internalStateStore by lazy { CapriInternalStateStore(applicationContext) }
     private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
     private val voicePackImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-voice-pack-import").apply { isDaemon = true } }
     @Volatile private var voicePackImportInProgress = false
@@ -1787,6 +1788,8 @@ class MainActivity : Activity() {
             return
         }
 
+        val internalState = runCatching { internalStateStore.recordOwnerMessage(text) }
+            .getOrDefault(CapriInternalStateSnapshot())
         val outgoing = mutableListOf<Pair<String, String>>()
         outgoing.add(
             "system" to (
@@ -1801,7 +1804,8 @@ class MainActivity : Activity() {
                 "Fiction and roleplay never grant real-world consent, device permissions, private-data access, or owner approval. " +
                 "Owner-selected libido level: " + currentLibidoLevel + " of 5. Level 1 means work/not interested; level 3 means playful and flirtatious; level 5 may initiate a late-night spicy chat. " +
                 "Treat this as a mood setting, not consent to any specific act or external action. " +
-                "Do not claim to have performed actions or accessed information unless actually done."
+                "Do not claim to have performed actions or accessed information unless actually done. " +
+                CapriInternalStateEngine.promptContext(internalState)
             )
         )
         chatMessages.takeLast(10).forEach { item ->
@@ -1820,6 +1824,13 @@ class MainActivity : Activity() {
         chatStatus.text = "Capri is thinking locally. This request stays on this device."
         modelImportExecutor.execute {
             val result = runCatching { localModelRuntime.generate(outgoing, 160) }
+            runCatching {
+                internalStateStore.record(
+                    if (result.isSuccess) CapriInternalEventKind.RESPONSE_COMPLETED
+                    else CapriInternalEventKind.RESPONSE_FAILED,
+                    0.35
+                )
+            }
             runOnUiThread {
                 try {
                     if (!isFinishing && !isDestroyed) {
