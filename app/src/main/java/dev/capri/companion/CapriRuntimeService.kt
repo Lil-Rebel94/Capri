@@ -207,9 +207,21 @@ class CapriRuntimeService : Service() {
                             applicationContext,
                             filler,
                             flush = false,
-                            onStart = { setWakeEchoGuard(120_000L) },
-                            onDone = { setWakeEchoGuard(1_500L) },
-                            onError = { setWakeEchoGuard(500L) }
+                            onStart = {
+                                getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                                    .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 120_000L)
+                                    .apply()
+                            },
+                            onDone = {
+                                getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                                    .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 1_500L)
+                                    .apply()
+                            },
+                            onError = {
+                                getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+                                    .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + 500L)
+                                    .apply()
+                            }
                         )
                     }
                 }
@@ -502,6 +514,7 @@ class CapriRuntimeService : Service() {
         localInference.cancelGeneration()
         localInference.unloadModel()
         conversationExecutor.shutdownNow()
+        fillerScheduler.shutdownNow()
         if (speechReceiverRegistered) {
             runCatching { unregisterReceiver(spokenCommandReceiver) }
             speechReceiverRegistered = false
