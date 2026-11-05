@@ -15,6 +15,7 @@ import android.os.Binder
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Visible, user-started runtime for Capri's background conversation and voice output.
@@ -34,6 +35,10 @@ class CapriRuntimeService : Service() {
     private val conversationExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Capri-Background-Conversation").apply { isDaemon = true }
     }
+    private val fillerScheduler = Executors.newSingleThreadScheduledExecutor { task ->
+        Thread(task, "Capri-Conversation-Filler").apply { isDaemon = true }
+    }
+    private val fillerVariation = AtomicLong(0L)
     private var speechReceiverRegistered = false
     private var listeningStateReceiverRegistered = false
     private val spokenCommandReceiver = object : BroadcastReceiver() {
@@ -189,6 +194,27 @@ class CapriRuntimeService : Service() {
      * Only an already owner-approved local model is eligible; there is no remote fallback.
      */
     private fun handleBackgroundVoiceCommand(command: String) {
+        // If inference takes longer than a natural conversational pause, let Capri
+        // acknowledge the wait in her own voice. A completed answer cancels this;
+        // if the acknowledgement has already started, the final reply flushes it.
+        val fillerTask = if (CapriSpeechOutput.isReady()) {
+            fillerScheduler.schedule({
+                val stillOn = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getBoolean(KEY_DESIRED_ON, false)
+                if (stillOn && CapriSpeechOutput.isReady()) {
+                    CapriConversationalFiller.phraseFor(command, fillerVariation.getAndIncrement())?.let { filler ->
+                        CapriSpeechOutput.speak(
+                            applicationContext,
+                            filler,
+                            flush = false,
+                            onStart = { setWakeEchoGuard(120_000L) },
+                            onDone = { setWakeEchoGuard(1_500L) },
+                            onError = { setWakeEchoGuard(500L) }
+                        )
+                    }
+                }
+            }, CapriConversationalFiller.MIN_DELAY_MS, TimeUnit.MILLISECONDS)
+        } else null
         val reply = runCatching {
             val ownerPreferences = getSharedPreferences(OWNER_PREFERENCES, MODE_PRIVATE)
             val selectedFile = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_FILE, null)
@@ -279,6 +305,7 @@ class CapriRuntimeService : Service() {
         }.getOrElse { error ->
             "I heard you. " + (error.message ?: "My local conversation engine is not ready.")
         }
+        fillerTask?.cancel(false)
         speakReply(reply)
         sendBroadcast(
             Intent(ACTION_VOICE_REPLY).setPackage(packageName)
