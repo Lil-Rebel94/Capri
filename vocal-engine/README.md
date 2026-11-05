@@ -41,8 +41,8 @@ Set CAPRI_VOCAL_REFERENCE_WAV to that output path. The generated reference stays
 
 ## Install
 
-1. Install a CUDA-compatible PyTorch build for the host's NVIDIA driver.
-2. Run bash vocal-engine/bootstrap.sh.
+1. Install a mutually compatible CUDA-enabled PyTorch, torchvision, and torchaudio set for the host's NVIDIA driver.
+2. Run `bash vocal-engine/bootstrap.sh`. The bootstrap deliberately filters upstream Seed-VC's torch pins so it does not overwrite the host's CUDA-matched builds.
 3. Set CAPRI_VOCAL_TOKEN to a long random owner-only bearer token.
 4. Set CAPRI_VOCAL_REFERENCE_WAV to an absolute path to a locally generated speaker-53 reference WAV.
 5. Optionally set CAPRI_SEED_VC_ROOT to the Seed-VC checkout path.
