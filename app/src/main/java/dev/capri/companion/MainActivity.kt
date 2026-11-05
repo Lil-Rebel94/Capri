@@ -1596,7 +1596,7 @@ class MainActivity : Activity() {
         homeScreen.setStatusItems(listOf(
             "Android runtime" to runtime,
             "Local engine" to local.message,
-            "Libido" to currentLibidoLevel.toString() + " / 5",
+            "Relic" to currentRelicLevel.toString() + " / 5",
             "Display" to (displayProfile?.summary ?: "Native display scaling")
         ))
         homeScreen.setConnectionItems(listOf(
@@ -1916,7 +1916,7 @@ class MainActivity : Activity() {
                 "Never sexualize minors, non-consensual exploitation, or non-consensual intimate depictions of real people. " +
                 "Stay immersed in ordinary roleplay; if the owner clearly asks out of character about reality, answer honestly. " +
                 "Fiction and roleplay never grant real-world consent, device permissions, private-data access, or owner approval. " +
-                "Owner-selected libido level: " + currentLibidoLevel + " of 5. Level 1 means work/not interested; level 3 means playful and flirtatious; level 5 may initiate a late-night spicy chat. " +
+                "Owner-selected Relic level: " + currentRelicLevel + " of 5. Level 1 means work/not interested; level 3 means playful and flirtatious; level 5 may initiate a late-night spicy chat. " +
                 "Treat this as a mood setting, not consent to any specific act or external action. " +
                 "Do not claim to have performed actions or accessed information unless actually done."
             )
@@ -2256,7 +2256,7 @@ class MainActivity : Activity() {
         // message for Capri's system prompt and keep the most recent context.
         chatMessages.takeLast(18).forEach { outgoing.put(JSONObject(it.toString())) }
         outgoing.put(userMessage)
-        val payload = CapriRemoteChatPayload.createAiHorde(outgoing, modelId, selectedProfanityStyle.name, currentLibidoLevel)
+        val payload = CapriRemoteChatPayload.createAiHorde(outgoing, modelId, selectedProfanityStyle.name, currentRelicLevel)
         val chatUrl = CapriGatewayUrl.aiHordeChat(endpoint)
         val uri = runCatching { java.net.URI(chatUrl) }.getOrNull()
         if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
@@ -2355,7 +2355,7 @@ class MainActivity : Activity() {
         if (!endpoint.startsWith("https://", ignoreCase = true) || token.isBlank()) { initiativeStatus.text = "Connect the HTTPS brain gateway and enter its session token first."; return }
         // Conversation starters are generated from a generic prompt only.
         // Do not export private chat history or saved local memory to the provider.
-        val initiativeDirection = when (currentLibidoLevel) {
+        val initiativeDirection = when (currentRelicLevel) {
             1 -> "The owner is in work mode and not interested in flirtation or spicy conversation. Suggest a useful, non-flirtatious starter."
             2 -> "Keep the tone between work mode and playful; do not initiate spicy content."
             3 -> "A playful, flirtatious starter is welcome. Keep it suggestive rather than explicit."
