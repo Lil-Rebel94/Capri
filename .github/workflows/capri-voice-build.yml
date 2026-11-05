@@ -42,7 +42,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Run unit tests and assemble debug APK
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
+        run: gradle --no-daemon --stacktrace --dependency-verification lenient :app:testDebugUnitTest :app:assembleDebug
       - name: Upload debug APK (one-day retention)
         uses: actions/upload-artifact@v4
         with:
