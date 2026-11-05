@@ -73,3 +73,29 @@ Neither capability is considered complete until the actual sound is rendered and
 ### Adoption decision
 
 Prototype SoulX-Singer first for singing, with a 20–30 second clean reference rendered from the verified speaker-53 Kokoro engine. The reference stays on-device or on an owner-controlled machine; do not upload it to a public demo. Benchmark inference and compare output against the canonical reference before integration. Do not download weights or install dependencies until a separate owner-approved model acquisition step. For moans, investigate a dedicated non-verbal synthesis route and voice-identity conditioning; do not substitute Soundgen's generic acoustic output as Capri's voice.
+
+## Updated candidate findings
+
+### Singing: SoulX-Singer
+
+SoulX-Singer remains the preferred first prototype because it supports both F0/melody conditioning and MIDI score conditioning, with zero-shot singer timbre conditioning. The official Hugging Face repository currently lists a 5.61 GB model repository; the primary checkpoints are approximately 2.79 GB and 2.82 GB. Its documented setup uses Python 3.10, PyTorch 2.2.0, and a separate preprocessing model download. This is not a sensible Android/S10 deployment target. It belongs behind Capri's optional self-hosted inference interface on an owner-controlled GPU host; no hosted provider or paid endpoint is assumed.
+
+The singing pipeline should use a clean reference rendered from the verified Kokoro speaker-53 voice. The reference is private and never sent to a public demo. A successful test must show actual melodic singing and a recognizable Capri voice, not just speech with pitch movement.
+
+### Moans: research pipeline to test
+
+Soundgen is a research-grade non-verbal vocalization synthesizer with explicit controls for pitch contour, intensity, and voice quality. It can create source vocalizations, but it does not know Capri's speaker identity.
+
+LAION's Humaneness Voice Converter is a possible second-stage experiment: it accepts a source recording plus a short target-speaker recording and performs audio-to-audio conversion. Its model card mentions vocal-burst blending in its conditioning features, but it describes the intended input as spoken source audio and explicitly warns that speaker similarity is only a proxy. Therefore, a Soundgen-to-Humaneness pipeline is an experiment, not an accepted solution. It must be tested on non-verbal source audio and compared against Capri's speaker-53 reference. If it cannot retain Capri's voice, reject it.
+
+Humaneness Voice Converter's published model card lists CC BY 4.0 for LAION additions and retains separate MIT attribution for upstream Chatterbox components. Its documented inference uses CUDA-enabled PyTorch. No model weights are downloaded or bundled by this design change.
+
+### Deployment decision
+
+Both performances should be separate optional services behind Capri's voice-performance interface:
+- **Moan renderer:** local acoustic source generation plus identity-preserving conversion only if listening tests verify the same Capri voice.
+- **Singing renderer:** SoulX-Singer on an owner-controlled GPU host, using the same verified Capri voice reference.
+- **Android endpoint:** receives rendered audio and plays it through Capri's existing local audio output path. The phone does not need to hold these larger models.
+- **Privacy:** no voice reference, generated audio, lyrics, or personal memory is uploaded to third-party inference providers. Self-hosted only unless Raven explicitly approves another route.
+
+No candidate has been installed, downloaded, benchmarked, or accepted yet.
