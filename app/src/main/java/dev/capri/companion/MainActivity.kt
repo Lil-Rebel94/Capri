@@ -68,6 +68,7 @@ class MainActivity : Activity() {
     private val internalStateStore by lazy { CapriInternalStateStore(applicationContext) }
     private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
     private val voicePackImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-voice-pack-import").apply { isDaemon = true } }
+    private val vocalPerformanceExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-vocal-performance").apply { isDaemon = true } }
     @Volatile private var voicePackImportInProgress = false
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
@@ -2114,11 +2115,85 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun handleVocalCommandInUi(command: String): Boolean {
+            val request = CapriVocalCommand.parse(command) ?: return false
+            if (request.kind == CapriVocalCommand.Kind.STOP) {
+                CapriVocalRequestGate.cancel()
+                CapriVocalPerformanceClient.cancelAll()
+                CapriSpeechOutput.stop()
+                chatStatus.text = "Stopped Capri's audio."
+                homeScreen.setConversationText(chatStatus.text.toString())
+                return true
+            }
+            if (request.kind == CapriVocalCommand.Kind.MOAN) {
+                val saved = CapriGatewayCredentials.readSaved(applicationContext)
+                val endpoint = gatewayUrlInput.text.toString().trim().ifBlank { saved?.endpoint.orEmpty() }
+                val token = gatewayTokenInput.text.toString().trim().ifBlank { saved?.token.orEmpty() }
+                if (endpoint.isBlank() || token.isBlank()) {
+                    val message = "The private vocal engine needs Capri's HTTPS gateway and owner token configured first."
+                    chatStatus.text = message
+                    homeScreen.setConversationText(message)
+                    speakCapriText(message, flush = true, utteranceId = "vocal-engine-unconfigured")
+                    return true
+                }
+                val requestId = CapriVocalRequestGate.begin()
+                CapriVocalPerformanceClient.cancelAll()
+                CapriSpeechOutput.stop()
+                chatStatus.text = "Preparing a private vocal performance…"
+                homeScreen.setConversationText(chatStatus.text.toString())
+                vocalPerformanceExecutor.execute {
+                    val result = CapriVocalPerformanceClient.requestMoan(endpoint, token, requestId)
+                    if (!CapriVocalRequestGate.isCurrent(requestId)) return@execute
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed || !CapriVocalRequestGate.isCurrent(requestId)) return@runOnUiThread
+                        result.fold(
+                            { wav ->
+                                chatStatus.text = "Capri is performing."
+                                homeScreen.setConversationText(chatStatus.text.toString())
+                                CapriVocalPlayback.play(applicationContext, wav,
+                                    onDone = {
+                                        if (!isFinishing && !isDestroyed) {
+                                            chatStatus.text = "Vocal performance finished."
+                                            homeScreen.setConversationText(chatStatus.text.toString())
+                                        }
+                                    },
+                                    onError = { error ->
+                                        if (!isFinishing && !isDestroyed) {
+                                            chatStatus.text = error
+                                            homeScreen.setConversationText(error)
+                                        }
+                                    })
+                            },
+                            { error ->
+                                val message = error.message ?: "Capri's private vocal engine is unavailable."
+                                chatStatus.text = message
+                                homeScreen.setConversationText(message)
+                                speakCapriText(message, flush = true, utteranceId = "vocal-engine-error")
+                            }
+                        )
+                    }
+                }
+                return true
+            }
+            val title = request.direction.takeIf { it.isNotBlank() }
+            val reply = if (title == null) {
+                "I can convert a singing recording into my voice, but my lyrics-to-song singer is not connected yet."
+            } else {
+                "I heard you ask for $title. My lyrics-to-song singer is not connected yet."
+            }
+            chatStatus.text = reply
+            homeScreen.setConversationText(reply)
+            speakCapriText(reply, flush = true, utteranceId = "vocal-request")
+            return true
+        }
+
     private fun sendChatMessage() {
         if (chatRequestInProgress) {
             chatStatus.text = "Capri is still answering. Give her a second."
             return
         }
+        val text = chatInput.text.toString().trim()
+        if (handleVocalCommandInUi(text)) return
         if (!CapriRemoteChatPolicy.isAllowed(remoteChatPublicConsent.isChecked)) {
             chatStatus.text = "Remote chat is off by default. Confirm that this conversation is public and non-sensitive before sending it."
             return
@@ -2126,7 +2201,6 @@ class MainActivity : Activity() {
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
         val token = gatewayTokenInput.text.toString()
         val modelId = aiHordeModelInput.text.toString().trim()
-        val text = chatInput.text.toString().trim()
         if (!endpoint.startsWith("https://", ignoreCase = true)) {
             chatStatus.text = "Set a valid HTTPS brain address first."
             return
