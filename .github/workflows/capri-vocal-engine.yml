@@ -1,0 +1,31 @@
+name: Capri Vocal Engine Source Checks
+
+on:
+  pull_request:
+    branches: [raven/owner-consent-workflow]
+    paths:
+      - "vocal-engine/**"
+      - ".github/workflows/capri-vocal-engine.yml"
+  push:
+    branches: [raven/vocal-performance-work]
+    paths:
+      - "vocal-engine/**"
+      - ".github/workflows/capri-vocal-engine.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Capri
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Compile Python sources without importing GPU dependencies
+        run: python -m compileall -q vocal-engine
+      - name: Validate bootstrap shell syntax
+        run: bash -n vocal-engine/bootstrap.sh
