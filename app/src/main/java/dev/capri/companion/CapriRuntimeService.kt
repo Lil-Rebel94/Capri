@@ -208,17 +208,46 @@ class CapriRuntimeService : Service() {
                 )
                 return
             }
+            if (request.kind == CapriVocalCommand.Kind.MOAN) {
+                val saved = CapriGatewayCredentials.readSaved(applicationContext)
+                if (saved == null) {
+                    speakReply("The private vocal engine needs saved HTTPS gateway credentials first.")
+                    sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                        .putExtra(EXTRA_VOICE_REPLY, "Private vocal engine is not configured."))
+                    return
+                }
+                CapriSpeechOutput.stop()
+                val result = CapriVocalPerformanceClient.requestMoan(saved.endpoint, saved.token)
+                result.fold(
+                    { wav ->
+                        CapriVocalPlayback.play(applicationContext, wav,
+                            onError = { message ->
+                                speakReply(message)
+                                sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                                    .putExtra(EXTRA_VOICE_REPLY, message))
+                            })
+                        sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                            .putExtra(EXTRA_VOICE_REPLY, "Capri is performing."))
+                    },
+                    { error ->
+                        val message = error.message ?: "Capri's private vocal engine is unavailable."
+                        speakReply(message)
+                        sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                            .putExtra(EXTRA_VOICE_REPLY, message))
+                    }
+                )
+                return
+            }
             val reply = when (request.kind) {
-                CapriVocalCommand.Kind.MOAN ->
-                    "I heard you. My non-verbal vocal performance engine is still being built."
                 CapriVocalCommand.Kind.SING -> {
                     val title = request.direction.takeIf { it.isNotBlank() }
                     if (title == null) {
-                        "I heard you. My own-voice singing engine is still being built."
+                        "I can convert a singing recording into my voice, but my lyrics-to-song singer is not connected yet."
                     } else {
-                        "I heard you ask for $title. My own-voice singing engine is still being built."
+                        "I heard you ask for $title. My lyrics-to-song singer is not connected yet."
                     }
                 }
+                CapriVocalCommand.Kind.MOAN -> error("Moan was handled before the reply is created.")
                 CapriVocalCommand.Kind.STOP -> error("Stop was handled before the reply is created.")
             }
             speakReply(reply)
