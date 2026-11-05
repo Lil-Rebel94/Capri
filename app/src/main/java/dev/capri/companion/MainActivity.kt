@@ -2120,6 +2120,7 @@ class MainActivity : Activity() {
             if (request.kind == CapriVocalCommand.Kind.STOP) {
                 CapriVocalRequestGate.cancel()
                 CapriVocalPerformanceClient.cancelAll()
+                CapriVocalPlayback.stop()
                 CapriSpeechOutput.stop()
                 chatStatus.text = "Stopped Capri's audio."
                 homeScreen.setConversationText(chatStatus.text.toString())
