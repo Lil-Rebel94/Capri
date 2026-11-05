@@ -119,3 +119,18 @@ Revised order:
 2. Compare the result to speaker-53 reference audio and reject it if Capri's timbre drifts or the output sounds like the source singer.
 3. Keep SoulX-Singer as the alternative direct singing synthesizer if a verified Capri singing reference can be established.
 4. Do not fetch or install either model until an approved acquisition and self-hosted GPU plan exists.
+
+## Singing by Capri's own initiative
+
+Singing should support both direct requests and self-chosen performances. Self-initiated singing is a separate owner-controlled capability, not an automatic consequence of libido or general initiative.
+
+When enabled, Capri may choose to sing an original melody or an owner-approved/public-domain song only when:
+- the app is powered on and the audio output is idle;
+- no conversation, notification, navigation, or other active audio should be interrupted;
+- the owner is in an appropriate private listening context, when that can be reliably established;
+- a cooldown and short-duration limit are satisfied;
+- the owner can stop it immediately with "stop" or "stop singing".
+
+Default state is off until the owner explicitly enables it. It never starts during a phone call, while another app owns audio focus, or while the owner is speaking. The feature must not upload private voice references or use copyrighted lyrics without authorization. Capri can compose original lyrics and melodies; any self-chosen song should be original or public-domain unless the owner supplies or licenses the material.
+
+Moans remain request/scene-triggered only; there is no random autonomous moaning.
