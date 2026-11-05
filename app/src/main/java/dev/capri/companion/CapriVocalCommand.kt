@@ -16,9 +16,8 @@ internal object CapriVocalCommand {
     )
 
     private val moanPatterns = listOf(
-        Regex("""^(?:please\s+)?moan(?:\s+for\s+me)?(?:\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
-        Regex("""^let\s+me\s+hear\s+you\s+moan[.!?]*$""", RegexOption.IGNORE_CASE),
-        Regex("""^give\s+me\s+a\s+moan[.!?]*$""", RegexOption.IGNORE_CASE)
+        Regex("""^(?:please\s+)?(?:can\s+you\s+)?moan(?:\s+for\s+me)?(?:\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
+        Regex("""^(?:please\s+)?(?:let\s+me\s+hear\s+you\s+moan|give\s+me\s+a\s+moan|(?:make|do)\s+(?:a\s+)?moan(?:ing\s+sound)?)(?:\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE)
     )
 
     private val simpleSingPattern = Regex(
