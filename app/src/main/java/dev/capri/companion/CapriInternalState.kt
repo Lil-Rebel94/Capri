@@ -52,18 +52,28 @@ internal object CapriInternalStateEngine {
         val text = message.trim().lowercase()
         if (text.isEmpty()) return CapriInternalEventKind.CONVERSATION
 
+        if (listOf("i don't love you", "i do not love you", "don't say i love you",
+                "do not say i love you", "not in love with you", "don't hug me",
+                "do not hug me", "no kiss").any(text::contains)) {
+            return CapriInternalEventKind.CONVERSATION
+        }
+
+        if (listOf("not a good job", "not good job", "wasn't a good job",
+                "was not a good job", "not well done", "not a great job", "not great job")
+                .any(text::contains)) return CapriInternalEventKind.CORRECTION
+
         if (listOf("i love you", "love you too", "miss you", "sending a hug", "hug you", "kiss you")
                 .any(text::contains)) return CapriInternalEventKind.AFFECTION
-
-        if (listOf("good job", "great job", "nice work", "well done", "you nailed it",
-                "that's perfect", "thats perfect", "that's great", "thats great",
-                "amazing work", "proud of you", "exactly what i wanted")
-                .any(text::contains)) return CapriInternalEventKind.PRAISE
 
         if (listOf("not what i asked", "that's wrong", "thats wrong", "you got that wrong",
                 "you missed", "stop doing that", "don't assume", "dont assume",
                 "you're looping", "you are looping", "wrong direction")
                 .any(text::contains)) return CapriInternalEventKind.CORRECTION
+
+        if (listOf("good job", "great job", "nice work", "well done", "you nailed it",
+                "that's perfect", "thats perfect", "that's great", "thats great",
+                "amazing work", "proud of you", "exactly what i wanted")
+                .any(text::contains)) return CapriInternalEventKind.PRAISE
 
         if (listOf("i'm curious", "im curious", "i wonder", "what if", "interesting question")
                 .any(text::contains)) return CapriInternalEventKind.CURIOSITY
