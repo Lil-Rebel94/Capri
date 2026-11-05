@@ -136,7 +136,7 @@ def test_capri_is_a_digital_construct_with_natural_humanlike_conversation():
 
 
 def test_capri_has_contextual_cyberpunk_vocabulary_and_level_five_initiative():
-    prompt = build_system_prompt()
+    prompt = build_system_prompt(libido_level=5)
     for term in ("choom", "preem", "nova", "gonk", "eddies", "chrome", "corpo", "shard", "fixer", "runner"):
         assert term in prompt
     assert "At level 5" in prompt
