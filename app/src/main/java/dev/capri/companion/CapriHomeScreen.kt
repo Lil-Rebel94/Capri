@@ -62,7 +62,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onManageVoice: (() -> Unit)? = null
     var onVoiceInput: (() -> Unit)? = null
     var onStatusRequested: (() -> Unit)? = null
-    var onLibidoChanged: ((Int) -> Unit)? = null
+    var onRelicChanged: ((Int) -> Unit)? = null
 
     private lateinit var webView: WebView
     private val draftInput = EditText(context)
@@ -75,7 +75,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private val secondaryImage = ImageView(context)
     private val powerButton = TextView(context)
     private var poweredOn = false
-    private var selectedLibido = 1
+    private var selectedRelic = 1
     private var conversationText = ""
     @Volatile private var draftText = ""
     private var avatarState = CapriAvatarPresence.IDLE.name
@@ -91,13 +91,13 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         )
     }
 
-    fun setLibidoLevel(level: Int, notify: Boolean = false) {
-        selectedLibido = level.coerceIn(1, 5)
-        runJs("setLibidoLevel($selectedLibido);")
-        if (notify) onLibidoChanged?.invoke(selectedLibido)
+    fun setRelicLevel(level: Int, notify: Boolean = false) {
+        selectedRelic = level.coerceIn(1, 5)
+        runJs("setRelicLevel($selectedRelic);")
+        if (notify) onRelicChanged?.invoke(selectedRelic)
     }
 
-    fun libidoLevel(): Int = selectedLibido
+    fun relicLevel(): Int = selectedRelic
 
 
     fun setPowerState(isOn: Boolean) {
@@ -149,11 +149,18 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     fun openStatusWindow() {
         onStatusRequested?.invoke()
         popupOverlay.visibility = View.VISIBLE
+        popupOverlay.isClickable = true
+        popupOverlay.isFocusableInTouchMode = true
+        popupOverlay.bringToFront()
+        popupOverlay.requestFocus()
     }
 
     fun closeStatusWindow() {
         popupOverlay.visibility = View.GONE
+        webView.requestFocus()
     }
+
+    fun isStatusWindowOpen(): Boolean = popupOverlay.visibility == View.VISIBLE
 
     private fun buildHome() {
         webView = WebView(context).apply {
@@ -186,8 +193,8 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
                 }
 
                 @JavascriptInterface
-                fun setLibido(level: Int) {
-                    this@CapriHomeScreen.post { setLibidoLevel(level, notify = true) }
+                fun setRelic(level: Int) {
+                    this@CapriHomeScreen.post { setRelicLevel(level, notify = true) }
                 }
 
                 @JavascriptInterface
@@ -217,7 +224,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    runJs("setLibidoLevel($selectedLibido);setPowerState($poweredOn);" +
+                    runJs("setRelicLevel($selectedRelic);setPowerState($poweredOn);" +
                         "setConversationText(${JSONObject.quote(conversationText)});" +
                         "setDraft(${JSONObject.quote(draftText)});" +
                         "setAvatarPresence(${JSONObject.quote(avatarState)});")
@@ -236,6 +243,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private fun buildStatusWindow() {
         val dim = View(context).apply {
             setBackgroundColor(0xCC02060D.toInt())
+            isClickable = true
             setOnClickListener { closeStatusWindow() }
         }
         popupOverlay.addView(dim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -259,12 +267,17 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         titleRow.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
         val close = TextView(context).apply {
             text = "×"
+            minWidth = dp(48)
+            minHeight = dp(48)
             textSize = 28f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setOnClickListener { closeStatusWindow() }
         }
         titleRow.addView(close, LinearLayout.LayoutParams(dp(40), dp(42)))
+        panel.isClickable = true
+        panel.isFocusable = true
+        panel.setOnClickListener { /* consume taps inside the dialog surface */ }
         panel.addView(titleRow)
 
         addSection(panel, "STATUS", statusRows)
