@@ -37,6 +37,9 @@ class CapriRuntimeService : Service() {
     private val conversationExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Capri-Background-Conversation").apply { isDaemon = true }
     }
+    private val vocalPerformanceExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "Capri-Vocal-Performance").apply { isDaemon = true }
+    }
     private val fillerScheduler = Executors.newSingleThreadScheduledExecutor { task ->
         Thread(task, "Capri-Conversation-Filler").apply { isDaemon = true }
     }
@@ -52,6 +55,12 @@ class CapriRuntimeService : Service() {
             if (command.isBlank() || capturedAt <= 0L ||
                 System.currentTimeMillis() - capturedAt !in 0L..30_000L) return
             if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_DESIRED_ON, false)) return
+            if (CapriVocalCommand.parse(command)?.kind == CapriVocalCommand.Kind.STOP) {
+                CapriVocalRequestGate.cancel()
+                CapriVocalPerformanceClient.cancelAll()
+                CapriVocalPlayback.stop()
+                CapriSpeechOutput.stop()
+            }
             conversationExecutor.execute { handleBackgroundVoiceCommand(command) }
         }
     }
@@ -201,17 +210,67 @@ class CapriRuntimeService : Service() {
         // or produce a non-verbal vocalization that the audio engine cannot render yet.
         // A direct one-shot request works at any libido setting and never changes that setting.
         CapriVocalCommand.parse(command)?.let { request ->
+            if (request.kind == CapriVocalCommand.Kind.STOP) {
+                CapriVocalRequestGate.cancel()
+                CapriVocalPerformanceClient.cancelAll()
+                CapriSpeechOutput.stop()
+                sendBroadcast(
+                    Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                        .putExtra(EXTRA_VOICE_REPLY, "Stopped.")
+                )
+                return
+            }
+            if (request.kind == CapriVocalCommand.Kind.MOAN) {
+                val saved = CapriGatewayCredentials.readSaved(applicationContext)
+                if (saved == null) {
+                    speakReply("The private vocal engine needs saved HTTPS gateway credentials first.")
+                    sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                        .putExtra(EXTRA_VOICE_REPLY, "Private vocal engine is not configured."))
+                    return
+                }
+                val requestId = CapriVocalRequestGate.begin()
+                CapriVocalPerformanceClient.cancelAll()
+                CapriSpeechOutput.stop()
+                vocalPerformanceExecutor.execute {
+                    val result = CapriVocalPerformanceClient.requestMoan(saved.endpoint, saved.token, requestId)
+                    if (!CapriVocalRequestGate.isCurrent(requestId)) return@execute
+                    result.fold(
+                        { wav ->
+                            if (!CapriVocalRequestGate.isCurrent(requestId)) return@fold
+                            CapriVocalPlayback.play(applicationContext, wav,
+                                onError = { message ->
+                                    if (CapriVocalRequestGate.isCurrent(requestId)) {
+                                        speakReply(message)
+                                        sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                                            .putExtra(EXTRA_VOICE_REPLY, message))
+                                    }
+                                })
+                            sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                                .putExtra(EXTRA_VOICE_REPLY, "Capri is performing."))
+                        },
+                        { error ->
+                            if (CapriVocalRequestGate.isCurrent(requestId)) {
+                                val message = error.message ?: "Capri's private vocal engine is unavailable."
+                                speakReply(message)
+                                sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                                    .putExtra(EXTRA_VOICE_REPLY, message))
+                            }
+                        }
+                    )
+                }
+                return
+            }
             val reply = when (request.kind) {
-                CapriVocalCommand.Kind.MOAN ->
-                    "I heard you. My non-verbal vocal performance engine is still being built."
                 CapriVocalCommand.Kind.SING -> {
                     val title = request.direction.takeIf { it.isNotBlank() }
                     if (title == null) {
-                        "I heard you. My own-voice singing engine is still being built."
+                        "I can convert a singing recording into my voice, but my lyrics-to-song singer is not connected yet."
                     } else {
-                        "I heard you ask for $title. My own-voice singing engine is still being built."
+                        "I heard you ask for $title. My lyrics-to-song singer is not connected yet."
                     }
                 }
+                CapriVocalCommand.Kind.MOAN -> error("Moan was handled before the reply is created.")
+                CapriVocalCommand.Kind.STOP -> error("Stop was handled before the reply is created.")
             }
             speakReply(reply)
             sendBroadcast(
@@ -307,8 +366,6 @@ class CapriRuntimeService : Service() {
                 rawHistory
             }
             val history = org.json.JSONArray(decodedHistory)
-            val internalState = runCatching { internalStateStore.recordOwnerMessage(command) }
-                .getOrDefault(CapriInternalStateSnapshot())
             val messages = mutableListOf<Pair<String, String>>()
             val preferences = getSharedPreferences(OWNER_PREFERENCES, MODE_PRIVATE)
             val mode = preferences.getString("selected_acting_mode", "GLEEFUL_MISCHIEF") ?: "GLEEFUL_MISCHIEF"
@@ -339,8 +396,7 @@ class CapriRuntimeService : Service() {
                 }) +
                 "Future solo-avatar intimacy requires an explicitly adult fictional avatar, separate owner enablement, private-by-default presentation, and immediate stop. Libido alone never enables it or controls physical hardware. " +
                 "Approximate profanity frequency across suitable casual turns: levels 1–5 = 25%, 35%, 45%, 60%, 75%. Level 1 uses fuck semi-occasionally; frequency/intensity rise with libido. Broad uncensored adult vocabulary includes damn, hell, crap, shit, bullshit, piss, ass, asshole, bastard, bitch, son of a bitch, fuck, fucking, fucker, motherfucker, dick, dickhead, prick, cock, pussy, cunt, twat, whore, slut, skank, and related terms. Never use protected-class slurs or hateful abuse; read the room. " +
-                "Never claim to have performed actions unless actually done. " +
-                CapriInternalStateEngine.promptContext(internalState)
+                "Never claim to have performed actions unless actually done."
             ))
             val first = (history.length() - 12).coerceAtLeast(0)
             for (index in first until history.length()) {
@@ -353,7 +409,6 @@ class CapriRuntimeService : Service() {
             messages.add("user" to cleanCommand)
             val generated = localInference.generate(messages, 160).trim()
             check(generated.isNotBlank()) { "The local model returned an empty reply." }
-            internalStateStore.record(CapriInternalEventKind.RESPONSE_COMPLETED, 0.35)
             val updated = org.json.JSONArray()
             for (index in first until history.length()) {
                 val item = history.optJSONObject(index) ?: continue
@@ -365,7 +420,6 @@ class CapriRuntimeService : Service() {
             historyPrefs.edit().putString("recent_conversation", encryptedHistory).apply()
             generated
         }.getOrElse { error ->
-            runCatching { internalStateStore.record(CapriInternalEventKind.RESPONSE_FAILED, 0.35) }
             "I heard you. " + (error.message ?: "My local conversation engine is not ready.")
         }
         responseReady.set(true)
@@ -565,6 +619,7 @@ class CapriRuntimeService : Service() {
         workerControlFuture?.cancel(false)
         localInference.cancelGeneration()
         localInference.unloadModel()
+        vocalPerformanceExecutor.shutdownNow()
         conversationExecutor.shutdownNow()
         fillerScheduler.shutdownNow()
         if (speechReceiverRegistered) {
