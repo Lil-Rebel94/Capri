@@ -257,9 +257,16 @@ internal class CapriInternalStateStore(context: Context) {
 
     private fun readLocked(): CapriInternalStateSnapshot {
         val encrypted = preferences.getString(STATE_KEY, null) ?: return CapriInternalStateSnapshot()
-        val plain = runCatching { CapriChatCipher.decrypt(encrypted, "state") }.getOrNull()
-            ?: return CapriInternalStateSnapshot()
-        return runCatching { decode(plain) }.getOrDefault(CapriInternalStateSnapshot())
+        val plain = runCatching { CapriChatCipher.decrypt(encrypted, "state") }.getOrElse {
+            throw IllegalStateException(
+                "Saved internal state could not be decrypted; the original data was preserved.", it
+            )
+        }
+        return runCatching { decode(plain) }.getOrElse {
+            throw IllegalStateException(
+                "Saved internal state could not be read; the original data was preserved.", it
+            )
+        }
     }
 
     private fun saveLocked(state: CapriInternalStateSnapshot) {
