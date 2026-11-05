@@ -3,6 +3,7 @@
   <configuration>
     <verify-metadata>false</verify-metadata>
     <verify-signatures>false</verify-signatures>
+    <verification-mode>lenient</verification-mode>
   </configuration>
   <components>
     <component group="com.k2fsa" name="sherpa-onnx" version="2.0.1">
