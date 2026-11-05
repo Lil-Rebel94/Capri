@@ -55,7 +55,8 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 let remoteMode=false;
 function bridge(name){try{if(window.CapriBridge&&typeof window.CapriBridge[name]==='function')window.CapriBridge[name]()}catch(e){}}
 function selectLevel(level){
- setRelicLevel(level);
+ const modes={1:'NORMAL',2:'NORMAL',3:'MAID',4:'CAT',5:'NSFW'};
+ setRelicLevel(level,modes[level]||'NORMAL');
  try{window.CapriBridge&&window.CapriBridge.setRelic(level)}catch(e){}
 }
 function draftChanged(value){try{window.CapriBridge&&window.CapriBridge.draftChanged(value)}catch(e){}}
@@ -73,14 +74,15 @@ function toggleMode(){
  indicator.style.textShadow=remoteMode?'0 0 5px #ff456b':'0 0 5px #087c49';
  document.getElementById('modeToggle').setAttribute('aria-label',remoteMode?'Remote chat selected. Switch to local chat':'Local chat selected. Switch to remote chat');
 }
-function setRelicLevel(level){
+function setRelicLevel(level,mode){
  const selected=Math.max(1,Math.min(5,Number(level)||1));
  document.querySelectorAll('.level').forEach((el,i)=>el.classList.toggle('active',i+1===selected));
  const styles={1:'NORMAL',2:'NORMAL',3:'MAID',4:'CAT',5:'NSFW'};
  const files={NORMAL:'capri-home-preview-2160.svg',MAID:'capri-home-preview-2160-maid.svg',CAT:'capri-home-preview-2160-cat.svg',NSFW:'capri-home-preview-2160-nsfw.svg'};
- document.body.dataset.avatarStyle=styles[selected];
+ const avatarStyle=mode||styles[selected];
+ document.body.dataset.avatarStyle=avatarStyle;
  const art=document.getElementById('art');
- if(art.dataset.avatarStyle!==styles[selected]){art.dataset.avatarStyle=styles[selected];art.src=files[styles[selected]];}
+ if(art.dataset.avatarStyle!==avatarStyle){art.dataset.avatarStyle=avatarStyle;art.src=files[avatarStyle];}
  document.getElementById('voiceQuick').setAttribute('aria-label','Open Capri voice settings. Current Relic level '+selected);
 }
 let powerOn=false;
