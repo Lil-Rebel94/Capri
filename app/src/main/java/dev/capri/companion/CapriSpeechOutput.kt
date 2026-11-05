@@ -131,6 +131,7 @@ internal object CapriSpeechOutput {
     }
 
     fun stop() {
+        CapriVocalPlayback.stop()
         requests.incrementAndGet()
         executor.queue.clear()
         runCatching { track?.pause() }
