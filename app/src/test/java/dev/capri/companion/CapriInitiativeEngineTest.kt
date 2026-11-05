@@ -10,7 +10,7 @@ class CapriInitiativeEngineTest {
     private fun candidate(id: String, topic: String, priority: Double = 0.5, relevance: Double = 0.5) =
         CapriInitiativeCandidate(id, CapriInitiativeKind.OBSERVATION, "Grounded note $id",
             topic, relevance, priority, now - 100, now + 10_000)
-    private fun context() = CapriInitiativeContext(true, true, CapriUserActivity.UNKNOWN,
+    private fun context() = CapriInitiativeContext(true, true, CapriUserActivity.SPEAKING_TO_CAPRI,
         false, null, now, minimumCooldownMillis = 0)
 
     @Test fun selectsHighestWeightedCandidate() {
