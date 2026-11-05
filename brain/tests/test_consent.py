@@ -49,8 +49,13 @@ def test_later_reminder_waits_30_to_60_minutes_and_is_one_shot():
     reminded = mark_reminded(request, now=2800, target_present=True)
     assert reminded.state is State.AWAITING_FINGERPRINT
     assert reminded.created_at == 2800
-    approved = verify_fingerprint(reminded, verified=True, now=2801,
-                                   target_present=True)
+    # A reminder only reopens the question; it is not renewed consent.
+    still_pending = verify_fingerprint(reminded, verified=True, now=2801,
+                                       target_present=True)
+    assert still_pending.state is State.AWAITING_FINGERPRINT
+    renewed = reply(reminded, Reply.YES, now=2801)
+    approved = verify_fingerprint(renewed, verified=True, now=2802,
+                                  target_present=True)
     assert approved.state is State.APPROVED
     assert not reminder_due(reminded, now=4000, target_present=True)
 
@@ -77,12 +82,14 @@ def test_fingerprint_without_normal_mode_yes_does_not_approve():
 
 def test_expired_fingerprint_window_is_rejected():
     request = reply(make_request(), Reply.YES, now=1001)
-    approved = verify_fingerprint(request, verified=True, now=1121,
+    approved = verify_fingerprint(request, verified=True, now=1120,
                                   target_present=True)
     assert approved.state is State.APPROVED
-    assert not can_execute(approved, now=1242, target_id="device-1",
+    assert not can_execute(approved, now=1241, target_id="device-1",
                            action_id="inspect", capability_id="device.read",
                            target_present=True, target_authenticated=True,
                            capability_granted=True, target_owner_authorized=True)
-    assert verify_fingerprint(request, verified=True, now=1121.1,
+    assert verify_fingerprint(request, verified=True, now=1120.1,
+                              target_present=True).state is State.EXPIRED
+    assert verify_fingerprint(request, verified=True, now=1120.1,
                               target_present=False).state is State.EXPIRED
