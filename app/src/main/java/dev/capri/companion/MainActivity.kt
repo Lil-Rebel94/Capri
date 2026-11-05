@@ -3335,7 +3335,7 @@ class MainActivity : Activity() {
             installed -> "Voice files exist, but the official archive verification record is missing. Re-import the official ZIP."
             else -> "Not installed. Choose the original capri-voice-1.zip from Capri Desktop. The importer verifies its exact size and SHA-256 before extracting anything."
         }
-        val instructions = "\\n\\nIn chat, say \\"moan\\" for a one-shot private vocal performance. Say \\"sing\\" to choose a WAV singing recording and convert it into Capri's voice. Singing from lyrics or a title is not connected yet; selected audio goes only to the configured private vocal engine."
+        val instructions = "\n\nIn chat, say \"moan\" for a one-shot private vocal performance. Say \"sing\" to choose a WAV singing recording and convert it into Capri's voice. Singing from lyrics or a title is not connected yet; selected audio goes only to the configured private vocal engine."
         val message = TextView(this).apply {
             text = status + instructions
             textSize = 15f
