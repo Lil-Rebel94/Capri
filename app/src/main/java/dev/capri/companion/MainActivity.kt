@@ -2179,7 +2179,7 @@ class MainActivity : Activity() {
             }
             val title = request.direction.takeIf { it.isNotBlank() }
             val reply = if (title == null) {
-                "I can convert a singing recording into my voice, but my lyrics-to-song singer is not connected yet."
+                "My singing generator is not connected yet, so I cannot sing a requested song yet."
             } else {
                 "I heard you ask for $title. My lyrics-to-song singer is not connected yet."
             }
