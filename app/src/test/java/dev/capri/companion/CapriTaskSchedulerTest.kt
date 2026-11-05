@@ -63,7 +63,8 @@ class CapriTaskSchedulerTest {
         ledger.recordDecision(CapriAccessGrant(
             id = "wrong-target-grant", targetId = "another-device",
             capability = "device.read", scope = "status",
-            decision = CapriAccessDecision.GRANTED, grantedAtMillis = clock, expiresAtMillis = null
+            decision = CapriAccessDecision.GRANTED, grantedAtMillis = clock,
+            expiresAtMillis = clock + CapriTaskScheduler.DEFAULT_APPROVAL_GRANT_TTL_MILLIS
         ))
         scheduler.enqueue(mismatched)
         assertNull(scheduler.next().task)
@@ -84,7 +85,57 @@ class CapriTaskSchedulerTest {
         scheduler.enqueue(queued)
         scheduler.requireApproval(queued.id, "expiring-grant")
         scheduler.resolveApproval(queued.id, "expiring-grant", true)
-        clock = 100_000L
+        clock = 101L + CapriTaskScheduler.DEFAULT_APPROVAL_GRANT_TTL_MILLIS
+        assertNull(scheduler.next().task)
+        assertEquals(CapriTaskState.QUEUED, repo.get(queued.id)?.state)
+    }
+
+
+    @Test fun approvalGrantHasFiniteLifetimeAndIsValidBeforeExpiry() {
+        val queued = task("finite", CapriTaskRisk.PRIVILEGED_DEVICE)
+        scheduler.enqueue(queued)
+        scheduler.requireApproval(queued.id, "finite-grant")
+        scheduler.resolveApproval(queued.id, "finite-grant", true)
+        assertNotNull(scheduler.next().task)
+    }
+
+    @Test fun grantCannotBeReusedByAnotherTaskWithMatchingScope() {
+        val original = task("original-task", CapriTaskRisk.PRIVILEGED_DEVICE)
+        val copied = task("z-copied-task", CapriTaskRisk.PRIVILEGED_DEVICE).copy(
+            targetId = original.targetId,
+            requestedCapability = original.requestedCapability,
+            requestedScope = original.requestedScope,
+            authorizationGrantId = "single-task-grant"
+        )
+        scheduler.enqueue(original)
+        scheduler.requireApproval(original.id, "single-task-grant")
+        scheduler.resolveApproval(original.id, "single-task-grant", true)
+        scheduler.enqueue(copied)
+        assertEquals("original-task", scheduler.next().task?.id)
+        assertNull(scheduler.next().task)
+    }
+
+    @Test fun newerGrantCannotReviveAnOlderTaskGrant() {
+        val queued = task("old-grant", CapriTaskRisk.PRIVILEGED_DEVICE)
+        scheduler.enqueue(queued)
+        scheduler.requireApproval(queued.id, "old-grant-id")
+        scheduler.resolveApproval(queued.id, "old-grant-id", true)
+        clock = 101L + CapriTaskScheduler.DEFAULT_APPROVAL_GRANT_TTL_MILLIS
+        ledger.recordDecision(CapriAccessGrant(
+            id = "new-grant-id", targetId = queued.targetId!!,
+            capability = queued.requestedCapability!!, scope = queued.requestedScope!!,
+            decision = CapriAccessDecision.GRANTED, grantedAtMillis = clock,
+            expiresAtMillis = clock + CapriTaskScheduler.DEFAULT_APPROVAL_GRANT_TTL_MILLIS
+        ))
+        assertNull(scheduler.next().task)
+    }
+
+    @Test fun approvalGrantRejectsClockBeforeItsIssueTime() {
+        val queued = task("clock-rollback", CapriTaskRisk.PRIVILEGED_DEVICE)
+        scheduler.enqueue(queued)
+        scheduler.requireApproval(queued.id, "clock-grant")
+        scheduler.resolveApproval(queued.id, "clock-grant", true)
+        clock = 0L
         assertNull(scheduler.next().task)
     }
 

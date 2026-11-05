@@ -44,7 +44,8 @@ class CapriSqliteTaskRepository(context: Context) :
                 decision TEXT NOT NULL,
                 granted_at INTEGER NOT NULL,
                 expires_at INTEGER,
-                revoked_at INTEGER
+                revoked_at INTEGER,
+                task_id TEXT
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX idx_capri_grants_scope ON $AUTH_TABLE(target_id, capability, scope, granted_at DESC)")
@@ -64,6 +65,9 @@ class CapriSqliteTaskRepository(context: Context) :
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN authorization_grant_id TEXT")
             db.execSQL("UPDATE $TABLE SET approval_granted = 0")
         }
+        if (oldVersion in 4 until 6) {
+            db.execSQL("ALTER TABLE $AUTH_TABLE ADD COLUMN task_id TEXT")
+        }
         if (oldVersion < 4) {
             db.execSQL("""
                 CREATE TABLE $AUTH_TABLE (
@@ -74,7 +78,8 @@ class CapriSqliteTaskRepository(context: Context) :
                     decision TEXT NOT NULL,
                     granted_at INTEGER NOT NULL,
                     expires_at INTEGER,
-                    revoked_at INTEGER
+                    revoked_at INTEGER,
+                    task_id TEXT
                 )
             """.trimIndent())
             db.execSQL("CREATE INDEX idx_capri_grants_scope ON $AUTH_TABLE(target_id, capability, scope, granted_at DESC)")
@@ -98,14 +103,15 @@ class CapriSqliteTaskRepository(context: Context) :
         check(changed == 1) { "Task update affected " + changed + " rows for " + task.id }
     }
 
-    @Synchronized override fun put(grant: CapriAccessGrant) {
+    @Synchronized override fun putIfAbsent(grant: CapriAccessGrant): Boolean {
         val values = ContentValues().apply {
             put("id", grant.id); put("target_id", grant.targetId)
             put("capability", grant.capability); put("scope", grant.scope)
             put("decision", grant.decision.name); put("granted_at", grant.grantedAtMillis)
             put("expires_at", grant.expiresAtMillis); put("revoked_at", grant.revokedAtMillis)
+            put("task_id", grant.taskId)
         }
-        writableDatabase.insertWithOnConflict(AUTH_TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        return writableDatabase.insertWithOnConflict(AUTH_TABLE, null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1L
     }
 
     @Synchronized override fun find(id: String): CapriAccessGrant? =
@@ -132,6 +138,10 @@ class CapriSqliteTaskRepository(context: Context) :
             val index = getColumnIndexOrThrow(column)
             return if (isNull(index)) null else getLong(index)
         }
+        fun nullableText(column: String): String? {
+            val index = getColumnIndexOrThrow(column)
+            return if (isNull(index)) null else getString(index)
+        }
         return CapriAccessGrant(
             id = getString(getColumnIndexOrThrow("id")),
             targetId = getString(getColumnIndexOrThrow("target_id")),
@@ -140,7 +150,8 @@ class CapriSqliteTaskRepository(context: Context) :
             decision = CapriAccessDecision.valueOf(getString(getColumnIndexOrThrow("decision"))),
             grantedAtMillis = getLong(getColumnIndexOrThrow("granted_at")),
             expiresAtMillis = nullableLong("expires_at"),
-            revokedAtMillis = nullableLong("revoked_at")
+            revokedAtMillis = nullableLong("revoked_at"),
+            taskId = nullableText("task_id")
         )
     }
 
@@ -182,7 +193,7 @@ class CapriSqliteTaskRepository(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "capri_engineering.db"
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
         private const val TABLE = "engineering_tasks"
         private const val AUTH_TABLE = "access_grants"
     }
