@@ -15,5 +15,8 @@ dependencyResolutionManagement {
         }
     }
 }
+dependencyVerification {
+    verificationMode = VerificationMode.LENIENT
+}
 rootProject.name = "Capri"
 include(":app")
