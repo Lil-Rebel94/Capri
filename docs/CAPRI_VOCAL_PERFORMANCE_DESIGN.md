@@ -15,6 +15,7 @@ The existing voice identity remains locked to the owner-selected Kokoro pack, sp
 - `sing`, `sing for me`, `sing [direction/title]`.
 
 This first layer is intent classification only. It deliberately does not claim the existing speech engine can perform either capability. It avoids interpreting ordinary discussion or negated requests as performance commands.
+The Android app now intercepts direct moan/sing/stop commands from both local and remote chat send paths before normal model routing. A direct moan request is sent only to the configured private vocal engine; stop cancels the active request and playback. Background voice-command handling also supports moan and stop. The singing command is recognized but currently reports that the singing generator is not connected.
 
 A direct moan request is a one-shot owner request and can be made outside an intimate scene. It must not cause Capri to initiate sexual behavior or imply that a request is consent to anything else. In an intimate scene, the existing adult-fiction and libido rules continue to apply; libido level 1 remains nonsexual unless the owner explicitly requests a one-off performance. A stop command must interrupt playback immediately.
 
@@ -49,9 +50,9 @@ A pitch-shifted speech sample may be useful as a research prototype, but it is n
 
 - Canonical voice identity: source-integrated, device playback not yet verified.
 - Direct moan/sing command recognition: source-integrated with unit tests authored; CI not yet verified.
-- Natural non-verbal moan synthesis: not implemented.
-- Same-identity singing synthesis: not implemented.
-- UI controls and scene triggers: not implemented.
+- Experimental non-verbal source generation plus Seed-VC voice conversion is implemented in the private CUDA service, but it has not been executed or listening-tested; it is not an accepted Capri moan yet.
+- Same-identity lyrics/score-to-singing synthesis: not implemented. A private WAV singing-conversion endpoint exists, but there is no in-app source picker or connected singing-source generator.
+- Dedicated UI controls and scene triggers: not implemented; direct text/voice commands are the current entry points.
 - No additional voice model or audio pack has been downloaded.
 - No device installation or microphone/audio testing has been performed.
 
@@ -72,7 +73,7 @@ Neither capability is considered complete until the actual sound is rendered and
 
 ### Adoption decision
 
-Prototype SoulX-Singer first for singing, with a 20–30 second clean reference rendered from the verified speaker-53 Kokoro engine. The reference stays on-device or on an owner-controlled machine; do not upload it to a public demo. Benchmark inference and compare output against the canonical reference before integration. Do not download weights or install dependencies until a separate owner-approved model acquisition step. For moans, investigate a dedicated non-verbal synthesis route and voice-identity conditioning; do not substitute Soundgen's generic acoustic output as Capri's voice.
+Prototype SoulX-Singer first for singing. First test whether a 20–30 second clean speaker-53 Kokoro speech reference is accepted and preserves timbre; the official UI recommends a clean singing reference, so do not assume speech-only conditioning is sufficient. If it fails, test the private Seed-VC conversion path to create a short Capri-voiced singing reference, then evaluate SoulX-Singer with that clip. Keep the reference on-device or on an owner-controlled machine; do not upload it to a public demo. Benchmark inference and compare output against the canonical reference before integration. Do not download weights or install dependencies until a separate owner-approved model acquisition step. For moans, keep SoundGen as a generic source generator only and require successful identity-preserving conversion plus listening review before calling the result Capri's voice.
 
 ## Updated candidate findings
 
