@@ -16,27 +16,29 @@ internal object CapriVocalCommand {
     )
 
     private val moanPatterns = listOf(
-        Regex("""^(?:please\s+)?moan(?:\s+for\s+me)?(?:\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
-        Regex("""^let\s+me\s+hear\s+you\s+moan[.!?]*$""", RegexOption.IGNORE_CASE),
-        Regex("""^give\s+me\s+a\s+moan[.!?]*$""", RegexOption.IGNORE_CASE)
+        Regex("""^(?:please\\s+)?moan(?:\\s+for\\s+me)?(?:\\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
+        Regex("""^let\\s+me\\s+hear\\s+you\\s+moan[.!?]*$""", RegexOption.IGNORE_CASE),
+        Regex("""^give\\s+me\\s+a\\s+moan[.!?]*$""", RegexOption.IGNORE_CASE)
     )
 
-    private val singPattern = Regex(
-        """^(?:please\s+)?(?:sing(?:\s+for\s+me)?|sing\s+me\s+(.+)|sing\s+(.+)|can\s+you\s+sing(?:\s+(.+))?)(?:\s+please)?[.!?]*$""",
+    private val simpleSingPattern = Regex(
+        """^(?:please\\s+)?(?:sing(?:\\s+for\\s+me)?|can\\s+you\\s+sing(?:\\s+for\\s+me)?)(?:\\s+please)?[.!?]*$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val directedSingPattern = Regex(
+        """^(?:please\\s+)?(?:sing(?:\\s+me)?|can\\s+you\\s+sing)\\s+(.+?)(?:\\s+please)?[.!?]*$""",
         RegexOption.IGNORE_CASE
     )
 
     fun parse(command: String): Request? {
-        val normalized = command.trim().replace(Regex("""\s+"""), " ")
+        val normalized = command.trim().replace(Regex("""\\s+"""), " ")
         if (normalized.isEmpty()) return null
         if (moanPatterns.any { it.matches(normalized) }) {
             return Request(Kind.MOAN)
         }
-        val match = singPattern.matchEntire(normalized) ?: return null
-        val direction = (match.groups[1]?.value
-            ?: match.groups[2]?.value
-            ?: match.groups[3]?.value
-            ?: "").trim().trimEnd('.', '!', '?')
+        if (simpleSingPattern.matches(normalized)) return Request(Kind.SING)
+        val directed = directedSingPattern.matchEntire(normalized) ?: return null
+        val direction = directed.groupValues[1].trim().trimEnd('.', '!', '?')
         return Request(Kind.SING, direction)
     }
 }
