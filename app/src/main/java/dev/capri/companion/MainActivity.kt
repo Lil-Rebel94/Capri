@@ -3249,9 +3249,33 @@ class MainActivity : Activity() {
             else -> "Not installed. Choose the original capri-voice-1.zip from Capri Desktop. The importer verifies its exact size and SHA-256 before extracting anything."
         }
         val message = TextView(this).apply { text = status; textSize = 15f; setPadding(48, 24, 48, 12) }
+        val dialogContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(message, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(Button(this@MainActivity).apply {
+                text = "Play Capri's test phrase"
+                isEnabled = installed && savedHash.equals(CapriVoicePackImporter.EXPECTED_ARCHIVE_SHA256, true)
+                setOnClickListener {
+                    text = "Speaking…"
+                    CapriSpeechOutput.speak(
+                        applicationContext,
+                        "Hey choom! What the fuck do you want? Heh!",
+                        flush = true,
+                        onDone = {
+                            text = "Play Capri's test phrase"
+                            message.text = "Test phrase finished using Capri's local Kokoro speaker 53."
+                        },
+                        onError = { error ->
+                            text = "Play Capri's test phrase"
+                            message.text = "Capri's test phrase failed: $error"
+                        }
+                    )
+                }
+            }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
         val dialog = AlertDialog.Builder(this)
             .setTitle("Capri voice — Kokoro")
-            .setView(message)
+            .setView(dialogContent)
             .setNegativeButton("Close", null)
             .setNeutralButton("Sing vocal-only WAV", null)
             .setPositiveButton("Choose voice ZIP", null)
