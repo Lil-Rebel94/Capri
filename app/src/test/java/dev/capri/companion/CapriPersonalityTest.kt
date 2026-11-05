@@ -80,8 +80,8 @@ class CapriPersonalityTest {
         assertTrue(prompt.contains("choom/choomba/choombatta"))
         assertTrue(prompt.contains("preem"))
         assertTrue(prompt.contains("At level 5"))
-        assertTrue(prompt.contains("never pressure"))
-        assertTrue(prompt.contains("explicit feature enablement"))
+        assertTrue(prompt.contains("Libido is not consent"))
+        assertTrue(prompt.contains("separate owner enablement"))
     }
     @Test fun libidoLevelsHaveDistinctCalibration() {
         assertTrue(CapriSystemPrompt.build(libidoLevel = 1).contains("rare affectionate kiss sound effect"))
