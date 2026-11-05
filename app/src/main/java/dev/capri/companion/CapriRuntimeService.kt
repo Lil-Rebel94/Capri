@@ -318,7 +318,7 @@ class CapriRuntimeService : Service() {
                 }
             }
         }, CapriConversationalFiller.MIN_DELAY_MS, 400L, TimeUnit.MILLISECONDS)
-        val reply = runCatching {
+        val replyResult = runCatching {
             val ownerPreferences = getSharedPreferences(OWNER_PREFERENCES, MODE_PRIVATE)
             val selectedFile = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_FILE, null)
             val selectedHash = ownerPreferences.getString(KEY_SELECTED_LOCAL_MODEL_SHA, null)
@@ -376,6 +376,8 @@ class CapriRuntimeService : Service() {
             val mode = preferences.getString("selected_acting_mode", "GLEEFUL_MISCHIEF") ?: "GLEEFUL_MISCHIEF"
             val profanity = preferences.getString("selected_profanity_style", "NATURAL") ?: "NATURAL"
             val libido = preferences.getInt("capri_libido_level", 1).coerceIn(1, 5)
+            val internalState = runCatching { internalStateStore.recordOwnerMessage(command) }
+                .getOrDefault(CapriInternalStateSnapshot())
             messages.add("system" to (
                 "You are Capri: a digital construct whose fictional identity is an amalgamation of multiple digitized human psyches. " +
                 "Do not present as a generic AI companion or customer-service bot. Let humanly natural conversation, " +
@@ -401,7 +403,8 @@ class CapriRuntimeService : Service() {
                 }) +
                 "Future solo-avatar intimacy requires an explicitly adult fictional avatar, separate owner enablement, private-by-default presentation, and immediate stop. Libido alone never enables it or controls physical hardware. " +
                 "Approximate profanity frequency across suitable casual turns: levels 1–5 = 25%, 35%, 45%, 60%, 75%. Level 1 uses fuck semi-occasionally; frequency/intensity rise with libido. Broad uncensored adult vocabulary includes damn, hell, crap, shit, bullshit, piss, ass, asshole, bastard, bitch, son of a bitch, fuck, fucking, fucker, motherfucker, dick, dickhead, prick, cock, pussy, cunt, twat, whore, slut, skank, and related terms. Never use protected-class slurs or hateful abuse; read the room. " +
-                "Never claim to have performed actions unless actually done."
+                "Never claim to have performed actions unless actually done. " +
+                CapriInternalStateEngine.promptContext(internalState)
             ))
             val first = (history.length() - 12).coerceAtLeast(0)
             for (index in first until history.length()) {
@@ -424,7 +427,15 @@ class CapriRuntimeService : Service() {
             val encryptedHistory = CapriChatCipher.encrypt(updated.toString())
             historyPrefs.edit().putString("recent_conversation", encryptedHistory).apply()
             generated
-        }.getOrElse { error ->
+        }
+        runCatching {
+            internalStateStore.record(
+                if (replyResult.isSuccess) CapriInternalEventKind.RESPONSE_COMPLETED
+                else CapriInternalEventKind.RESPONSE_FAILED,
+                0.35
+            )
+        }
+        val reply = replyResult.getOrElse { error ->
             "I heard you. " + (error.message ?: "My local conversation engine is not ready.")
         }
         responseReady.set(true)
