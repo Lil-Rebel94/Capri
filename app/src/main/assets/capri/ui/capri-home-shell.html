@@ -14,7 +14,7 @@ button,input{font:inherit}
 .hit{position:absolute;border:0;padding:0;margin:0;background:transparent;color:transparent;outline:none;cursor:pointer}
 #status{left:5.2%;top:4.1%;width:89.5%;height:4.0%;z-index:1}
 #power{left:78.5%;top:5.1%;width:14.5%;height:2.2%;z-index:4}
-#statusState{position:absolute;top:5.52%;right:8.5%;width:14%;height:1.8%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;color:#a5ffc0;font:700 0.75vh/1 monospace;letter-spacing:.12em;text-shadow:0 0 4px #087c49;white-space:nowrap}
+#statusState{position:absolute;top:5.52%;right:8.5%;width:10%;height:1.8%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;background:rgba(2,8,6,.76);color:#a5ffc0;font:700 0.75vh/1 monospace;letter-spacing:.12em;text-shadow:0 0 4px #087c49;white-space:nowrap;z-index:3}
 #profile{left:63.8%;top:11.25%;width:30.4%;height:3.2%;z-index:2}
 .level{width:4.45%;height:4.0%;top:37.1%;border:1px solid transparent;z-index:4}
 .level.active{border-color:#ff456b;box-shadow:0 0 9px #ff315d,inset 0 0 6px rgba(255,49,93,.55)}
@@ -44,7 +44,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 <button id="modeToggle" class="hit" aria-label="Switch between local and remote chat" onclick="toggleMode()"></button>
 <div id="linkIndicator" aria-hidden="true">●</div>
 <div id="conversation" aria-live="polite"></div>
-<input id="draft" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="true" placeholder="Talk to Capri..." aria-label="Message Capri" onkeydown="if(event.key==='Enter'){event.preventDefault();sendMessage()}">
+<input id="draft" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="true" placeholder="Talk to Capri..." aria-label="Message Capri" oninput="draftChanged(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();sendMessage()}">
 <button id="send" class="hit" aria-label="Send message to Capri" onclick="sendMessage()"></button>
 <button id="mic" class="hit" aria-label="Speak to Capri using microphone" onclick="bridge('startVoiceInput')"></button>
 </div>
@@ -55,11 +55,13 @@ function selectLevel(level){
  document.querySelectorAll('.level').forEach((el,i)=>el.classList.toggle('active',i+1===level));
  try{window.CapriBridge&&window.CapriBridge.setLibido(level)}catch(e){}
 }
+function draftChanged(value){try{window.CapriBridge&&window.CapriBridge.draftChanged(value)}catch(e){}}
 function sendMessage(){
  const input=document.getElementById('draft'),value=input.value.trim();
  if(!value)return;
  try{window.CapriBridge&&window.CapriBridge.send(value,remoteMode)}catch(e){}
  input.value='';
+ draftChanged('');
 }
 function toggleMode(){
  remoteMode=!remoteMode;
@@ -71,9 +73,11 @@ function toggleMode(){
 function setLibidoLevel(level){
  document.querySelectorAll('.level').forEach((el,i)=>el.classList.toggle('active',i+1===level));
 }
+let powerOn=false;
 function setPowerState(isOn){
- document.getElementById('statusState').textContent=isOn?'ACTIVE':'OFFLINE';
- document.getElementById('statusState').style.color=isOn?'#a5ffc0':'#ff829a';
+ powerOn=!!isOn;
+ document.getElementById('statusState').textContent=powerOn?'ACTIVE':'OFFLINE';
+ document.getElementById('statusState').style.color=powerOn?'#a5ffc0':'#ff829a';
 }
 function setConversationText(value){
  const el=document.getElementById('conversation');
@@ -84,7 +88,7 @@ function setDraft(value){const input=document.getElementById('draft');input.valu
 function setAvatarPresence(value){
  const states={IDLE:'ACTIVE',LISTENING:'LISTENING',THINKING:'PROCESSING',SPEAKING:'SPEAKING',REACTING:'ACTIVE'};
  const el=document.getElementById('statusState');
- el.textContent=states[String(value||'IDLE').toUpperCase()]||'ACTIVE';
+ el.textContent=powerOn?(states[String(value||'IDLE').toUpperCase()]||'ACTIVE'):'OFFLINE';
  el.style.color=(el.textContent==='ACTIVE')?'#a5ffc0':'#ff829a';
 }
 </script>
