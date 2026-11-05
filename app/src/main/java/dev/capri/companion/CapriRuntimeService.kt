@@ -203,9 +203,12 @@ class CapriRuntimeService : Service() {
                 CapriVocalCommand.Kind.MOAN ->
                     "I heard you. My non-verbal vocal performance engine is still being built."
                 CapriVocalCommand.Kind.SING -> {
-                    val requested = request.direction.takeIf { it.isNotBlank() }?.let { " for $it" }.orEmpty()
-                    "I heard you$request ed. My own-voice singing engine is still being built."
-                        .replace("$request ed", requested)
+                    val title = request.direction.takeIf { it.isNotBlank() }
+                    if (title == null) {
+                        "I heard you. My own-voice singing engine is still being built."
+                    } else {
+                        "I heard you ask for $title. My own-voice singing engine is still being built."
+                    }
                 }
             }
             speakReply(reply)
