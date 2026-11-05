@@ -5,19 +5,32 @@ import java.io.DataOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** Owner-authenticated WAV transport through Capri's private HTTPS gateway. */
 internal object CapriVocalPerformanceClient {
     private const val MAX_AUDIO_BYTES = 30 * 1024 * 1024
+    private val activeRequests = ConcurrentHashMap<Long, HttpURLConnection>()
 
-    fun requestMoan(endpoint: String, token: String): Result<ByteArray> = runCatching {
+    /** Disconnects in-flight mobile requests; the private server may still finish its current inference. */
+    fun cancelAll() {
+        activeRequests.entries.toList().forEach { (requestId, connection) ->
+            if (activeRequests.remove(requestId, connection)) connection.disconnect()
+        }
+    }
+
+    fun requestMoan(endpoint: String, token: String, requestId: Long): Result<ByteArray> = runCatching {
+        check(CapriVocalRequestGate.isCurrent(requestId)) { "Vocal request was cancelled." }
         val connection = open(endpoint, token, "/v1/vocal/moan", "POST")
+        activeRequests[requestId] = connection
         try {
+            check(CapriVocalRequestGate.isCurrent(requestId)) { "Vocal request was cancelled." }
             connection.doOutput = true
             connection.setRequestProperty("Content-Length", "0")
             connection.outputStream.use { }
             readWavResponse(connection)
         } finally {
+            activeRequests.remove(requestId, connection)
             connection.disconnect()
         }
     }

@@ -1568,6 +1568,7 @@ class MainActivity : Activity() {
         val request = CapriVocalCommand.parse(command) ?: return false
         if (request.kind == CapriVocalCommand.Kind.STOP) {
             CapriVocalRequestGate.cancel()
+            CapriVocalPerformanceClient.cancelAll()
             CapriSpeechOutput.stop()
             chatStatus.text = "Stopped Capri's audio."
             homeScreen.setConversationText(chatStatus.text.toString())
@@ -1585,11 +1586,12 @@ class MainActivity : Activity() {
                 return true
             }
             val requestId = CapriVocalRequestGate.begin()
+            CapriVocalPerformanceClient.cancelAll()
             CapriSpeechOutput.stop()
             chatStatus.text = "Preparing a private vocal performance…"
             homeScreen.setConversationText(chatStatus.text.toString())
             vocalPerformanceExecutor.execute {
-                val result = CapriVocalPerformanceClient.requestMoan(endpoint, token)
+                val result = CapriVocalPerformanceClient.requestMoan(endpoint, token, requestId)
                 if (!CapriVocalRequestGate.isCurrent(requestId)) return@execute
                 runOnUiThread {
                     if (isFinishing || isDestroyed || !CapriVocalRequestGate.isCurrent(requestId)) return@runOnUiThread

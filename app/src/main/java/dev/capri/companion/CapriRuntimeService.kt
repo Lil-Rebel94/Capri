@@ -58,6 +58,7 @@ class CapriRuntimeService : Service() {
             // rather than waiting behind its network call on the conversation queue.
             if (CapriVocalCommand.parse(command)?.kind == CapriVocalCommand.Kind.STOP) {
                 CapriVocalRequestGate.cancel()
+                CapriVocalPerformanceClient.cancelAll()
                 CapriSpeechOutput.stop()
             }
             conversationExecutor.execute { handleBackgroundVoiceCommand(command) }
@@ -211,6 +212,7 @@ class CapriRuntimeService : Service() {
         CapriVocalCommand.parse(command)?.let { request ->
             if (request.kind == CapriVocalCommand.Kind.STOP) {
                 CapriVocalRequestGate.cancel()
+                CapriVocalPerformanceClient.cancelAll()
                 CapriSpeechOutput.stop()
                 sendBroadcast(
                     Intent(ACTION_VOICE_REPLY).setPackage(packageName)
@@ -227,9 +229,10 @@ class CapriRuntimeService : Service() {
                     return
                 }
                 val requestId = CapriVocalRequestGate.begin()
+                CapriVocalPerformanceClient.cancelAll()
                 CapriSpeechOutput.stop()
                 vocalPerformanceExecutor.execute {
-                    val result = CapriVocalPerformanceClient.requestMoan(saved.endpoint, saved.token)
+                    val result = CapriVocalPerformanceClient.requestMoan(saved.endpoint, saved.token, requestId)
                     if (!CapriVocalRequestGate.isCurrent(requestId)) return@execute
                     result.fold(
                         { wav ->
@@ -617,6 +620,7 @@ class CapriRuntimeService : Service() {
         localInference.cancelGeneration()
         localInference.unloadModel()
         CapriVocalRequestGate.cancel()
+                CapriVocalPerformanceClient.cancelAll()
         conversationExecutor.shutdownNow()
         vocalPerformanceExecutor.shutdownNow()
         fillerScheduler.shutdownNow()
