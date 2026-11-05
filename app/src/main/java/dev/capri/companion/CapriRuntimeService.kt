@@ -269,7 +269,7 @@ class CapriRuntimeService : Service() {
                 CapriVocalCommand.Kind.SING -> {
                     val title = request.direction.takeIf { it.isNotBlank() }
                     if (title == null) {
-                        "My singing generator is not connected yet, so I cannot sing a requested song yet."
+                        "I can't open a singing-file picker in background mode. Open Capri and say sing to choose a WAV; it will go only to your configured private vocal engine."
                     } else {
                         "I heard you ask for $title. My lyrics-to-song singer is not connected yet."
                     }
