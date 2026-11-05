@@ -120,6 +120,10 @@ class CapriRuntimeService : Service() {
                     .apply()
                 stopCloudWorker()
                 stopService(Intent(this, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP))
+                CapriVocalRequestGate.cancel()
+                CapriVocalPerformanceClient.cancelAll()
+                CapriVocalPlayback.stop()
+                CapriSpeechOutput.stop()
                 localInference.cancelGeneration()
                 localInference.unloadModel()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -206,13 +210,14 @@ class CapriRuntimeService : Service() {
      */
     private fun handleBackgroundVoiceCommand(command: String) {
         // Vocal-performance requests are explicit actions, not ordinary chat prompts.
-        // Route them before model inference so a language model cannot claim to sing
-        // or produce a non-verbal vocalization that the audio engine cannot render yet.
+        // Route them before model inference. Dedicated vocal synthesis must fail visibly
+        // when its private engine is unavailable; ordinary TTS is not a substitute.
         // A direct one-shot request works at any libido setting and never changes that setting.
         CapriVocalCommand.parse(command)?.let { request ->
             if (request.kind == CapriVocalCommand.Kind.STOP) {
                 CapriVocalRequestGate.cancel()
                 CapriVocalPerformanceClient.cancelAll()
+                CapriVocalPlayback.stop()
                 CapriSpeechOutput.stop()
                 sendBroadcast(
                     Intent(ACTION_VOICE_REPLY).setPackage(packageName)
@@ -619,6 +624,9 @@ class CapriRuntimeService : Service() {
         workerControlFuture?.cancel(false)
         localInference.cancelGeneration()
         localInference.unloadModel()
+        CapriVocalRequestGate.cancel()
+        CapriVocalPerformanceClient.cancelAll()
+        CapriVocalPlayback.stop()
         vocalPerformanceExecutor.shutdownNow()
         conversationExecutor.shutdownNow()
         fillerScheduler.shutdownNow()
