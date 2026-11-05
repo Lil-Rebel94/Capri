@@ -199,6 +199,14 @@ class CapriRuntimeService : Service() {
         // Route them before model inference so a language model cannot claim to sing
         // or produce a non-verbal vocalization that the audio engine cannot render yet.
         CapriVocalCommand.parse(command)?.let { request ->
+            if (request.kind == CapriVocalCommand.Kind.STOP) {
+                CapriSpeechOutput.stop()
+                sendBroadcast(
+                    Intent(ACTION_VOICE_REPLY).setPackage(packageName)
+                        .putExtra(EXTRA_VOICE_REPLY, "Stopped.")
+                )
+                return
+            }
             val reply = when (request.kind) {
                 CapriVocalCommand.Kind.MOAN ->
                     "I heard you. My non-verbal vocal performance engine is still being built."
@@ -210,6 +218,7 @@ class CapriRuntimeService : Service() {
                         "I heard you ask for $title. My own-voice singing engine is still being built."
                     }
                 }
+                CapriVocalCommand.Kind.STOP -> error("Stop was handled before the reply is created.")
             }
             speakReply(reply)
             sendBroadcast(
