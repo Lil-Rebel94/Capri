@@ -11,6 +11,7 @@ on:
     branches: [raven/vocal-performance-work]
     paths:
       - "vocal-engine/**"
+      - "brain/**"
       - ".github/workflows/capri-vocal-engine.yml"
 
 permissions:
