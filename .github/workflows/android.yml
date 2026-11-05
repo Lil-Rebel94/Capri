@@ -4,6 +4,10 @@ on:
   # Run CI only when explicitly requested. Local verification is the default
   # so routine development does not consume the repository Actions allowance.
   workflow_dispatch:
+  # The integration branch is explicitly authorized for CI verification.
+  push:
+    branches:
+      - raven/integration-2026-11-05
 
 permissions:
   contents: read
