@@ -1488,3 +1488,54 @@ def _vocal_engine_settings() -> tuple[str, str]:
     if not base.startswith("https://"):
         raise HTTPException(status_code=503, detail="The private vocal engine must use HTTPS.")
     return base, token
+
+
+@app.post("/v1/vocal/moan")
+async def proxy_vocal_moan(authorization: str | None = Header(default=None)) -> Response:
+    _require_gateway_token(authorization)
+    base, token = _vocal_engine_settings()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(240.0, connect=8.0), follow_redirects=False) as client:
+            upstream = await client.post(
+                base + "/v1/moan",
+                headers={"Authorization": "Bearer " + token, "Accept": "audio/wav"},
+            )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="The private vocal engine could not be reached.") from None
+    if upstream.status_code != 200:
+        raise HTTPException(status_code=upstream.status_code if 400 <= upstream.status_code < 500 else 502,
+                            detail="The private vocal engine did not complete the request.")
+    if len(upstream.content) > 30 * 1024 * 1024 or not upstream.content.startswith(b"RIFF") or upstream.content[8:12] != b"WAVE":
+        raise HTTPException(status_code=502, detail="The private vocal engine returned an invalid WAV.")
+    return Response(content=upstream.content, media_type="audio/wav",
+                    headers={"Content-Disposition": 'attachment; filename="capri-vocalization.wav"'})
+
+
+@app.post("/v1/vocal/sing/convert")
+async def proxy_vocal_singing(
+    authorization: str | None = Header(default=None),
+    audio: UploadFile = File(...),
+) -> Response:
+    _require_gateway_token(authorization)
+    base, token = _vocal_engine_settings()
+    if audio.content_type not in {"audio/wav", "audio/x-wav", "audio/wave"}:
+        raise HTTPException(status_code=415, detail="Upload a WAV singing performance.")
+    payload = await audio.read(30 * 1024 * 1024 + 1)
+    if len(payload) > 30 * 1024 * 1024 or len(payload) < 44 or not payload.startswith(b"RIFF") or payload[8:12] != b"WAVE":
+        raise HTTPException(status_code=415, detail="The singing source must be a valid WAV under 30 MB.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(240.0, connect=8.0), follow_redirects=False) as client:
+            upstream = await client.post(
+                base + "/v1/sing/convert",
+                headers={"Authorization": "Bearer " + token, "Accept": "audio/wav"},
+                files={"audio": (audio.filename or "singing.wav", payload, "audio/wav")},
+            )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="The private vocal engine could not be reached.") from None
+    if upstream.status_code != 200:
+        raise HTTPException(status_code=upstream.status_code if 400 <= upstream.status_code < 500 else 502,
+                            detail="The private vocal engine did not complete singing conversion.")
+    if len(upstream.content) > 30 * 1024 * 1024 or not upstream.content.startswith(b"RIFF") or upstream.content[8:12] != b"WAVE":
+        raise HTTPException(status_code=502, detail="The private vocal engine returned an invalid WAV.")
+    return Response(content=upstream.content, media_type="audio/wav",
+                    headers={"Content-Disposition": 'attachment; filename="capri-singing.wav"'})
