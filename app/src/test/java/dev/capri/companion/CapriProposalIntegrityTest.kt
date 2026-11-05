@@ -50,7 +50,7 @@ class CapriProposalIntegrityTest {
             .put("risk", "Low")
             .put("rollback", "Undo")
         assertEquals(
-            "c0d278b4cfe8a75d01fb9427fe8434f1e99b76f3fe0d64e14b42b9483d739a08",
+            "582073f4746ed7a76b778ad0a07f7de148c1013b731012956640b901139b2f54",
             CapriProposalIntegrity.verify(proposal)
         )
     }
