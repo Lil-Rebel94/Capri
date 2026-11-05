@@ -51,7 +51,7 @@ See [`docs/TAKEOVER_CONTROL_ARCHITECTURE.md`](docs/TAKEOVER_CONTROL_ARCHITECTURE
 
 See [`docs/NETRUNNER_TOOLKIT.md`](docs/NETRUNNER_TOOLKIT.md) for Capri's security-tool architecture: network visibility, service mapping, vulnerability assessment, protocol inspection, evidence-backed reporting, remediation, and authorized security validation. The initial Kotlin scope-policy model enforces exact host/port/time/test-class scope and requires an explicitly authorized target scope plus per-run confirmation for exploit validation. No scanner or exploit runner is implemented yet.
 
-## Local-first AI architecture
+## Hybrid AI architecture
 
 Capri's owner-confirmed target is **hybrid and server-assisted, with local private/offline capability**. AI Horde is the selected remote provider for explicitly approved public-context requests only. Private conversation, adult roleplay, and offline use stay on the owner-approved local llama.cpp/GGUF route. The Android app keeps those routes separate and never silently falls back between them. The native runtime now compiles in Android CI; GGUF import, live local inference, and S10 performance remain unverified. AI Horde end-to-end inference is also unverified. Do not treat route wiring as proof that either inference path is operational. See [`docs/LOCAL_MODEL_RUNTIME.md`](docs/LOCAL_MODEL_RUNTIME.md) and [`docs/HYBRID_AI_ARCHITECTURE.md`](docs/HYBRID_AI_ARCHITECTURE.md) for the implementation matrix and roadmap.
 
@@ -89,7 +89,7 @@ This remains an early prototype. The Android app includes an HTTPS gateway clien
 
 The Android prototype now includes a **Brain Gateway** chat section. To use it, deploy the gateway described in [brain/README.md](brain/README.md) behind HTTPS, configure the provider credentials on that server, then enter the HTTPS base address and gateway token in Capri. The address can be saved locally; the token is deliberately kept only in app memory and must be re-entered after restarting the app. Capri will reject plain HTTP rather than send a bearer token over an unencrypted connection.
 
-Remote chat uses a session-only conversation history (up to 40 messages), the selected profanity style, and the device's installed Android text-to-speech engine. Before each remote request, the owner must explicitly confirm that the conversation is public and non-sensitive. Saved local notes and device context are not attached. AI Horde requests use the dedicated route, one exact model ID, and a gateway-side owner-approved allowlist; model discovery only lists candidates and does not approve them. Private/local chat is not operational until the on-device llama.cpp runtime and routing are implemented. The app does not yet stream responses or provide encrypted durable conversation history.
+Remote AI Horde chat uses the recent conversation context (up to 40 messages), selected style settings, and the device's installed Android text-to-speech engine. Before each remote request, the owner must explicitly confirm that the conversation is public and non-sensitive. Saved local notes and the encrypted internal-state record are not attached. AI Horde requests use the dedicated route, one exact model ID, and a gateway-side owner-approved allowlist; model discovery only lists candidates and does not approve them. Private/local chat has a separate llama.cpp/GGUF route that compiles in CI but still needs a model imported and real-device validation. Local chat history is encrypted in app-private storage. The app does not yet stream responses.
 
 
 ### USB-connected device access

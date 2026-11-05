@@ -100,9 +100,9 @@ The current app uses a raw background thread and `HttpURLConnection` for these r
 
 ## 5. Local memory and offline continuity
 
-The current Android app stores up to 50 explicit notes in local app preferences. Notes are user-entered, not automatically extracted from conversations or other apps. They are sent to the gateway as untrusted reference data when online.
+The current Android app stores up to 50 explicit notes in local app preferences. Notes are user-entered, not automatically extracted from conversations or other apps. The AI Horde route does not receive saved notes or the local internal-state record.
 
-The current gateway does not save these notes or conversation history. The current conversation list is held in app memory and is lost when the process/session ends. The app does not yet provide encrypted durable chat history, semantic memory, cross-device memory synchronization, automatic memory extraction, or conflict resolution.
+Recent local conversation history is encrypted in app-private preferences and retained on-device (up to 40 messages); the gateway does not store it. A first encrypted local-only internal-state engine now records coarse interaction signals and compact event memories and includes that context in local-model prompts. It deliberately stores summaries rather than intimate transcripts. Full semantic memory extraction, user editing/export of individual memories, cross-device synchronization, and conflict resolution remain outstanding.
 
 Future memory design must define:
 - Which memory is endpoint-local versus shared with the Capri core.
@@ -117,7 +117,7 @@ Future memory design must define:
 
 The intended future topology is:
 
-- **Capri Core / Intelligence:** remote gateway and selected upstream model for normal online inference; local endpoint capabilities remain available when disconnected.
+- **Capri Core / Intelligence:** hybrid inference. AI Horde is the selected remote provider for freshly owner-approved public-context requests; private conversation and adult roleplay use the owner-approved local model. Local endpoint capabilities remain available offline.
 - **Presence Hub:** authenticated session management, device identity, event routing, state synchronization, and reconnection.
 - **Endpoint agents:** Android, desktop, TV-compatible, and other supported interfaces exposing only their explicitly granted local capabilities.
 - **Compute workers:** separately enrolled machines that accept narrowly scoped, compatible tasks.
@@ -151,7 +151,7 @@ These requirements apply in both operating modes:
 
 Offline operation must not weaken authentication or grant new privileges. A previously authorized local capability may continue only within its existing platform permissions and Capri grants.
 
-## 8. Source-verified implementation matrix (2026-10-29)
+## 8. Source-verified implementation matrix (updated 2026-11-05)
 
 | Capability | Classification | Evidence / caveat |
 |---|---|---|
@@ -162,11 +162,11 @@ Offline operation must not weaken authentication or grant new privileges. A prev
 | Provider credentials held server-side | Implemented in design/code | Environment-based configuration; no secret committed |
 | Gateway deployment and upstream availability | Not verified / operational prerequisite | Requires configured secrets, deployment, HTTPS, and live test |
 | Explicit local memory notes | Implemented | Android preferences, max 50; user-entered only |
-| Durable conversation history | Not implemented | Current chat list is session memory only |
-| Local offline chat inference | Documented/planned | llama.cpp + GGUF Android NDK/JNI; NSFW RP acceptance required; Dolphin 3.0 L3.2 1B RP first evaluation candidate; no runtime yet |
-| Graceful offline mode and engine routing | Not implemented | Current chat reports gateway/network failure; no silent fallback is permitted |
+| Durable conversation history | Partially implemented | Recent local chat history is encrypted in app-private storage, capped at 40 messages; no cross-device sync |
+| Local offline chat inference | Source-integrated; CI build passed | llama.cpp + GGUF Android NDK/JNI compiled in CI; no model weights imported or device inference tested; Gemmasutra Mini 2B v1 ARM Q4_0 remains provisional |
+| Graceful offline mode and engine routing | Partially implemented | Separate local and AI Horde routes; no automatic fallback; local route requires an approved model loaded on-device |
 | Local Android TTS | Implemented | Uses installed system TTS; voice depends on device engine |
-| Speech recognition / full voice pipeline | Not implemented | No STT integration found in inspected source |
+| Speech recognition / full voice pipeline | Partially implemented | Android SpeechRecognizer integration exists; fully local/offline STT and streaming voice pipeline remain unverified |
 | USB, BLE, NSD discovery | Implemented in app | Physical S10 behavior still needs device validation |
 | Persistent device pairing and control agents | Not implemented | Policy/registry models only |
 | Multi-endpoint synchronization | Not implemented | Architecture documentation and registry model only |
@@ -360,10 +360,10 @@ Capri's tool builder may eventually create, test, and install adapters for suppo
 **Implementation status:** Environmental assessment across live visual/audio feeds, unified sensor orchestration, and general nearby-system interaction are not currently implemented. Existing USB/BLE/NSD discovery and limited device inventory are foundations only. This section defines the intended direction and staged work, not current capability.
 
 
-## Superseding owner decision — local-first (2026-11-03)
+## Superseding owner decision — hybrid server-assisted (2026-11-05)
 
-This document's earlier description of remote inference as the normal/primary brain path is superseded. Capri's target architecture is now **local-first with optional remote assistance**. A validated on-device model handles private conversation, adult roleplay, reasoning, and local memory without a server. AI Horde remains an optional remote provider for explicitly confirmed public-context tasks only. It is not required for Capri's identity, memory, everyday chat, or local improvement planning, and there is no automatic local-to-remote fallback.
+The user's confirmed target remains **hybrid and server-assisted, with local private/offline capability**. The Android phone is Capri's primary interface and endpoint. AI Horde is the selected remote provider for freshly owner-approved public, non-sensitive requests. Private conversation and adult roleplay use the owner-approved local GGUF model. The two routes are separate and there is no automatic fallback.
 
 Local learning means maintaining permitted local memories, studying approved local material, and preparing proposals. It does not mean automatic model-weight training or self-authorized code, settings, identity, or capability changes. Those upgrades remain subject to owner approval.
 
-Implementation truth: the llama.cpp/GGUF NDK/JNI runtime, model import, and Android local-chat routing are not implemented. The provisional Gemmasutra Mini 2B v1 ARM Q4_0 candidate has not been device-tested. Android remote chat is now source-wired to the dedicated AI Horde route, with a manual exact model-ID field and fresh per-request public-context confirmation. The gateway allowlist remains authoritative; model discovery does not approve a model. No live end-to-end inference has been verified, and the remote payload excludes saved local memory and device context. The optional conversation-starter request now sends a generic prompt only, without chat history or saved memory.
+Implementation truth: the llama.cpp/GGUF NDK/JNI runtime, model import, and Android local-chat routing are source-integrated and compiled in the 2026-11-05 CI debug build. No model weights have been imported or executed, and the S10 has not been tested. The provisional Gemmasutra Mini 2B v1 ARM Q4_0 candidate remains subject to license review and hardware evaluation. Android remote chat is wired to the dedicated AI Horde route, with a manual exact model-ID field and fresh per-request public-context confirmation. The gateway allowlist remains authoritative; model discovery does not approve a model. No live end-to-end AI Horde inference has been verified, and the remote payload excludes saved local notes and the encrypted internal-state record.

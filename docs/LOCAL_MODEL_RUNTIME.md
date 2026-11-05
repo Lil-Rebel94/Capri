@@ -207,12 +207,12 @@ optional manually configured expansion value for informational telemetry only.
 It is not currently wired to a settings screen and is never added to the safe
 load budget.
 
-This is a conservative preflight guard, not a completed memory manager. It is
-not yet connected to a native inference engine, model loader, chat UI, or
-continuous pressure monitor. It cannot guarantee that Android will not kill
-the process later. The eventual runtime must re-check memory before load and
-during inference, watch low-memory callbacks/thermal state, cancel generation,
-and unload the model cleanly when necessary.
+This is a conservative preflight guard connected to the native model loader and
+local chat UI. It is not a completed memory manager: it does not continuously
+monitor pressure or thermal state during inference, and it cannot guarantee
+that Android will not kill the process later. Runtime pressure callbacks,
+mid-generation memory checks, automatic cancellation, and controlled unload
+remain outstanding.
 
 Current owner hardware profile for planning: 8 GB physical RAM + approximately
 8 GB storage-backed expansion. The 8 GB expansion is owner-provided device
@@ -239,7 +239,7 @@ It does not imply automatic model-weight training or permission to modify
 Capri's code, settings, identity, or capabilities. Such upgrades remain
 owner-approved operations.
 
-**Current implementation checkpoint:** the remote one-request consent gate remains in place. The native llama.cpp CPU runtime, hash-verified model loading, synchronous generation/cancellation, and separate offline chat UI are now source-wired. The local path does not fall back to AI Horde. Tests are authored but have not been run; no APK build or physical-device validation has been performed.
+**Current implementation checkpoint (2026-11-05):** the remote one-request consent gate remains in place. The native llama.cpp CPU runtime, hash-verified model loading, synchronous generation/cancellation, and separate offline chat UI are integrated and compile in the successful Android CI debug build. The local path does not fall back to AI Horde. Kotlin tests pass in CI; no GGUF weights have been imported or run and no physical-device validation has been performed.
 
 
 ## Owner-driven GGUF import (initial Android utility)
@@ -253,7 +253,7 @@ The importer:
 - finalizes the file in the same private directory and removes the temporary file on failure;
 - does not download, auto-select, load, or execute the imported model.
 
-**Integration status:** the Activity now exposes an owner-triggered Android document picker and imports the selected file on a worker thread into app-private storage, then displays its SHA-256. There is still no model catalogue/selection state or llama.cpp runtime. The import path has not been compiled or tested. Importing a file does not approve its model, prove its license, or make local inference operational.
+**Integration status:** the Activity exposes an owner-triggered Android document picker and imports the selected file on a worker thread into app-private storage, then displays its SHA-256. A hash-bound model catalogue, explicit license/source review, approval/revocation, and the llama.cpp runtime are now source-integrated and included in the successful CI build. No actual model import or inference has been device-tested. Importing a file does not approve its model, prove its license, or make local inference operational.
 
 
 ## Native llama.cpp runtime and offline chat
@@ -262,14 +262,14 @@ The app's Gradle module now wires `externalNativeBuild` to a CMake FetchContent 
 
 The JNI layer initializes the backend, loads only a catalogue-approved model whose SHA-256 is rechecked, creates a bounded CPU context, formats messages using the model's embedded chat template, tokenizes and generates up to 256 tokens, supports cancellation via llama.cpp's CPU abort callback, and unloads native resources. The Activity now has a distinct offline chat route and a stop control. It returns the completed answer rather than streaming tokens. Local failures never trigger AI Horde fallback.
 
-The source integration is not yet compiled or tested. Do not claim runtime functionality until the NDK build, APK packaging, controlled model load, generation, cancellation, and unload tests pass.
+The native source and APK packaging compile successfully in CI, but the model runtime has not been exercised with real weights. Do not claim operational local inference until controlled model load, generation, cancellation, and unload tests pass on a device.
 
 
 ## Pinned llama.cpp integration target
 
 The selected upstream llama.cpp release is `v0.8.0`, resolved to commit `8642541b255bfb5dc39cd351a178be09013a55d6` (2026-10-28). The upstream project license at that revision is MIT; its annotated release tag is reported unsigned, so the build pins the full commit SHA. The Android guide documents an NDK ARM64 build. The upstream Android Studio sample library requires API 33, so Capri uses its own minimal core/JNI integration instead to keep the S10 (Android 12/API 31) eligible. Capri now declares minSdk 28 and CMake 3.22.1; the custom NDK build remains unverified.
 
-The full pin, license, custom build constraints, JNI lifecycle contract, and integration checklist are recorded in `docs/LLAMA_CPP_INTEGRATION_DECISION.md`.
+The full pin, license, custom build constraints, JNI lifecycle contract, and integration checklist are recorded in `docs/LLAMA_CPP_INTEGRATION_DECISION.md`. The 2026-11-05 CI build compiled the ARM64 native target; physical S10 execution remains unverified.
 
 ## GGUF inspection and owner-reviewed model catalogue
 

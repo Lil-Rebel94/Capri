@@ -48,10 +48,10 @@ The model name and upstream credentials are server-controlled; client-supplied s
 - Use HTTPS in any remote deployment. Do not expose this service directly to the public internet without TLS, firewalling, and rate limits.
 - Use a long random gateway token. The Android client supports opt-in encrypted gateway-token storage backed by Android Keystore for background worker authentication; do not enable this on a device unless the owner explicitly chooses it.
 - Keep `.env` and provider keys out of Git. Rotate any key that is accidentally committed.
-- The gateway does not store conversation history or long-term memories. The Android app now restores the most recent 40 chat messages after an app restart using app-private SharedPreferences; this is local persistence, not encrypted-at-rest storage. The client sends the retained conversation context and explicit local notes with each request. Clear this conversation removes the saved chat from the app's preferences.
+- The gateway does not store conversation history or long-term memories. The Android app restores the most recent 40 local chat messages after restart from app-private storage encrypted with an Android Keystore-backed AES-GCM key. A separate encrypted local-only internal-state record stores coarse interaction signals and compact event memories; it is included only in local-model prompts, never in the AI Horde payload. Clear-this-conversation removes the saved chat, while internal-state and memory controls are separate.
 - The gateway caps raw request bodies at 1 MiB and individual text messages at 32,000 characters. Add rate limiting at a trusted proxy or shared limiter, provider/model health checks, monitoring, and production deployment configuration before public exposure.
 - A successful `/health` response means only that the gateway process is reachable. A successful `/v1/status` response means required provider configuration exists; neither proves that the upstream model can currently complete an inference request. Verify with an actual authenticated chat request.
-- If the gateway or provider is unavailable, the current Android chat reports an error. Local notes, UI, preferences, local TTS preview, and supported local device functions remain available, but automatic offline chat fallback and local model inference are not yet implemented.
+- AI Horde is only used for a freshly owner-confirmed public, non-sensitive request. Private conversation uses the separate local GGUF route and never silently falls back to AI Horde. The native llama.cpp runtime compiles in CI, but no GGUF weights have been imported or executed on the S10. If the remote provider is unavailable, the request fails visibly; if the local model is unavailable, local chat reports that it is not ready.
 
 
 ## Durable task runtime (initial implementation)
@@ -235,9 +235,9 @@ blank. This is intentionally fail-closed: Raven must review current model
 provenance and select the exact model IDs before chat requests can be submitted.
 The authenticated read-only `GET /v1/aihorde/models` route exposes the
 live text-model catalogue for owner review; listing a model does not approve it.
-The Android app has not yet been wired to the Horde routes; existing
-`/v1/chat/completions` remains the separate local/self-hosted upstream path
-and is blocked while AI Horde is selected, preventing silent local fallback.
+The Android app is wired to the dedicated Horde route with a fresh per-request
+public-context confirmation and exact model ID. The local on-device GGUF route
+is separate and does not send its messages to AI Horde.
 Anarchys is not selected and is not an automatic fallback.
 
 AI Horde is a public volunteer network. Do not send private conversation
