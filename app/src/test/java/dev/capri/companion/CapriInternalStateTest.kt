@@ -88,10 +88,15 @@ class CapriInternalStateTest {
     @Test
     fun memoryIsCompactAndBounded() {
         var state = CapriInternalStateSnapshot()
+        val kinds = listOf(
+            CapriInternalEventKind.CORRECTION,
+            CapriInternalEventKind.PRAISE,
+            CapriInternalEventKind.AFFECTION
+        )
         for (index in 1..40) {
             state = CapriInternalStateEngine.apply(
                 state,
-                CapriInternalEvent(CapriInternalEventKind.CORRECTION, 1.0),
+                CapriInternalEvent(kinds[(index - 1) % kinds.size], 1.0),
                 index * 1_000L
             )
         }
