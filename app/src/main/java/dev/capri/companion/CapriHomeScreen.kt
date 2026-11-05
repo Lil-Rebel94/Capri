@@ -61,6 +61,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onManageConnections: (() -> Unit)? = null
     var onManageVoice: (() -> Unit)? = null
     var onVoiceInput: (() -> Unit)? = null
+    var onStatusRequested: (() -> Unit)? = null
     var onLibidoChanged: ((Int) -> Unit)? = null
 
     private lateinit var webView: WebView
@@ -146,6 +147,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     }
 
     fun openStatusWindow() {
+        onStatusRequested?.invoke()
         popupOverlay.visibility = View.VISIBLE
     }
 
