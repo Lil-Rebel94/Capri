@@ -246,3 +246,17 @@ or identifying context. A user confirmation is required for every request.
 Requests queue asynchronously and may time out when no compatible worker is
 available. No live provider request, test, build, deployment, or device install
 has been performed by this source change.
+
+
+## Private vocal engine (experimental)
+
+The optional vocal endpoints are separate from AI Horde and ordinary chat inference:
+
+- `POST /v1/vocal/moan` proxies a one-shot request to the configured owner-controlled private vocal engine.
+- `POST /v1/vocal/sing/convert` accepts an owner-supplied WAV singing performance and proxies voice conversion. It does **not** generate a song from lyrics or a title.
+- Both routes require the gateway bearer token and a separately configured private engine URL/token. Audio is not sent to AI Horde or another public model provider.
+- The private engine itself requires a CUDA-capable NVIDIA host, Seed-VC, and (for moan source synthesis) R with SoundGen. It is optional and is not bundled into the Android APK or brain container.
+
+The moan source and speaker conversion are experimental and have not been listening-tested. A generated WAV must not be called a successful Capri performance until it has been listened to and judged to preserve the canonical speaker-53 voice. The singing route is voice conversion only; a separate local/licensed singing-source generator remains future work. See [vocal-engine documentation](../vocal-engine/README.md).
+
+Set `CAPRI_VOCAL_ENGINE_URL` and `CAPRI_VOCAL_ENGINE_TOKEN` only after the private service is deployed behind HTTPS. Leave both blank otherwise; the routes return 503 when it is not configured.
