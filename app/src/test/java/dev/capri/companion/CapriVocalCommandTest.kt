@@ -19,10 +19,16 @@ class CapriVocalCommandTest {
             CapriVocalCommand.parse("sing"))
         assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING),
             CapriVocalCommand.parse("Can you sing?"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING),
+            CapriVocalCommand.parse("sing for me"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING),
+            CapriVocalCommand.parse("can you sing for me?"))
         assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING, "an original song"),
             CapriVocalCommand.parse("sing an original song"))
         assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING, "Blue Moon"),
             CapriVocalCommand.parse("sing me Blue Moon"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING, "Blue Moon"),
+            CapriVocalCommand.parse("can you sing Blue Moon?"))
     }
 
     @Test fun ignoresOrdinaryConversationAndNegatedRequests() {
