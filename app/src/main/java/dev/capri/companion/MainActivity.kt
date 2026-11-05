@@ -16,6 +16,7 @@ import android.hardware.usb.UsbManager
 import android.provider.Settings
 import android.provider.OpenableColumns
 import android.os.Bundle
+import android.graphics.Color
 import android.speech.RecognizerIntent
 import android.view.Gravity
 import android.view.View
@@ -37,7 +38,7 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity : Activity() {
     private lateinit var homeScreen: CapriHomeScreen
-    private var currentLibidoLevel = 1
+    private var currentRelicLevel = 1
     @Volatile private var activityResumed = false
     private var displayProfile: CapriDisplayProfile? = null
     private var voiceReplyReceiverRegistered = false
@@ -1064,15 +1065,15 @@ class MainActivity : Activity() {
 
         displayProfile = CapriDisplayProfile.apply(this)
         homeScreen = CapriHomeScreen(this)
-        currentLibidoLevel = getPreferences(MODE_PRIVATE).getInt(KEY_LIBIDO_LEVEL, 1).coerceIn(1, 5)
-        homeScreen.setLibidoLevel(currentLibidoLevel)
+        currentRelicLevel = getPreferences(MODE_PRIVATE).getInt(KEY_RELIC_LEVEL, getPreferences(MODE_PRIVATE).getInt(KEY_LEGACY_LIBIDO_LEVEL, 1)).coerceIn(1, 5)
+        homeScreen.setRelicLevel(currentRelicLevel)
         chatMessages.lastOrNull { it.optString("role") == "assistant" }
             ?.optString("content")
             ?.takeIf { it.isNotBlank() }
             ?.let(homeScreen::setConversationText)
-        homeScreen.onLibidoChanged = { level ->
-            currentLibidoLevel = level
-            getPreferences(MODE_PRIVATE).edit().putInt(KEY_LIBIDO_LEVEL, level).apply()
+        homeScreen.onRelicChanged = { level ->
+            currentRelicLevel = level
+            getPreferences(MODE_PRIVATE).edit().putInt(KEY_RELIC_LEVEL, level).apply()
             refreshHomeStatus()
         }
         homeScreen.onLocalSend = { message ->
@@ -1087,6 +1088,7 @@ class MainActivity : Activity() {
         homeScreen.onVoiceInput = { startVoiceInput() }
         homeScreen.onStatusRequested = { refreshHomeStatus() }
         setContentView(homeScreen)
+        enterImmersiveMode()
         showMode(selectedMode)
         showProfanityStyle(selectedProfanityStyle)
         refreshMemoryHistory()
@@ -1109,6 +1111,34 @@ class MainActivity : Activity() {
             registerReceiver(usbPermissionReceiver, usbFilter)
         }
         usbReceiverRegistered = true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun enterImmersiveMode() {
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        )
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersiveMode()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (::homeScreen.isInitialized && homeScreen.isStatusWindowOpen()) {
+            homeScreen.closeStatusWindow()
+            return
+        }
+        super.onBackPressed()
     }
 
     private fun startBluetoothDiscovery() {
@@ -3331,7 +3361,8 @@ class MainActivity : Activity() {
         const val KEY_VOICE_PACK_SHA = "verified_archive_sha256"
         const val KEY_VOICE_PACK_BYTES = "extracted_bytes"
         const val KEY_VOICE_PACK_FILES = "extracted_files"
-        const val KEY_LIBIDO_LEVEL = "capri_libido_level"
+        const val KEY_RELIC_LEVEL = "capri_relic_level"
+        const val KEY_LEGACY_LIBIDO_LEVEL = "capri_libido_level"
         const val KEY_AI_HORDE_MODEL = "capri_ai_horde_model_id"
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
         const val KEY_LAST_BACKGROUND_GOAL_ID = "last_background_goal_id"
