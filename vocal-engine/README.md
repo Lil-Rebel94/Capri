@@ -29,6 +29,16 @@ The singing endpoint is a voice-conversion stage, not yet a complete text-to-son
 
 The current assistant execution environment has no CUDA GPU and no outbound DNS/network access, so it cannot download or run the multi-gigabyte checkpoints here. This bootstrap script is intended for the private GPU host; it does not silently fall back to CPU.
 
+## Create Capri's private voice reference
+
+Copy the user's original voice-pack ZIP to the private GPU host, verify it against the expected SHA-256, and extract it into a private directory outside the repository. Do not commit or upload the pack to public storage.
+
+Generate the 5–30 second speaker reference locally with the same Kokoro speaker used by the Android app:
+
+    python vocal-engine/create_capri_reference.py --voice-pack /private/capri-voice --output /private/capri-reference.wav --speaker-id 53
+
+Set CAPRI_VOCAL_REFERENCE_WAV to that output path. The generated reference stays on the private host and is used only as Seed-VC's target speaker sample.
+
 ## Install
 
 1. Install a CUDA-compatible PyTorch build for the host's NVIDIA driver.
