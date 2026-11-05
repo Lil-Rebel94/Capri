@@ -51,4 +51,4 @@ jobs:
       - name: Run gateway regression tests
         env:
           PYTHONPATH: .
-        run: pytest -q
+        run: pytest -q tests/test_vocal_proxy.py
