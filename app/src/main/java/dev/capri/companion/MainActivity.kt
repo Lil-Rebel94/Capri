@@ -1565,6 +1565,12 @@ class MainActivity : Activity() {
 
     private fun handleVocalCommandInUi(command: String): Boolean {
         val request = CapriVocalCommand.parse(command) ?: return false
+        if (request.kind == CapriVocalCommand.Kind.STOP) {
+            CapriSpeechOutput.stop()
+            chatStatus.text = "Stopped Capri's audio."
+            homeScreen.setConversationText(chatStatus.text.toString())
+            return true
+        }
         val reply = when (request.kind) {
             CapriVocalCommand.Kind.MOAN ->
                 "I heard you. My non-verbal vocal performance engine is still being built."
@@ -1576,6 +1582,7 @@ class MainActivity : Activity() {
                     "I heard you ask for $title. My own-voice singing engine is still being built."
                 }
             }
+            CapriVocalCommand.Kind.STOP -> error("Stop was handled before the reply is created.")
         }
         chatStatus.text = reply
         homeScreen.setConversationText(reply)
