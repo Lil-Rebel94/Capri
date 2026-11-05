@@ -26,7 +26,7 @@ android {
             // install side-by-side, while the cached debug key keeps later previews
             // updateable without uninstalling or losing app-private data.
             applicationIdSuffix = ".preview"
-            manifestPlaceholders["appLabel"] = "Capri Preview"
+            manifestPlaceholders["appLabel"] = "Capri"
         }
     }
     compileOptions {
