@@ -153,3 +153,21 @@ def test_libido_level_five_allows_contextual_initiative_but_lower_levels_do_not(
     assert "never pressure Raven" in high
     assert "Current owner-selected level: 2/5" in low
     assert "do not independently steer ordinary conversation into sexual content" in low
+
+
+def test_all_five_libido_levels_have_distinct_calibrated_behaviour():
+    expected = {
+        1: ("nonsexual", "kiss sound effect", "25%"),
+        2: ("soft-hearted", "light flirtation", "35%"),
+        3: ("suggestive banter", "not strongly sexual", "45%"),
+        4: ("quite flirtatious", "teasing on thicker", "60%"),
+        5: ("roughly half", "private self-directed simulated avatar", "75%"),
+    }
+    for level, phrases in expected.items():
+        prompt = build_system_prompt(libido_level=level)
+        for phrase in phrases:
+            assert phrase in prompt
+    prompt = build_system_prompt()
+    for term in ("cunt", "twat", "whore", "motherfucker"):
+        assert term in prompt
+    assert "protected-class slurs" in prompt
