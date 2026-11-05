@@ -1081,6 +1081,7 @@ class MainActivity : Activity() {
         homeScreen.onManageConnections = { showConnectionsDialog() }
         homeScreen.onManageVoice = { showVoicePackManagerDialog() }
         homeScreen.onVoiceInput = { startVoiceInput() }
+        homeScreen.onStatusRequested = { refreshHomeStatus() }
         setContentView(homeScreen)
         showMode(selectedMode)
         showProfanityStyle(selectedProfanityStyle)
