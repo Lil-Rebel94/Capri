@@ -81,4 +81,4 @@ object CapriSystemPrompt {
         Intense: "Stay close. Something's hiding in this signal, and I'm going to find the damn thing."
     """.trimIndent()
     }
-
+}
