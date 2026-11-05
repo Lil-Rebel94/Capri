@@ -111,7 +111,7 @@ def test_submit_rejects_tool_messages_and_oversized_context(monkeypatch):
     monkeypatch.setattr(aihorde_client.httpx, "AsyncClient", FakeAsyncClient)
     client = aihorde_client.AIHordeClient()
 
-    with pytest.raises(ValueError, match="role/content"):
+    with pytest.raises(ValueError, match="role or content"):
         asyncio.run(client.submit_chat(
             model="example-open-model",
             messages=[{"role": "tool", "content": "tool result"}],
