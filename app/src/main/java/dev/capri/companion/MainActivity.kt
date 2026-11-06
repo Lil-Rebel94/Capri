@@ -3387,9 +3387,43 @@ class MainActivity : Activity() {
             else -> "Not installed. Choose the original capri-voice-1.zip from Capri Desktop. The importer verifies its exact size and SHA-256 before extracting anything."
         }
         val message = TextView(this).apply { text = status; textSize = 15f; setPadding(48, 24, 48, 12) }
+        val vocalEngineStatus = TextView(this).apply {
+            text = "Private vocal engine: not checked."
+            textSize = 13f
+            setPadding(48, 8, 48, 8)
+        }
         val dialogContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(message, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(vocalEngineStatus, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(Button(this@MainActivity).apply {
+                text = "Check private vocal engine"
+                setOnClickListener {
+                    val saved = CapriGatewayCredentials.readSaved(applicationContext)
+                    val endpoint = gatewayUrlInput.text.toString().trim().ifBlank { saved?.endpoint.orEmpty() }
+                    val token = gatewayTokenInput.text.toString().trim().ifBlank { saved?.token.orEmpty() }
+                    if (endpoint.isBlank() || token.isBlank()) {
+                        vocalEngineStatus.text = "Not configured: enter the private HTTPS endpoint and owner token in Capri's connection settings."
+                    } else {
+                        text = "Checking…"
+                        isEnabled = false
+                        vocalEngineStatus.text = "Checking CUDA, Seed-VC, SoundGen, and Capri's private voice reference…"
+                        vocalPerformanceExecutor.execute {
+                            val result = CapriVocalPerformanceClient.checkStatus(endpoint, token)
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    text = "Check private vocal engine"
+                                    isEnabled = true
+                                    vocalEngineStatus.text = result.fold(
+                                        { engine -> (if (engine.readyForAllVocals) "ALL VOCALS READY\\n" else "VOCAL ENGINE NOT READY\\n") + engine.summary() },
+                                        { error -> "Vocal engine check failed: " + (error.message ?: "unknown error") }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             addView(Button(this@MainActivity).apply {
                 text = "Play Capri's test phrase"
                 isEnabled = installed && savedHash.equals(CapriVoicePackImporter.EXPECTED_ARCHIVE_SHA256, true)
