@@ -39,8 +39,9 @@ object CapriVoicePackImporter {
     )
 
     @Throws(IOException::class)
-    fun import(resolver: ContentResolver, archiveUri: Uri, filesDirectory: File): ImportResult {
-        val storage = File(filesDirectory, "voice")
+    fun import(resolver: ContentResolver, archiveUri: Uri, filesDirectory: File, temporaryDirectory: File? = null, temporary: Boolean = false): ImportResult {
+        val storageRoot = if (temporary) temporaryDirectory ?: throw IOException("Temporary voice storage is unavailable.") else filesDirectory
+        val storage = File(storageRoot, "voice")
         if (!storage.exists() && !storage.mkdirs()) {
             throw IOException("Could not create Capri's private voice directory.")
         }
