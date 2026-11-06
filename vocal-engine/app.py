@@ -78,28 +78,56 @@ def status(authorization: str | None = Header(default=None)) -> dict[str, object
     reference = REFERENCE_WAV.is_file()
     soundgen_runtime = shutil.which("Rscript") is not None
     base_ready = cuda and seed_vc and reference
+    nonverbal_ready = base_ready and soundgen_runtime
     return {"cuda_available": cuda, "seed_vc_installed": seed_vc, "capri_reference_ready": reference,
             "soundgen_runtime": soundgen_runtime,
             "singing_conversion_ready": base_ready,
-            "moan_renderer_ready": base_ready and soundgen_runtime,
-            "ready": base_ready and soundgen_runtime}
+            "moan_renderer_ready": nonverbal_ready,
+            "laugh_renderer_ready": nonverbal_ready,
+            "sigh_renderer_ready": nonverbal_ready,
+            "gasp_renderer_ready": nonverbal_ready,
+            "kiss_renderer_ready": soundgen_runtime,
+            "nonverbal_renderer_ready": nonverbal_ready,
+            "ready": nonverbal_ready}
 
-@app.post("/v1/moan")
-def create_moan(authorization: str | None = Header(default=None)) -> FileResponse:
+VOCALIZATION_KINDS = {"moan", "laugh", "kiss", "sigh", "gasp"}
+
+
+def render_vocalization(kind: str, authorization: str | None) -> FileResponse:
     require_owner(authorization)
+    if kind not in VOCALIZATION_KINDS:
+        raise HTTPException(status_code=404, detail="Unknown vocalization kind.")
     require_ready(require_soundgen=True)
     with tempfile.TemporaryDirectory(prefix="capri-vocal-") as temporary:
         work = Path(temporary)
         source_dir, output_dir = work / "source", work / "converted"
         source_dir.mkdir(); output_dir.mkdir()
         source = source_dir / "source.wav"
-        completed = subprocess.run(["Rscript", str(ROOT / "soundgen_moan.R"), str(source)],
-                                   cwd=source_dir, capture_output=True, text=True, timeout=45, check=False)
+        completed = subprocess.run(
+            ["Rscript", str(ROOT / "soundgen_moan.R"), kind, str(source)],
+            cwd=source_dir, capture_output=True, text=True, timeout=45, check=False
+        )
         if completed.returncode != 0 or not source.is_file():
             raise HTTPException(status_code=502, detail="Non-verbal source synthesis failed.")
-        converted = run_seed_vc(source, output_dir, singing=False)
+        # A kiss-like lip/breath effect is an SFX, not a speaker-identity utterance.
+        # Voiced sounds are converted to Capri's private speaker-53 reference.
+        converted = source if kind == "kiss" else run_seed_vc(source, output_dir, singing=False)
         response_path = persist_response(converted)
-    return FileResponse(response_path, media_type="audio/wav", filename="capri-vocalization.wav", background=BackgroundTask(response_path.unlink, missing_ok=True))
+    return FileResponse(
+        response_path, media_type="audio/wav", filename=f"capri-{kind}.wav",
+        background=BackgroundTask(response_path.unlink, missing_ok=True)
+    )
+
+
+@app.post("/v1/vocalize/{kind}")
+def create_vocalization(kind: str, authorization: str | None = Header(default=None)) -> FileResponse:
+    return render_vocalization(kind, authorization)
+
+
+@app.post("/v1/moan")
+def create_moan(authorization: str | None = Header(default=None)) -> FileResponse:
+    # Backward-compatible route for earlier Android clients.
+    return render_vocalization("moan", authorization)
 
 @app.post("/v1/sing/convert")
 async def convert_singing(authorization: str | None = Header(default=None),
