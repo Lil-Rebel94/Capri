@@ -3,6 +3,7 @@ package dev.capri.companion
 import android.content.Context
 import android.animation.ValueAnimator
 import android.graphics.Color
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Drawable
@@ -70,6 +71,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private val statusRows = LinearLayout(context)
     private val connectionRows = LinearLayout(context)
     private val popupOverlay = FrameLayout(context)
+    private lateinit var statusPanel: LinearLayout
     private val relicDescription = TextView(context)
     private val conversationPreview = TextView(context)
     private val secondaryImage = ImageView(context)
@@ -147,17 +149,33 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     }
 
     fun openStatusWindow() {
+        if (isStatusWindowOpen()) {
+            closeStatusWindow()
+            return
+        }
         onStatusRequested?.invoke()
         popupOverlay.visibility = View.VISIBLE
         popupOverlay.isClickable = true
         popupOverlay.isFocusableInTouchMode = true
         popupOverlay.bringToFront()
+        popupOverlay.alpha = 0f
+        popupOverlay.post {
+            statusPanel.translationX = popupOverlay.width.toFloat()
+            popupOverlay.animate().alpha(1f).setDuration(180).start()
+            statusPanel.animate().translationX(0f).setDuration(240).start()
+        }
         popupOverlay.requestFocus()
     }
 
     fun closeStatusWindow() {
-        popupOverlay.visibility = View.GONE
-        webView.requestFocus()
+        if (popupOverlay.visibility != View.VISIBLE) return
+        val exitDistance = popupOverlay.width.toFloat().coerceAtLeast(dp(240).toFloat())
+        statusPanel.animate().translationX(exitDistance).setDuration(220).withEndAction {
+            popupOverlay.visibility = View.GONE
+            popupOverlay.alpha = 1f
+            statusPanel.translationX = 0f
+            webView.requestFocus()
+        }.start()
     }
 
     fun isStatusWindowOpen(): Boolean = popupOverlay.visibility == View.VISIBLE
@@ -247,12 +265,13 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             setOnClickListener { closeStatusWindow() }
         }
         popupOverlay.addView(dim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        val panel = LinearLayout(context).apply {
+        statusPanel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(18))
             background = rounded(CapriHudPalette.panel, CapriHudPalette.green, 3)
             elevation = dp(16).toFloat()
         }
+        val panel = statusPanel
         val titleRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -267,9 +286,9 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         titleRow.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
         val close = TextView(context).apply {
             text = ">"
-            minWidth = dp(48)
-            minHeight = dp(48)
-            textSize = 25f
+            minWidth = dp(56)
+            minHeight = dp(52)
+            textSize = 27f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             contentDescription = "Close profile link window"
@@ -277,11 +296,25 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             isFocusable = true
             setOnClickListener { closeStatusWindow() }
         }
-        titleRow.addView(close, LinearLayout.LayoutParams(dp(40), dp(42)))
+        titleRow.addView(close, LinearLayout.LayoutParams(dp(56), dp(52)))
         panel.isClickable = true
         panel.isFocusable = true
         panel.setOnClickListener { /* consume taps inside the dialog surface */ }
         panel.addView(titleRow)
+        secondaryImage.apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Capri profile portrait"
+            setBackgroundColor(CapriHudPalette.deepBackground)
+            val portrait = runCatching {
+                context.assets.open("capri/avatar/portraits/normal/HVq-zv0bwAAzWrQ.webp").use {
+                    BitmapFactory.decodeStream(it)
+                }
+            }.getOrNull()
+            setImageBitmap(portrait)
+        }
+        panel.addView(secondaryImage, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(124)
+        ).apply { topMargin = dp(8) })
 
         addSection(panel, "STATUS", statusRows)
         addSection(panel, "CONNECTIONS", connectionRows)
