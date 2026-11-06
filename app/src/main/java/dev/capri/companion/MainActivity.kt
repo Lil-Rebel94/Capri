@@ -1651,7 +1651,13 @@ class MainActivity : Activity() {
             homeScreen.setConversationText(chatStatus.text.toString())
             return true
         }
-        if (request.kind == CapriVocalCommand.Kind.MOAN) {
+        if (request.kind in setOf(
+                CapriVocalCommand.Kind.MOAN,
+                CapriVocalCommand.Kind.LAUGH,
+                CapriVocalCommand.Kind.KISS,
+                CapriVocalCommand.Kind.SIGH,
+                CapriVocalCommand.Kind.GASP
+            )) {
             val saved = CapriGatewayCredentials.readSaved(applicationContext)
             val endpoint = gatewayUrlInput.text.toString().trim().ifBlank { saved?.endpoint.orEmpty() }
             val token = gatewayTokenInput.text.toString().trim().ifBlank { saved?.token.orEmpty() }
@@ -1662,24 +1668,32 @@ class MainActivity : Activity() {
                 speakCapriText(message, flush = true, utteranceId = "vocal-engine-unconfigured")
                 return true
             }
+            val soundLabel = when (request.kind) {
+                CapriVocalCommand.Kind.MOAN -> "moan"
+                CapriVocalCommand.Kind.LAUGH -> "laugh"
+                CapriVocalCommand.Kind.KISS -> "kiss"
+                CapriVocalCommand.Kind.SIGH -> "sigh"
+                CapriVocalCommand.Kind.GASP -> "gasp"
+                else -> "vocal"
+            }
             val requestId = CapriVocalRequestGate.begin()
             CapriVocalPerformanceClient.cancelAll()
             CapriSpeechOutput.stop()
-            chatStatus.text = "Preparing a private vocal performance…"
+            chatStatus.text = "Preparing Capri's $soundLabel…"
             homeScreen.setConversationText(chatStatus.text.toString())
             vocalPerformanceExecutor.execute {
-                val result = CapriVocalPerformanceClient.requestMoan(endpoint, token, requestId)
+                val result = CapriVocalPerformanceClient.requestVocalization(endpoint, token, requestId, request.kind)
                 if (!CapriVocalRequestGate.isCurrent(requestId)) return@execute
                 runOnUiThread {
                     if (isFinishing || isDestroyed || !CapriVocalRequestGate.isCurrent(requestId)) return@runOnUiThread
                     result.fold(
                         { wav ->
-                            chatStatus.text = "Capri is performing."
+                            chatStatus.text = "Capri's $soundLabel is playing."
                             homeScreen.setConversationText(chatStatus.text.toString())
                             CapriVocalPlayback.play(applicationContext, wav,
                                 onDone = {
                                     if (!isFinishing && !isDestroyed) {
-                                        chatStatus.text = "Vocal performance finished."
+                                        chatStatus.text = "Finished."
                                         homeScreen.setConversationText(chatStatus.text.toString())
                                     }
                                 },
