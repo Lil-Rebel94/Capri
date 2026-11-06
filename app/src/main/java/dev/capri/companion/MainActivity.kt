@@ -71,6 +71,7 @@ class MainActivity : Activity() {
     private val vocalPerformanceExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-vocal-performance").apply { isDaemon = true } }
     @Volatile private var voicePackImportInProgress = false
     @Volatile private var voicePackTemporaryImport = false
+    @Volatile private var activeDevelopmentRequestId: String? = null
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
@@ -736,6 +737,7 @@ class MainActivity : Activity() {
                         else -> CapriDevelopmentStage.UNDERSTANDING
                     }
                     store.advance(request.requestId, stage)
+                    activeDevelopmentRequestId = request.requestId
                     chatInput.setText(
                         "CAPRI DEVELOPMENT WORK REQUEST (owner-directed):\n" +
                         request.originalRequest + "\n\n" +
@@ -2099,6 +2101,12 @@ class MainActivity : Activity() {
                         parsedReply?.hackedDeviceIds?.let(::recordRoleplayHackEvents)
                         val reply = parsedReply?.visibleText?.takeIf { it.isNotBlank() }
                         if (reply != null) {
+                            activeDevelopmentRequestId?.let { requestId ->
+                                runCatching {
+                                    CapriDevelopmentStore(applicationContext).recordOutcome(requestId, reply)
+                                }
+                                activeDevelopmentRequestId = null
+                            }
                             chatMessages.add(JSONObject().put("role", "user").put("content", text))
                             chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
                             while (chatMessages.size > 40) chatMessages.removeAt(0)
