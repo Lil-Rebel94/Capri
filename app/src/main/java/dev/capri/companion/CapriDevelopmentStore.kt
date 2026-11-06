@@ -58,8 +58,15 @@ class CapriDevelopmentStore(context: Context) {
     }
 
     private fun readAll(): List<CapriDevelopmentRequest> {
-        val raw = prefs.getString(KEY_REQUESTS, "[]") ?: "[]"
-        return runCatching {
+        val stored = prefs.getString(KEY_REQUESTS, "[]") ?: "[]"
+        // Read the previous plaintext format once for backward compatibility.
+        // New writes always use a dedicated Android Keystore AES-GCM key.
+        val raw = try {
+            if (stored.startsWith("CAPRI1:")) CapriChatCipher.decrypt(stored, "development") else stored
+        } catch (error: Exception) {
+            throw IllegalStateException("Capri's encrypted development inbox could not be opened; existing data was left untouched.", error)
+        }
+        return try {
             val json = JSONArray(raw)
             require(json.length() <= MAX_REQUESTS)
             buildList {
@@ -78,7 +85,9 @@ class CapriDevelopmentStore(context: Context) {
                     )
                 }
             }
-        }.getOrDefault(emptyList())
+        } catch (error: Exception) {
+            throw IllegalStateException("Capri's development inbox is unreadable; existing data was left untouched.", error)
+        }
     }
 
     private fun writeAll(requests: List<CapriDevelopmentRequest>) {
@@ -95,7 +104,8 @@ class CapriDevelopmentStore(context: Context) {
                     .put("notes", request.notes)
             )
         }
-        check(prefs.edit().putString(KEY_REQUESTS, json.toString()).commit()) {
+        val encrypted = CapriChatCipher.encrypt(json.toString(), "development")
+        check(prefs.edit().putString(KEY_REQUESTS, encrypted).commit()) {
             "Could not persist Capri's development request."
         }
     }
