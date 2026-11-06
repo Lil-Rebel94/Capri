@@ -62,10 +62,17 @@ function toggleMode(){
 function setRelicLevel(level,mode){
  const selected=Math.max(1,Math.min(5,Number(level)||1));
  const styles={1:'NORMAL',2:'NORMAL',3:'MAID',4:'CAT',5:'NSFW'};
- const avatarStyle=mode||styles[selected];
- // Relic changes Capri's profile/avatar presentation only. Never swap the
- // home HUD artwork: the variant SVGs contain legacy floating Relic chips.
- document.body.dataset.avatarStyle=avatarStyle;
+ const avatarStyle=String(mode||styles[selected]).toUpperCase();
+ // Switch only the portrait-bearing wallpaper layer. Relic controls remain
+ // in the native profile drawer; they are not baked into the home HUD.
+ const artwork={
+  NORMAL:'capri-home-preview-2160.svg',
+  MAID:'capri-home-preview-2160-maid.svg',
+  CAT:'capri-home-preview-2160-cat.svg',
+  NSFW:'capri-home-preview-2160-nsfw.svg'
+ };
+ const art=document.getElementById('art');
+ art.src=artwork[avatarStyle]||artwork.NORMAL;
  document.getElementById('voiceQuick').setAttribute('aria-label','Open Capri voice settings. Current Relic level '+selected);
 }
 let powerOn=false;
