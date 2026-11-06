@@ -117,6 +117,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     fun setRelicLevel(level: Int, notify: Boolean = false) {
         selectedRelic = level.coerceIn(1, 5)
         runJs("setRelicLevel($selectedRelic, ${JSONObject.quote(CapriRelicAvatarMapping.modeForLevel(selectedRelic))});")
+        relicButtons.forEachIndexed { index, chip -> chip.isSelected = index + 1 == selectedRelic }
         if (notify) onRelicChanged?.invoke(selectedRelic)
     }
 
