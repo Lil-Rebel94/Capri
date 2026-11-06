@@ -4,8 +4,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Versioned metadata for a future installable Capri extension.
- * This is a manifest/validation layer only: it never loads or executes code.
+ * Versioned metadata for a proposed Capri extension.
+ * A manifest can describe any declared risk class; validation is not an execution grant.
+ * Installation and runtime access are handled by the separate owner-authorization layer.
  */
 data class CapriToolManifest(
     val id: String,
@@ -30,9 +31,6 @@ data class CapriToolManifest(
             add("A capability identifier is invalid.")
         }
         if (!artifactSha256.matches(Regex("[a-fA-F0-9]{64}"))) add("Artifact SHA-256 must be 64 hexadecimal characters.")
-        if (risk == ToolRisk.PRIVILEGED_OR_DESTRUCTIVE) {
-            add("Privileged/destructive tools cannot be installed through the generic extension path.")
-        }
         if (networkRequired && "network.fetch" !in requestedCapabilities &&
             "network.request" !in requestedCapabilities) {
             add("Network use requires an explicit network capability.")
@@ -66,9 +64,7 @@ data class CapriToolManifest(
             val capabilitiesJson = json.getJSONArray("requested_capabilities")
             require(capabilitiesJson.length() <= 32) { "Too many requested capabilities." }
             val capabilities = buildSet {
-                for (index in 0 until capabilitiesJson.length()) {
-                    add(capabilitiesJson.getString(index))
-                }
+                for (index in 0 until capabilitiesJson.length()) add(capabilitiesJson.getString(index))
             }
             val manifest = CapriToolManifest(
                 id = json.getString("id"),
