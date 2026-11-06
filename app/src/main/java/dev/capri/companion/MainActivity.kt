@@ -294,6 +294,7 @@ class MainActivity : Activity() {
             val reply = intent.getStringExtra(CapriRuntimeService.EXTRA_VOICE_REPLY).orEmpty()
             if (reply.isBlank() || !::homeScreen.isInitialized) return
             restoreChatHistory()
+            refreshHomeStatus()
             homeScreen.setConversationText(reply)
             homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
         }
