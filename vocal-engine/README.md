@@ -4,13 +4,14 @@ An isolated optional GPU service. It is not bundled into the Android APK or exis
 
 ## Current implementation
 
-- POST /v1/moan creates a short non-verbal source using SoundGen, then attempts voice conversion to the configured Capri reference WAV.
+- POST /v1/vocalize/{moan|laugh|kiss|sigh|gasp} creates a short non-verbal sound using SoundGen. Voiced effects are then converted to the configured Capri reference; kiss remains a short SFX.
+- POST /v1/moan remains as a compatibility alias for older Android clients.
 - POST /v1/sing/convert converts an owner-provided WAV singing performance into the configured Capri reference voice.
 - GET /v1/status reports whether CUDA, Seed-VC, and the private reference WAV are present.
 - Every non-health endpoint requires Authorization: Bearer <CAPRI_VOCAL_TOKEN>.
 - Audio work files are temporary. Converted response files are written to runtime/; deployment cleanup must remove them after delivery.
 
-**Important:** The moan path is experimental. SoundGen generates a generic nonverbal source; Seed-VC must preserve that content while applying Capri's timbre. This has not yet been listening-tested, so the output must not be described as a successful Capri vocalization until evaluated.
+**Important:** The non-verbal effects are experimental. SoundGen generates generic source sounds; Seed-VC must preserve their character while applying Capri's timbre. The laugh, moan, sigh, and gasp outputs have not been listening-tested. The kiss path is a synthetic breath/pop SFX and is not a voice clone. Do not describe any of these as successful Capri vocalizations until evaluated.
 
 The singing endpoint is a voice-conversion stage, not yet a complete text-to-song composer. It requires a source WAV containing an actual sung performance. The next milestone is connecting a licensed/local singing-source generator and routing its output through this service.
 
@@ -53,7 +54,8 @@ Set CAPRI_VOCAL_REFERENCE_WAV to that output path. The generated reference stays
 
 - GET /health
 - GET /v1/status
-- POST /v1/moan returns WAV
+- POST /v1/vocalize/{kind} returns WAV for moan, laugh, kiss, sigh, or gasp
+- POST /v1/moan remains a compatibility alias
 - POST /v1/sing/convert returns WAV; multipart field audio must be a WAV singing source.
 
-All endpoints except /health require owner bearer authentication. Uploads are limited to 30 MB. Singing conversion uses F0 conditioning and a higher diffusion-step count. Stop/cancel and Android playback integration are the next app-side tasks.
+All endpoints except /health require owner bearer authentication. Uploads are limited to 30 MB. Singing conversion uses F0 conditioning and a higher diffusion-step count. The Android app now routes direct non-verbal requests through the authenticated gateway and uses its existing playback/cancel path. Audio quality still requires listening tests on the private GPU host.
