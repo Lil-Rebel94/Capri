@@ -7,7 +7,7 @@ package dev.capri.companion
  * speech engine can yet produce non-speech moans or melodic singing.
  */
 internal object CapriVocalCommand {
-    enum class Kind { MOAN, SING, STOP }
+    enum class Kind { MOAN, LAUGH, KISS, SIGH, GASP, SING, STOP }
 
     data class Request(
         val kind: Kind,
@@ -18,6 +18,21 @@ internal object CapriVocalCommand {
     private val moanPatterns = listOf(
         Regex("""^(?:please\s+)?(?:can\s+you\s+)?moan(?:\s+for\s+me)?(?:\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
         Regex("""^(?:please\s+)?(?:let\s+me\s+hear\s+you\s+moan|give\s+me\s+a\s+moan|(?:make|do)\s+(?:a\s+)?moan(?:ing\s+sound)?)(?:\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE)
+    )
+
+    private val laughPatterns = listOf(
+        Regex("""^(?:please\\s+)?(?:laugh|giggle|chuckle)(?:\\s+for\\s+me)?(?:\\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
+        Regex("""^(?:please\\s+)?(?:let\\s+me\\s+hear\\s+you\\s+)?(?:laugh|giggle|chuckle)(?:\\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE)
+    )
+    private val kissPatterns = listOf(
+        Regex("""^(?:please\\s+)?(?:make\\s+a\\s+)?(?:kiss|smooch)(?:\\s+sound)?(?:\\s+for\\s+me)?(?:\\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
+        Regex("""^(?:please\\s+)?blow\\s+me\\s+a\\s+kiss[.!?]*$""", RegexOption.IGNORE_CASE)
+    )
+    private val sighPatterns = listOf(
+        Regex("""^(?:please\\s+)?(?:sigh|let\\s+out\\s+a\\s+sigh)(?:\\s+for\\s+me)?[.!?]*$""", RegexOption.IGNORE_CASE)
+    )
+    private val gaspPatterns = listOf(
+        Regex("""^(?:please\\s+)?(?:gasp|make\\s+a\\s+gasping\\s+sound)(?:\\s+for\\s+me)?[.!?]*$""", RegexOption.IGNORE_CASE)
     )
 
     private val stopPatterns = listOf(
@@ -36,10 +51,12 @@ internal object CapriVocalCommand {
     fun parse(command: String): Request? {
         val normalized = command.trim().replace(Regex("""\s+"""), " ")
         if (normalized.isEmpty()) return null
-        if (moanPatterns.any { it.matches(normalized) }) {
-            return Request(Kind.MOAN)
-        }
         if (stopPatterns.any { it.matches(normalized) }) return Request(Kind.STOP)
+        if (moanPatterns.any { it.matches(normalized) }) return Request(Kind.MOAN)
+        if (laughPatterns.any { it.matches(normalized) }) return Request(Kind.LAUGH)
+        if (kissPatterns.any { it.matches(normalized) }) return Request(Kind.KISS)
+        if (sighPatterns.any { it.matches(normalized) }) return Request(Kind.SIGH)
+        if (gaspPatterns.any { it.matches(normalized) }) return Request(Kind.GASP)
         if (simpleSingPattern.matches(normalized)) return Request(Kind.SING)
         val directed = directedSingPattern.matchEntire(normalized) ?: return null
         val direction = directed.groupValues[1].trim().trimEnd('.', '!', '?')
