@@ -388,7 +388,7 @@ class CapriRuntimeService : Service() {
                 .getOrDefault(ActingMode.GLEEFUL_MISCHIEF)
             val profanityStyle = runCatching { ProfanityStyle.valueOf(profanity) }
                 .getOrDefault(ProfanityStyle.NATURAL)
-            val sharedCharacterPrompt = CapriSystemPrompt.build(profanityStyle, relic)
+            val sharedCharacterPrompt = CapriSystemPrompt.buildCompact(profanityStyle, relic)
             val runtimePrompt = sharedCharacterPrompt +
                 "\\n\\nCURRENT ACTING DIRECTION\\n" +
                 actingMode.direction +
