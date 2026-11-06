@@ -50,7 +50,7 @@ class CapriToolBuilderTest {
         assertEquals(ToolBuildStage.INSTALLED, CapriToolBuilder.markInstalled(approved).stage)
     }
 
-    @Test fun missingCapabilitiesAndPrivilegedToolsCannotUseGenericApproval() {
+    @Test fun missingCapabilitiesAreRejectedButOwnerCanApproveAnyDeclaredRisk() {
         val proposal = CapriToolBuilder.propose(request(capabilities = setOf("files.read", "network.fetch")))
         val tested = CapriToolBuilder.recordPassingTests(
             CapriToolBuilder.recordImplementation(proposal, "build://tool/2"),
@@ -66,7 +66,10 @@ class CapriToolBuilderTest {
             "test://report/3"
         )
         assertTrue(runCatching {
-            CapriToolBuilder.approveForInstall(riskyTested, setOf("files.read"), true)
+            CapriToolBuilder.approveForInstall(riskyTested, setOf("files.read"), false)
         }.isFailure)
+        val ownerApproved = CapriToolBuilder.approveForInstall(riskyTested, setOf("files.read"), true)
+        assertEquals(ToolBuildStage.APPROVED_FOR_INSTALL, ownerApproved.stage)
+        assertTrue(ownerApproved.note.contains("PRIVILEGED_OR_DESTRUCTIVE"))
     }
 }
