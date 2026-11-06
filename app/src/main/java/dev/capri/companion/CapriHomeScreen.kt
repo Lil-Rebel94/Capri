@@ -413,8 +413,8 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
                 .apply { topMargin = dp(8) }
         )
 
-        scroll.addView(scrollContent, ScrollView.LayoutParams(
-            ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        scroll.addView(scrollContent, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
         ))
         popupOverlay.addView(
             panel,
