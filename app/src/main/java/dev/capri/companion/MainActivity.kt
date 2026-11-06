@@ -1613,7 +1613,6 @@ class MainActivity : Activity() {
         homeScreen.setStatusItems(listOf(
             "Android runtime" to runtime,
             "Local engine" to local.message,
-            "Relic" to currentRelicLevel.toString() + " / 5",
             "Display" to (displayProfile?.summary ?: "Native display scaling")
         ))
         homeScreen.setConnectionItems(listOf(
