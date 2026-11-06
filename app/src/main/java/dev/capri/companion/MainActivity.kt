@@ -718,6 +718,34 @@ class MainActivity : Activity() {
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
+            text = "Have local Dolphin work on latest request"
+            setOnClickListener {
+                val store = CapriDevelopmentStore(applicationContext)
+                val request = store.list(1).firstOrNull()
+                if (request == null) {
+                    chatStatus.text = "Capri's development inbox is empty."
+                    homeScreen.setConversationText(chatStatus.text.toString())
+                } else if (!localModelRuntime.status().modelLoaded) {
+                    chatStatus.text = "Import, review, approve, and load your Dolphin GGUF first. The request is saved; no remote service was used."
+                    homeScreen.setConversationText(chatStatus.text.toString())
+                } else {
+                    val stage = when (request.intent) {
+                        CapriDevelopmentIntent.RESEARCH, CapriDevelopmentIntent.LEARN -> CapriDevelopmentStage.RESEARCHING
+                        CapriDevelopmentIntent.DESIGN, CapriDevelopmentIntent.BUILD,
+                        CapriDevelopmentIntent.ADD_CAPABILITY -> CapriDevelopmentStage.DESIGNING
+                        else -> CapriDevelopmentStage.UNDERSTANDING
+                    }
+                    store.advance(request.requestId, stage)
+                    chatInput.setText(
+                        "CAPRI DEVELOPMENT WORK REQUEST (owner-directed):\\n" +
+                        request.originalRequest + "\\n\\n" +
+                        "Work using your available local knowledge and tools only. First clarify the goal, inspect what capabilities are already present in your own app/project context, and produce a concrete plan. For build requests, provide proposed files, implementation steps, tests, risks, and rollback. Do not claim research, file access, code changes, tests, installation, or external actions that you have not actually performed. Keep the request in your development workflow and identify any missing capability honestly. Owner approval is required before adding capabilities, installing tools, or executing device/network actions."
+                    )
+                    sendLocalChatMessage()
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
             text = "Send to Capri via AI Horde (optional remote)"
             setOnClickListener { sendChatMessage() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
