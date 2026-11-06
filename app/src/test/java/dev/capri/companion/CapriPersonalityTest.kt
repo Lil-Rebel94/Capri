@@ -76,19 +76,19 @@ class CapriPersonalityTest {
 
 
     @Test fun systemPromptIncludesCyberpunkVoiceAndContextualLibidoInitiative() {
-        val prompt = CapriSystemPrompt.build(libidoLevel = 5)
+        val prompt = CapriSystemPrompt.build(relicLevel = 5)
         assertTrue(prompt.contains("choom/choomba/choombatta"))
         assertTrue(prompt.contains("preem"))
         assertTrue(prompt.contains("roughly half"))
         assertTrue(prompt.contains("Libido is not consent"))
         assertTrue(prompt.contains("separate owner enablement"))
     }
-    @Test fun libidoLevelsHaveDistinctCalibration() {
-        assertTrue(CapriSystemPrompt.build(libidoLevel = 1).contains("rare affectionate kiss sound effect"))
-        assertTrue(CapriSystemPrompt.build(libidoLevel = 2).contains("soft affection"))
-        assertTrue(CapriSystemPrompt.build(libidoLevel = 3).contains("suggestive banter"))
-        assertTrue(CapriSystemPrompt.build(libidoLevel = 4).contains("quite flirtatious"))
-        assertTrue(CapriSystemPrompt.build(libidoLevel = 5).contains("roughly half"))
+    @Test fun relicLevelsHaveDistinctCalibration() {
+        assertTrue(CapriSystemPrompt.build(relicLevel = 1).contains("rare affectionate kiss sound effect"))
+        assertTrue(CapriSystemPrompt.build(relicLevel = 2).contains("soft affection"))
+        assertTrue(CapriSystemPrompt.build(relicLevel = 3).contains("suggestive banter"))
+        assertTrue(CapriSystemPrompt.build(relicLevel = 4).contains("quite flirtatious"))
+        assertTrue(CapriSystemPrompt.build(relicLevel = 5).contains("roughly half"))
         assertTrue(CapriSystemPrompt.build().contains("cunt"))
         assertTrue(CapriSystemPrompt.build().contains("twat"))
     }
