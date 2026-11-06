@@ -220,7 +220,13 @@ class CapriRuntimeService : Service() {
                 )
                 return
             }
-            if (request.kind == CapriVocalCommand.Kind.MOAN) {
+            if (request.kind in setOf(
+                    CapriVocalCommand.Kind.MOAN,
+                    CapriVocalCommand.Kind.LAUGH,
+                    CapriVocalCommand.Kind.KISS,
+                    CapriVocalCommand.Kind.SIGH,
+                    CapriVocalCommand.Kind.GASP
+                )) {
                 val saved = CapriGatewayCredentials.readSaved(applicationContext)
                 if (saved == null) {
                     speakReply("The private vocal engine needs saved HTTPS gateway credentials first.")
@@ -228,11 +234,14 @@ class CapriRuntimeService : Service() {
                         .putExtra(EXTRA_VOICE_REPLY, "Private vocal engine is not configured."))
                     return
                 }
+                val soundLabel = request.kind.name.lowercase(java.util.Locale.ROOT)
                 val requestId = CapriVocalRequestGate.begin()
                 CapriVocalPerformanceClient.cancelAll()
                 CapriSpeechOutput.stop()
                 vocalPerformanceExecutor.execute {
-                    val result = CapriVocalPerformanceClient.requestMoan(saved.endpoint, saved.token, requestId)
+                    val result = CapriVocalPerformanceClient.requestVocalization(
+                        saved.endpoint, saved.token, requestId, request.kind
+                    )
                     if (!CapriVocalRequestGate.isCurrent(requestId)) return@execute
                     result.fold(
                         { wav ->
@@ -246,7 +255,7 @@ class CapriRuntimeService : Service() {
                                     }
                                 })
                             sendBroadcast(Intent(ACTION_VOICE_REPLY).setPackage(packageName)
-                                .putExtra(EXTRA_VOICE_REPLY, "Capri is performing."))
+                                .putExtra(EXTRA_VOICE_REPLY, "Capri's $soundLabel is playing."))
                         },
                         { error ->
                             if (CapriVocalRequestGate.isCurrent(requestId)) {
@@ -269,7 +278,11 @@ class CapriRuntimeService : Service() {
                         "I heard you ask for $title. My lyrics-to-song singer is not connected yet."
                     }
                 }
-                CapriVocalCommand.Kind.MOAN -> error("Moan was handled before the reply is created.")
+                CapriVocalCommand.Kind.MOAN,
+                CapriVocalCommand.Kind.LAUGH,
+                CapriVocalCommand.Kind.KISS,
+                CapriVocalCommand.Kind.SIGH,
+                CapriVocalCommand.Kind.GASP -> error("Vocalization was handled before the reply is created.")
                 CapriVocalCommand.Kind.STOP -> error("Stop was handled before the reply is created.")
             }
             speakReply(reply)
