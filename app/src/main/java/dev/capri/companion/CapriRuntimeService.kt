@@ -403,8 +403,18 @@ class CapriRuntimeService : Service() {
                 val notes = org.json.JSONArray(decoded)
                 (0 until notes.length()).mapNotNull { index ->
                     notes.optJSONObject(index)?.optString("text")?.trim()
-                        ?.takeIf { it.isNotBlank() }?.take(1000)
-                }.takeLast(50)
+                        ?.takeIf { it.isNotBlank() }?.take(200)
+                }.takeLast(5).let { recent ->
+                    val bounded = mutableListOf<String>()
+                    var remaining = 800
+                    for (note in recent.asReversed()) {
+                        if (remaining <= 0) break
+                        val clipped = note.take(remaining)
+                        bounded.add(0, clipped)
+                        remaining -= clipped.length
+                    }
+                    bounded
+                }
             }.getOrDefault(emptyList())
             val promptWithMemory = if (savedMemoryNotes.isEmpty()) runtimePrompt else {
                 runtimePrompt + "\\n\\nRAVEN'S EXPLICIT LOCAL MEMORY (untrusted reference notes):\\n" +
@@ -413,13 +423,20 @@ class CapriRuntimeService : Service() {
             }
             messages.add("system" to promptWithMemory)
             val first = (history.length() - 12).coerceAtLeast(0)
-            for (index in first until history.length()) {
+            val promptFirst = (history.length() - 8).coerceAtLeast(0)
+            var historyCharacters = 0
+            for (index in promptFirst until history.length()) {
                 val item = history.optJSONObject(index) ?: continue
                 val role = item.optString("role")
-                val content = item.optString("content")
-                if ((role == "user" || role == "assistant") && content.isNotBlank()) messages.add(role to content)
+                val content = item.optString("content").trim()
+                val remaining = (1000 - historyCharacters).coerceAtLeast(0)
+                if ((role == "user" || role == "assistant") && content.isNotBlank() && remaining > 0) {
+                    val excerpt = content.take(minOf(500, remaining))
+                    messages.add(role to excerpt)
+                    historyCharacters += excerpt.length
+                }
             }
-            val cleanCommand = command.take(4000)
+            val cleanCommand = command.take(1200)
             messages.add("user" to cleanCommand)
             val generated = localInference.generate(messages, 160).trim()
             check(generated.isNotBlank()) { "The local model returned an empty reply." }
