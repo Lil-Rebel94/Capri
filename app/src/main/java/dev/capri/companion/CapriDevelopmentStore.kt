@@ -40,6 +40,23 @@ class CapriDevelopmentStore(context: Context) {
         return updated
     }
 
+    @Synchronized
+    fun recordOutcome(requestId: String, notes: String): CapriDevelopmentRequest? {
+        val all = readAll().toMutableList()
+        val index = all.indexOfFirst { it.requestId == requestId }
+        if (index < 0) return null
+        val current = all[index]
+        if (current.stage in setOf(CapriDevelopmentStage.COMPLETE, CapriDevelopmentStage.FAILED)) return null
+        // A generated proposal is review-ready, never owner-approved or executed.
+        val updated = current.copy(
+            stage = CapriDevelopmentStage.READY_FOR_OWNER_APPROVAL,
+            notes = notes.trim().take(8000)
+        )
+        all[index] = updated
+        writeAll(all)
+        return updated
+    }
+
     private fun readAll(): List<CapriDevelopmentRequest> {
         val raw = prefs.getString(KEY_REQUESTS, "[]") ?: "[]"
         return runCatching {
