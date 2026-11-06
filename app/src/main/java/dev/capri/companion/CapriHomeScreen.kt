@@ -3,6 +3,10 @@ package dev.capri.companion
 import android.content.Context
 import android.animation.ValueAnimator
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -67,7 +71,8 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     private lateinit var webView: WebView
     private val draftInput = EditText(context)
-    private val relicButtons = ArrayList<TextView>(5)
+    private val relicButtons = ArrayList<CapriRelicChipView>(5)
+    private val wantedRows = LinearLayout(context)
     private val statusRows = LinearLayout(context)
     private val connectionRows = LinearLayout(context)
     private val popupOverlay = FrameLayout(context)
@@ -162,6 +167,10 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     fun setConnectionItems(items: List<Pair<String, String>>) {
         renderRows(connectionRows, items, "No connection details available.")
+    }
+
+    fun setWantedProfile(items: List<Pair<String, String>>) {
+        renderRows(wantedRows, items, "No profile records yet.")
     }
 
     fun openStatusWindow() {
@@ -294,7 +303,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(context).apply {
-            text = "CAPRI  /  SYSTEM"
+            text = "CAPRI"
             textSize = 15f
             letterSpacing = 0.12f
             typeface = Typeface.DEFAULT_BOLD
@@ -318,6 +327,16 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         panel.isFocusable = true
         panel.setOnClickListener { /* consume taps inside the dialog surface */ }
         panel.addView(titleRow)
+        val scrollContent = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val scroll = ScrollView(context).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
+        panel.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
         secondaryImage.apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = "Capri profile portrait"
@@ -329,55 +348,49 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             }.getOrNull()
             setImageBitmap(portrait)
         }
-        panel.addView(secondaryImage, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(124)
-        ).apply { topMargin = dp(8) })
-
-        val profileInfo = TextView(context).apply {
-            text = "CAPRI  /  AI COMPANION\\nPersonal profile • local-first conversations • owner-controlled settings"
-            textSize = 12f
-            setTextColor(CapriHudPalette.softText)
-            setPadding(0, dp(10), 0, dp(4))
-        }
-        panel.addView(profileInfo)
-        val bioChips = TextView(context).apply {
-            text = "◈  ◈  ◈  ◈  ◈   BIOCHIP INTERFACE"
-            textSize = 13f
-            letterSpacing = 0.12f
-            setTextColor(CapriHudPalette.red)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(8))
-        }
-        panel.addView(bioChips)
+        scrollContent.addView(secondaryImage, LinearLayout.LayoutParams(
+            dp(150), dp(202)
+        ).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(8)
+            bottomMargin = dp(8)
+        })
+        addSection(scrollContent, "PROFILE", wantedRows)
+        setWantedProfile(listOf(
+            "CRIMES" to "None recorded",
+            "WANTED FOR" to "Not wanted",
+            "BOUNTY" to "€0"
+        ))
         val relicHeading = TextView(context).apply {
-            text = "RELIC PERSONALITY LEVEL"
+            text = "RELIC"
             textSize = 11f
             letterSpacing = 0.12f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(CapriHudPalette.red)
             setPadding(0, dp(10), 0, dp(7))
         }
-        panel.addView(relicHeading)
+        scrollContent.addView(relicHeading)
         val relicRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
         for (level in 1..5) {
-            val relic = actionButton(level.toString().padStart(2, '0'), CapriHudPalette.deepPanel) {
-                setRelicLevel(level, notify = true)
-                relicButtons.forEachIndexed { index, button ->
-                    button.background = rounded(if (index + 1 == level) CapriHudPalette.redBorder else CapriHudPalette.deepPanel,
-                        if (index + 1 == level) CapriHudPalette.redBright else CapriHudPalette.greenBorder, 2)
+            val relic = CapriRelicChipView(context, level).apply {
+                isSelected = level == selectedRelic
+                contentDescription = "Set Relic level $level"
+                setOnClickListener {
+                    setRelicLevel(level, notify = true)
+                    relicButtons.forEachIndexed { index, chip -> chip.isSelected = index + 1 == level }
                 }
             }
             relicButtons.add(relic)
-            relicRow.addView(relic, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
-                leftMargin = dp(3); rightMargin = dp(3)
+            relicRow.addView(relic, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
+                leftMargin = dp(2); rightMargin = dp(2)
             })
         }
-        panel.addView(relicRow)
-        addSection(panel, "STATUS", statusRows)
-        addSection(panel, "CONNECTIONS", connectionRows)
+        scrollContent.addView(relicRow)
+        addSection(scrollContent, "STATUS", statusRows)
+        addSection(scrollContent, "CONNECTIONS", connectionRows)
         val actions = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -390,23 +403,25 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             actionButton("LINKS", CapriHudPalette.redBorder) { onManageConnections?.invoke() },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) }
         )
-        panel.addView(actions, LinearLayout.LayoutParams(
+        scrollContent.addView(actions, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
         ).apply { topMargin = dp(14) })
-        panel.addView(
+        scrollContent.addView(
             actionButton("VOICE", CapriHudPalette.redBorder) { onManageVoice?.invoke() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
                 .apply { topMargin = dp(8) }
         )
 
+        scroll.addView(scrollContent, ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        ))
         popupOverlay.addView(
             panel,
             LayoutParams(
-                LayoutParams.MATCH_PARENT,
+                minOf(dp(360), resources.displayMetrics.widthPixels - dp(56)),
                 LayoutParams.MATCH_PARENT,
                 Gravity.RIGHT or Gravity.CENTER_VERTICAL
             ).apply {
-                leftMargin = dp(8)
                 rightMargin = dp(48)
                 topMargin = dp(12)
                 bottomMargin = dp(12)
