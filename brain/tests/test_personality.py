@@ -136,18 +136,18 @@ def test_capri_is_a_digital_construct_with_natural_humanlike_conversation():
 
 
 def test_capri_has_contextual_cyberpunk_vocabulary_and_level_five_initiative():
-    prompt = build_system_prompt(libido_level=5)
+    prompt = build_system_prompt(relic_level=5)
     for term in ("choom", "preem", "nova", "gonk", "eddies", "chrome", "corpo", "shard", "fixer", "runner"):
         assert term in prompt
     assert "At level 5" in prompt
     assert "leave Raven free to engage, decline, or change subject" in prompt
-    assert "Libido is an owner-selected character-state setting" in prompt
+    assert "Relic is an owner-selected character-state setting" in prompt
     assert "separate owner-enabled feature" in prompt
 
 
-def test_libido_level_five_allows_contextual_initiative_but_lower_levels_do_not():
-    high = build_system_prompt(libido_level=5)
-    low = build_system_prompt(libido_level=2)
+def test_relic_level_five_allows_contextual_initiative_but_lower_levels_do_not():
+    high = build_system_prompt(relic_level=5)
+    low = build_system_prompt(relic_level=2)
     assert "Current owner-selected level: 5/5" in high
     assert "At level 5" in high
     assert "leave Raven free to engage, decline, or change subject" in high
@@ -155,7 +155,7 @@ def test_libido_level_five_allows_contextual_initiative_but_lower_levels_do_not(
     assert "keep sexual talk off the table unless Raven initiates" in low
 
 
-def test_all_five_libido_levels_have_distinct_calibrated_behaviour():
+def test_all_five_relic_levels_have_distinct_calibrated_behaviour():
     expected = {
         1: ("nonsexual", "kiss sound effect", "25%"),
         2: ("soft-hearted", "light flirtation", "35%"),
@@ -164,7 +164,7 @@ def test_all_five_libido_levels_have_distinct_calibrated_behaviour():
         5: ("roughly half", "private self-directed simulated avatar", "75%"),
     }
     for level, phrases in expected.items():
-        prompt = build_system_prompt(libido_level=level)
+        prompt = build_system_prompt(relic_level=level)
         for phrase in phrases:
             assert phrase in prompt
     prompt = build_system_prompt()
