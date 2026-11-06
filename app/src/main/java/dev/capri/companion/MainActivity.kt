@@ -2121,6 +2121,14 @@ class MainActivity : Activity() {
                             speakCapriText(reply, false, "capri-local-" + System.currentTimeMillis())
                         } else {
                             val failure = result.exceptionOrNull()?.message ?: "The model returned no text."
+                            activeDevelopmentRequestId?.let { requestId ->
+                                runCatching {
+                                    CapriDevelopmentStore(applicationContext).advance(
+                                        requestId, CapriDevelopmentStage.FAILED
+                                    )
+                                }
+                                activeDevelopmentRequestId = null
+                            }
                             chatStatus.text = "Local generation failed: " + failure
                             homeScreen.setConversationText(failure)
                             homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
