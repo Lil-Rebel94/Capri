@@ -3396,6 +3396,18 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(message, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             addView(vocalEngineStatus, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            val vocalTestRow = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                val tests = listOf("MOAN", "LAUGH", "KISS", "SIGH", "GASP")
+                tests.forEach { kind ->
+                    addView(Button(this@MainActivity).apply {
+                        text = kind
+                        textSize = 10f
+                        setOnClickListener { handleVocalCommandInUi(kind.lowercase(java.util.Locale.ROOT)) }
+                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                }
+            }
+            addView(vocalTestRow, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             addView(Button(this@MainActivity).apply {
                 text = "Check private vocal engine"
                 setOnClickListener {
