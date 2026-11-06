@@ -266,12 +266,15 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         }
         titleRow.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
         val close = TextView(context).apply {
-            text = "×"
+            text = ">"
             minWidth = dp(48)
             minHeight = dp(48)
-            textSize = 28f
+            textSize = 25f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
+            contentDescription = "Close profile link window"
+            isClickable = true
+            isFocusable = true
             setOnClickListener { closeStatusWindow() }
         }
         titleRow.addView(close, LinearLayout.LayoutParams(dp(40), dp(42)))
