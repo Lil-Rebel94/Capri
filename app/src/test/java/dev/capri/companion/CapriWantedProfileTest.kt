@@ -19,7 +19,7 @@ class CapriWantedProfileTest {
         assertTrue(wanted.isWanted)
         assertEquals("Hacking", wanted.wantedFor)
         assertEquals(1_500, wanted.bountyEddies)
-        assertEquals("Hacking (3 devices)", wanted.profileRows()[0].second)
+        assertEquals("Hacking (3 devices)", wanted.profileRows()[1].second)
     }
 
     @Test
