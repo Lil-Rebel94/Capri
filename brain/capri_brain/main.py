@@ -146,7 +146,7 @@ class ChatRequest(BaseModel):
     capri_memory: list[str] = Field(default_factory=list, max_length=50)
     model: str | None = None
     capri_profanity_style: str = "NATURAL"
-    capri_libido_level: int = Field(default=1, ge=1, le=5)
+    capri_relic_level: int = Field(default=1, ge=1, le=5)
     temperature: float | None = Field(default=None, ge=0, le=2)
     max_tokens: int | None = Field(default=None, ge=1, le=32768)
     stream: bool = False
@@ -167,7 +167,7 @@ class AIHordeChatRequest(BaseModel):
     # Reserve one message slot for Capri's server-owned system prompt.
     messages: list[ChatMessage] = Field(min_length=1, max_length=19)
     models: list[str] = Field(min_length=1, max_length=5)
-    capri_libido_level: int = Field(default=1, ge=1, le=5)
+    capri_relic_level: int = Field(default=1, ge=1, le=5)
     public_context_confirmed: Literal[True]
     capri_profanity_style: str = "NATURAL"
     temperature: float | None = Field(default=None, ge=0, le=2)
@@ -477,7 +477,7 @@ async def aihorde_chat(
         raise HTTPException(status_code=422, detail="Explicit public-context confirmation is required.")
     style = request.capri_profanity_style.upper()
     try:
-        system_prompt = build_system_prompt(style, request.capri_libido_level)
+        system_prompt = build_system_prompt(style, request.capri_relic_level)
     except ValueError:
         raise HTTPException(status_code=422, detail="Unknown Capri profanity style.") from None
 
@@ -562,7 +562,7 @@ async def chat_completions(
 
     style = request.capri_profanity_style.upper()
     try:
-        system_prompt = build_system_prompt(style, request.capri_libido_level)
+        system_prompt = build_system_prompt(style, request.capri_relic_level)
     except ValueError:
         raise HTTPException(status_code=422, detail="Unknown Capri profanity style.") from None
 
