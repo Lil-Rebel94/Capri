@@ -55,7 +55,7 @@ internal object CapriVocalPerformanceClient {
         require(isWav(wav)) { "Select a valid WAV singing source." }
         require(wav.size <= MAX_AUDIO_BYTES) { "Singing source exceeds 30 MB." }
         val boundary = "CapriBoundary" + UUID.randomUUID().toString().replace("-", "")
-        val connection = open(endpoint, token, "/v1/sing/convert", "POST")
+        val connection = open(endpoint, token, "/v1/vocal/sing/convert", "POST")
         try {
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
