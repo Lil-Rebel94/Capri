@@ -27,4 +27,17 @@ class CapriSystemPromptTest {
         assertTrue(unfiltered.contains(ProfanityStyle.UNFILTERED.instruction))
         assertFalse(light.contains(ProfanityStyle.UNFILTERED.instruction))
     }
+    @Test
+    fun compactPhonePromptRetainsRelicAndPersonalityWithoutLongReferenceSections() {
+        val levelOne = CapriSystemPrompt.buildCompact(ProfanityStyle.LIGHT, 1)
+        val levelFive = CapriSystemPrompt.buildCompact(ProfanityStyle.UNFILTERED, 5)
+        assertTrue(levelOne.contains("Relic level 1/5"))
+        assertTrue(levelOne.contains("friendly and nonsexual"))
+        assertTrue(levelOne.contains(ProfanityStyle.LIGHT.instruction))
+        assertTrue(levelFive.contains("Relic level 5/5"))
+        assertTrue(levelFive.contains("boldly flirtatious"))
+        assertTrue(levelFive.contains(ProfanityStyle.UNFILTERED.instruction))
+        assertFalse(levelOne.contains("SECURITY RESEARCH AND ADVERSARIAL TESTING"))
+    }
+
 }
