@@ -34,7 +34,7 @@ Use typed scene events shared by dialogue, TTS, avatar expression, and visual ef
 4. Scene cooldown steps only activeBehaviorLevel and stops at 1.
 5. selectedRelicLevel is never silently modified.
 6. A user refusal cancels invitations and prevents further user-directed advances.
-7. Solo vignette is only available when separately enabled and remains non-graphic.
+7. Solo-scene state is available only when the separate viewing preference is active and remains distinct from user-directed interaction.
 8. Dialogue, voice, avatar, and effects consume the same event stream.
 9. Missing voice/avatar services do not block the brain.
 
