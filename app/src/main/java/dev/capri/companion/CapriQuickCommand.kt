@@ -13,7 +13,7 @@ internal object CapriQuickCommand {
     private val powerOff = Regex("""^(?:power off|turn off|shutdown) capri$""", RegexOption.IGNORE_CASE)
 
     fun parse(command: String): Request? {
-        val normalized = command.trim().replace(Regex("""\\s+"""), " ").trimEnd('.', '!', '?')
+        val normalized = command.trim().replace(Regex("""\s+"""), " ").trimEnd('.', '!', '?')
         if (normalized.isBlank()) return null
         return when {
             openProfile.matches(normalized) -> Request(Kind.OPEN_PROFILE)
