@@ -491,6 +491,116 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
 
+/**
+ * Five matching Relic biochip marks, drawn as crisp vector artwork rather than
+ * placeholder diamond glyphs. The red core breathes subtly; the selected mark
+ * gets a brighter edge and glow.
+ */
+private class CapriRelicChipView(context: Context, private val level: Int) : View(context) {
+    private val body = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val detail = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private var glow = 0.55f
+    private val breath = ValueAnimator.ofFloat(0.38f, 0.82f).apply {
+        duration = 2600L
+        repeatCount = ValueAnimator.INFINITE
+        repeatMode = ValueAnimator.REVERSE
+        addUpdateListener {
+            glow = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
+    init {
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        isClickable = true
+        isFocusable = true
+        minimumWidth = (42 * resources.displayMetrics.density).toInt()
+        minimumHeight = (82 * resources.displayMetrics.density).toInt()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val cx = w / 2f
+        val chipW = w * 0.48f
+        val left = cx - chipW / 2f
+        val right = cx + chipW / 2f
+        val top = h * 0.16f
+        val bottom = h * 0.84f
+        val accent = if (isSelected) 1f else glow
+        val red = android.graphics.Color.rgb(255, 42, 83)
+
+        body.style = Paint.Style.FILL
+        body.color = android.graphics.Color.rgb(17, 13, 18)
+        body.clearShadowLayer()
+        if (isSelected) body.setShadowLayer(12f, 0f, 0f, red)
+        canvas.drawRoundRect(left, top, right, bottom, w * 0.08f, w * 0.08f, body)
+
+        detail.color = android.graphics.Color.argb((accent * 255).toInt(), 255, 83, 112)
+        detail.strokeWidth = maxOf(1.5f, w * 0.035f)
+        canvas.drawRoundRect(left, top, right, bottom, w * 0.08f, w * 0.08f, detail)
+
+        // Four metal contacts at the top and bottom of the Relic module.
+        detail.color = android.graphics.Color.rgb(190, 184, 190)
+        detail.strokeWidth = maxOf(1.2f, w * 0.045f)
+        for (i in 0..3) {
+            val pinX = left + chipW * (0.18f + i * 0.215f)
+            canvas.drawLine(pinX, top - h * 0.105f, pinX, top + h * 0.005f, detail)
+            canvas.drawLine(pinX, bottom - h * 0.005f, pinX, bottom + h * 0.09f, detail)
+        }
+
+        val screen = RectF(left + chipW * 0.17f, top + h * 0.10f, right - chipW * 0.17f, bottom - h * 0.20f)
+        body.color = android.graphics.Color.rgb(54, 5, 19)
+        body.clearShadowLayer()
+        body.setShadowLayer(if (isSelected) 10f else 4f, 0f, 0f, android.graphics.Color.argb((accent * 220).toInt(), 255, 25, 66))
+        canvas.drawRoundRect(screen, w * 0.035f, w * 0.035f, body)
+        body.clearShadowLayer()
+
+        detail.color = android.graphics.Color.argb((accent * 255).toInt(), 255, 36, 76)
+        detail.strokeWidth = maxOf(1.4f, w * 0.045f)
+        val circuit = Path().apply {
+            moveTo(screen.centerX(), screen.top + h * 0.035f)
+            lineTo(screen.left + screen.width() * 0.22f, screen.top + h * 0.13f)
+            lineTo(screen.right - screen.width() * 0.20f, screen.top + h * 0.23f)
+            lineTo(screen.left + screen.width() * 0.28f, screen.top + h * 0.34f)
+            lineTo(screen.right - screen.width() * 0.18f, screen.top + h * 0.45f)
+            lineTo(screen.centerX(), screen.bottom - h * 0.035f)
+        }
+        canvas.drawPath(circuit, detail)
+        detail.strokeWidth = maxOf(1f, w * 0.025f)
+        canvas.drawLine(screen.left + screen.width() * 0.12f, screen.top + h * 0.20f,
+            screen.left + screen.width() * 0.32f, screen.top + h * 0.20f, detail)
+        canvas.drawLine(screen.right - screen.width() * 0.30f, screen.top + h * 0.39f,
+            screen.right - screen.width() * 0.08f, screen.top + h * 0.39f, detail)
+
+        body.color = android.graphics.Color.rgb(230, 20, 57)
+        canvas.drawRoundRect(cx - w * 0.045f, bottom - h * 0.18f,
+            cx + w * 0.045f, bottom - h * 0.055f, w * 0.03f, w * 0.03f, body)
+
+        body.color = android.graphics.Color.rgb(255, 130, 154)
+        body.textAlign = Paint.Align.CENTER
+        body.textSize = maxOf(8f, w * 0.19f)
+        body.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        canvas.drawText(level.toString(), cx, h * 0.99f, body)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!breath.isStarted) breath.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        breath.cancel()
+        super.onDetachedFromWindow()
+    }
+}
+
 /** Replaceable viewport for Capri's future owner-controlled 2D/2.5D avatar. */
 class CapriAvatarHostView(context: Context) : FrameLayout(context) {
     private val placeholder: LinearLayout
