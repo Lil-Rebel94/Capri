@@ -2321,6 +2321,7 @@ class MainActivity : Activity() {
             return
         }
         val text = chatInput.text.toString().trim()
+        if (handleQuickCommand(text)) return
         if (handleVocalCommandInUi(text)) return
         if (!CapriRemoteChatPolicy.isAllowed(remoteChatPublicConsent.isChecked)) {
             chatStatus.text = "Remote chat is off by default. Confirm that this conversation is public and non-sensitive before sending it."
