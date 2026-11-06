@@ -339,8 +339,8 @@ class MainActivity : Activity() {
             text = "CAPRI"; textSize = 32f; letterSpacing = 0.16f
         })
         content.addView(TextView(this).apply {
-            text = "A mischievous companion in progress."
-            textSize = 16f; setPadding(0, padding / 2, 0, padding)
+            text = ""
+            textSize = 16f; setPadding(0, 0, 0, 0)
         })
         modeText = TextView(this).apply { textSize = 18f }
         sampleText = TextView(this).apply {
@@ -1642,6 +1642,46 @@ class MainActivity : Activity() {
         ))
     }
 
+    private fun handleQuickCommand(command: String): Boolean {
+        val request = CapriQuickCommand.parse(command) ?: return false
+        when (request.kind) {
+            CapriQuickCommand.Kind.OPEN_PROFILE -> {
+                if (!homeScreen.isStatusWindowOpen()) homeScreen.openStatusWindow()
+                chatStatus.text = "Profile opened."
+            }
+            CapriQuickCommand.Kind.CLOSE_PROFILE -> {
+                homeScreen.closeStatusWindow()
+                chatStatus.text = "Profile closed."
+            }
+            CapriQuickCommand.Kind.SET_RELIC -> {
+                val level = request.relicLevel ?: return false
+                homeScreen.setRelicLevel(level, notify = true)
+                chatStatus.text = "Relic set to $level."
+            }
+            CapriQuickCommand.Kind.OPEN_VOICE -> {
+                showVoicePackManagerDialog()
+                chatStatus.text = "Voice settings opened."
+            }
+            CapriQuickCommand.Kind.POWER_ON -> {
+                startCapriRuntime()
+                chatStatus.text = "Capri runtime start requested."
+            }
+            CapriQuickCommand.Kind.POWER_OFF -> {
+                startService(Intent(this, CapriRuntimeService::class.java)
+                    .setAction(CapriRuntimeService.ACTION_STOP))
+                if (::runtimeStatusText.isInitialized) {
+                    runtimeStatusText.text = "Capri runtime shutdown requested."
+                    refreshCloudWorkerStatus()
+                }
+                chatStatus.text = "Capri runtime shutdown requested."
+            }
+        }
+        chatInput.text.clear()
+        homeScreen.clearDraft()
+        homeScreen.setConversationText(chatStatus.text.toString())
+        return true
+    }
+
     private fun handleVocalCommandInUi(command: String): Boolean {
         val request = CapriVocalCommand.parse(command) ?: return false
         if (request.kind == CapriVocalCommand.Kind.STOP) {
@@ -1724,6 +1764,7 @@ class MainActivity : Activity() {
     }
 
     private fun requestRemoteSend(message: String) {
+        if (handleQuickCommand(message)) return
         if (handleVocalCommandInUi(message)) return
         val modelInput = EditText(this).apply {
             hint = "Exact owner-approved AI Horde model ID"
@@ -1914,6 +1955,7 @@ class MainActivity : Activity() {
             homeScreen.setConversationText(chatStatus.text.toString())
             return
         }
+        if (handleQuickCommand(text)) return
         if (handleVocalCommandInUi(text)) return
         val runtimeStatus = localModelRuntime.status()
         val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
