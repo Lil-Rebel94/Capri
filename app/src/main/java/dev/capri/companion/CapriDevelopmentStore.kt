@@ -1,0 +1,91 @@
+package dev.capri.companion
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/**
+ * Durable, topic-neutral inbox for owner-directed and Capri-suggested development.
+ * Requests are stored locally. This inbox never executes code or grants access.
+ */
+class CapriDevelopmentStore(context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun submit(text: String): CapriDevelopmentRequest? {
+        val request = CapriDevelopmentIntake.receive(UUID.randomUUID().toString(), text) ?: return null
+        val all = readAll().toMutableList()
+        all.add(0, request)
+        writeAll(all.take(MAX_REQUESTS))
+        return request
+    }
+
+    @Synchronized
+    fun list(limit: Int = 20): List<CapriDevelopmentRequest> =
+        readAll().take(limit.coerceIn(1, MAX_REQUESTS))
+
+    @Synchronized
+    fun advance(
+        requestId: String,
+        next: CapriDevelopmentStage,
+        explicitOwnerApproval: Boolean = false
+    ): CapriDevelopmentRequest? {
+        val all = readAll().toMutableList()
+        val index = all.indexOfFirst { it.requestId == requestId }
+        if (index < 0) return null
+        val updated = CapriDevelopmentIntake.advance(all[index], next, explicitOwnerApproval) ?: return null
+        all[index] = updated
+        writeAll(all)
+        return updated
+    }
+
+    private fun readAll(): List<CapriDevelopmentRequest> {
+        val raw = prefs.getString(KEY_REQUESTS, "[]") ?: "[]"
+        return runCatching {
+            val json = JSONArray(raw)
+            require(json.length() <= MAX_REQUESTS)
+            buildList {
+                for (i in 0 until json.length()) {
+                    val item = json.getJSONObject(i)
+                    add(
+                        CapriDevelopmentRequest(
+                            requestId = item.getString("id"),
+                            originalRequest = item.getString("request"),
+                            intent = CapriDevelopmentIntent.valueOf(item.getString("intent")),
+                            stage = CapriDevelopmentStage.valueOf(item.getString("stage")),
+                            ownerApprovalRequired = item.getBoolean("approval_required"),
+                            ownerApproved = item.getBoolean("owner_approved"),
+                            notes = item.optString("notes")
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun writeAll(requests: List<CapriDevelopmentRequest>) {
+        val json = JSONArray()
+        requests.take(MAX_REQUESTS).forEach { request ->
+            json.put(
+                JSONObject()
+                    .put("id", request.requestId)
+                    .put("request", request.originalRequest)
+                    .put("intent", request.intent.name)
+                    .put("stage", request.stage.name)
+                    .put("approval_required", request.ownerApprovalRequired)
+                    .put("owner_approved", request.ownerApproved)
+                    .put("notes", request.notes)
+            )
+        }
+        check(prefs.edit().putString(KEY_REQUESTS, json.toString()).commit()) {
+            "Could not persist Capri's development request."
+        }
+    }
+
+    companion object {
+        private const val PREFS = "capri_development_inbox"
+        private const val KEY_REQUESTS = "requests_v1"
+        private const val MAX_REQUESTS = 100
+    }
+}
