@@ -3,8 +3,8 @@ package dev.capri.companion
 /**
  * Recognizes explicit owner requests for a vocal performance.
  *
- * This is intent routing only. It does not claim that the current Kokoro
- * speech engine can yet produce non-speech moans or melodic singing.
+ * This is intent routing only. Routes non-verbal performance requests to the separately hosted vocal engine;
+ * generation remains dependent on that engine being configured and listening-tested.
  */
 internal object CapriVocalCommand {
     enum class Kind { MOAN, LAUGH, KISS, SIGH, GASP, SING, STOP }
@@ -21,18 +21,18 @@ internal object CapriVocalCommand {
     )
 
     private val laughPatterns = listOf(
-        Regex("""^(?:please\\s+)?(?:laugh|giggle|chuckle)(?:\\s+for\\s+me)?(?:\\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
-        Regex("""^(?:please\\s+)?(?:let\\s+me\\s+hear\\s+you\\s+)?(?:laugh|giggle|chuckle)(?:\\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE)
+        Regex("""^(?:please\s+)?(?:laugh|giggle|chuckle)(?:\s+for\s+me)?(?:\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
+        Regex("""^(?:please\s+)?(?:let\s+me\s+hear\s+you\s+)?(?:laugh|giggle|chuckle)(?:\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE)
     )
     private val kissPatterns = listOf(
-        Regex("""^(?:please\\s+)?(?:make\\s+a\\s+)?(?:kiss|smooch)(?:\\s+sound)?(?:\\s+for\\s+me)?(?:\\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
-        Regex("""^(?:please\\s+)?blow\\s+me\\s+a\\s+kiss[.!?]*$""", RegexOption.IGNORE_CASE)
+        Regex("""^(?:please\s+)?(?:make\s+a\s+)?(?:kiss|smooch)(?:\s+sound)?(?:\s+for\s+me)?(?:\s+please)?[.!?]*$""", RegexOption.IGNORE_CASE),
+        Regex("""^(?:please\s+)?blow\s+me\s+a\s+kiss[.!?]*$""", RegexOption.IGNORE_CASE)
     )
     private val sighPatterns = listOf(
-        Regex("""^(?:please\\s+)?(?:sigh|let\\s+out\\s+a\\s+sigh)(?:\\s+for\\s+me)?[.!?]*$""", RegexOption.IGNORE_CASE)
+        Regex("""^(?:please\s+)?(?:sigh|let\s+out\s+a\s+sigh)(?:\s+for\s+me)?[.!?]*$""", RegexOption.IGNORE_CASE)
     )
     private val gaspPatterns = listOf(
-        Regex("""^(?:please\\s+)?(?:gasp|make\\s+a\\s+gasping\\s+sound)(?:\\s+for\\s+me)?[.!?]*$""", RegexOption.IGNORE_CASE)
+        Regex("""^(?:please\s+)?(?:gasp|make\s+a\s+gasping\s+sound)(?:\s+for\s+me)?[.!?]*$""", RegexOption.IGNORE_CASE)
     )
 
     private val stopPatterns = listOf(
