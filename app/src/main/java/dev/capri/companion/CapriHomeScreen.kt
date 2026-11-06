@@ -357,11 +357,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             bottomMargin = dp(8)
         })
         addSection(scrollContent, "PROFILE", wantedRows)
-        setWantedProfile(listOf(
-            "CRIMES" to "None recorded",
-            "WANTED FOR" to "Not wanted",
-            "BOUNTY" to "€0"
-        ))
+        setWantedProfile(CapriWantedProfileState().profileRows())
         val relicHeading = TextView(context).apply {
             text = "RELIC"
             textSize = 11f
