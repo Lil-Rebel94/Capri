@@ -16,14 +16,9 @@ button,input{font:inherit}
 #status{left:5.2%;top:4.1%;width:89.5%;height:4.0%;z-index:1}
 #power{left:78.5%;top:5.1%;width:14.5%;height:2.2%;z-index:4}
 #statusState{position:absolute;top:5.52%;right:8.5%;width:10%;height:1.8%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;background:rgba(2,8,6,.76);color:#a5ffc0;font:700 0.75vh/1 monospace;letter-spacing:.12em;text-shadow:0 0 4px #087c49;white-space:nowrap;z-index:3}
-#profile{display:none!important}
 #voiceQuick{left:63.8%;top:8.35%;width:30.4%;height:2.55%;z-index:6;border:1px solid rgba(36,232,121,.8);border-radius:3px;background:rgba(2,12,8,.88);color:#baffce;font:700 1.05vh/1 monospace;letter-spacing:.18em;text-shadow:0 0 6px #24e879}
-.level{display:none!important}
-.level.active{border-color:#ff456b;box-shadow:0 0 9px #ff315d,inset 0 0 6px rgba(255,49,93,.55)}
-#level1{left:66.3%}#level2{left:71.5%}#level3{left:76.7%}#level4{left:81.9%}#level5{left:87.1%}
 #modeToggle{left:7.8%;top:79.7%;width:84%;height:3.1%;z-index:3}
 #linkIndicator{position:absolute;left:88.9%;top:81.8%;width:1.5%;height:.6%;pointer-events:none;color:#8bffa9;font-size:.4vh;line-height:1;text-shadow:0 0 4px currentColor}
-#relicLevelText{display:none!important}
 #conversation{position:absolute;left:8.2%;top:83.4%;width:75%;height:2.0%;overflow:hidden;color:#c7d8cd;font-size:clamp(7px,1.6vw,12px);line-height:1.2;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap;text-overflow:ellipsis}
 #draft{position:absolute;left:8.1%;top:84.55%;width:75.8%;height:4.7%;border:0;outline:0;background:rgba(1,5,3,.16);color:#e4ffed;padding:0 1.2%;font-size:clamp(10px,2.6vw,28px);caret-color:#9affb5}
 #draft::placeholder{color:#c7d8cd;opacity:.95}
@@ -38,14 +33,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 <button id="status" class="hit" aria-label="Open Capri system controls" onclick="bridge('openStatus')"></button>
 <button id="power" class="hit" aria-label="Power Capri on or off" onclick="bridge('togglePower')"></button>
 <div id="statusState" aria-live="polite">OFFLINE</div>
-<button id="profile" class="hit" aria-label="Open profile link and system controls" onclick="bridge('openStatus')"></button>
-
 <button id="voiceQuick" class="hit" aria-label="Open Capri voice settings" onclick="bridge('openVoice')">VOICE</button>
-<button id="level1" class="hit level" aria-label="Set personality level 1" onclick="selectLevel(1)"></button>
-<button id="level2" class="hit level" aria-label="Set personality level 2" onclick="selectLevel(2)"></button>
-<button id="level3" class="hit level" aria-label="Set personality level 3" onclick="selectLevel(3)"></button>
-<button id="level4" class="hit level" aria-label="Set personality level 4" onclick="selectLevel(4)"></button>
-<button id="level5" class="hit level" aria-label="Set personality level 5" onclick="selectLevel(5)"></button>
 <button id="modeToggle" class="hit" aria-label="Switch between local and remote chat" onclick="toggleMode()"></button>
 <div id="linkIndicator" aria-hidden="true">●</div>
 <div id="conversation" aria-live="polite"></div>
@@ -56,11 +44,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 <script>
 let remoteMode=false;
 function bridge(name){try{if(window.CapriBridge&&typeof window.CapriBridge[name]==='function')window.CapriBridge[name]()}catch(e){}}
-function selectLevel(level){
- const modes={1:'NORMAL',2:'NORMAL',3:'MAID',4:'CAT',5:'NSFW'};
- setRelicLevel(level,modes[level]||'NORMAL');
- try{window.CapriBridge&&window.CapriBridge.setRelic(level)}catch(e){}
-}
 function draftChanged(value){try{window.CapriBridge&&window.CapriBridge.draftChanged(value)}catch(e){}}
 function sendMessage(){
  const input=document.getElementById('draft'),value=input.value.trim();
@@ -78,14 +61,12 @@ function toggleMode(){
 }
 function setRelicLevel(level,mode){
  const selected=Math.max(1,Math.min(5,Number(level)||1));
- document.querySelectorAll('.level').forEach((el,i)=>el.classList.toggle('active',i+1===selected));
  const styles={1:'NORMAL',2:'NORMAL',3:'MAID',4:'CAT',5:'NSFW'};
  const files={NORMAL:'capri-home-preview-2160.svg',MAID:'capri-home-preview-2160-maid.svg',CAT:'capri-home-preview-2160-cat.svg',NSFW:'capri-home-preview-2160-nsfw.svg'};
  const avatarStyle=mode||styles[selected];
  document.body.dataset.avatarStyle=avatarStyle;
  const art=document.getElementById('art');
  if(art.dataset.avatarStyle!==avatarStyle){art.dataset.avatarStyle=avatarStyle;art.src=files[avatarStyle];}
- document.getElementById('relicLevelText').textContent='LEVEL '+String(selected).padStart(2,'0')+' / 05';
  document.getElementById('voiceQuick').setAttribute('aria-label','Open Capri voice settings. Current Relic level '+selected);
 }
 let powerOn=false;
