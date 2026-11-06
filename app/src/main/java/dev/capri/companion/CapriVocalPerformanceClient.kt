@@ -19,9 +19,25 @@ internal object CapriVocalPerformanceClient {
         }
     }
 
-    fun requestMoan(endpoint: String, token: String, requestId: Long): Result<ByteArray> = runCatching {
+    fun requestMoan(endpoint: String, token: String, requestId: Long): Result<ByteArray> =
+        requestVocalization(endpoint, token, requestId, CapriVocalCommand.Kind.MOAN)
+
+    fun requestVocalization(
+        endpoint: String,
+        token: String,
+        requestId: Long,
+        kind: CapriVocalCommand.Kind
+    ): Result<ByteArray> = runCatching {
+        require(kind in setOf(
+            CapriVocalCommand.Kind.MOAN,
+            CapriVocalCommand.Kind.LAUGH,
+            CapriVocalCommand.Kind.KISS,
+            CapriVocalCommand.Kind.SIGH,
+            CapriVocalCommand.Kind.GASP
+        )) { "Unsupported non-verbal vocalization." }
         check(CapriVocalRequestGate.isCurrent(requestId)) { "Vocal request was cancelled." }
-        val connection = open(endpoint, token, "/v1/moan", "POST")
+        val slug = kind.name.lowercase(java.util.Locale.ROOT)
+        val connection = open(endpoint, token, "/v1/vocalize/$slug", "POST")
         activeRequests[requestId] = connection
         try {
             check(CapriVocalRequestGate.isCurrent(requestId)) { "Vocal request was cancelled." }
