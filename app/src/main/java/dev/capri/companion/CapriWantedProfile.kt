@@ -37,15 +37,16 @@ internal data class CapriWantedProfileState(
 
 /** Parses invisible events emitted only for completed fictional roleplay actions. */
 internal object CapriRoleplayEventParser {
-    private val hackedDevice = Regex(
-        """(?m)^\s*\[\[CAPRI_EVENT:HACKED_DEVICE:([A-Za-z0-9._-]{1,64})\]\]\s*$"""
-    )
-
+    private val hackedDevice = Regex("""^\s*\[\[CAPRI_EVENT:HACKED_DEVICE:([A-Za-z0-9._-]{1,64})\]\]\s*$""")
     data class ParsedReply(val visibleText: String, val hackedDeviceIds: List<String>)
 
     fun parse(reply: String): ParsedReply {
-        val ids = hackedDevice.findAll(reply).map { it.groupValues[1] }.toList()
-        val visible = hackedDevice.replace(reply, "").trim()
-        return ParsedReply(visible, ids)
+        val ids = mutableListOf<String>()
+        val visibleLines = reply.lines().filterNot { line ->
+            val match = hackedDevice.matchEntire(line)
+            if (match != null) ids += match.groupValues[1]
+            match != null
+        }
+        return ParsedReply(visibleLines.joinToString("\n").trim(), ids)
     }
 }
