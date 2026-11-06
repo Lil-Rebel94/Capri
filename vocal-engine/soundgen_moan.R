@@ -44,7 +44,7 @@ if (kind == "moan") {
   soundgen(
     nSyl = 1, sylLen = 135, pitch = c(NA, NA),
     formants = NULL, mouth = c(0, 0.8, 0.1),
-    noise = list(time = c(0, 0.18, 0.48, 1), value = c(-65, -8, -24, -70)),
+    noise = list(time = c(0, 25, 65, 135), value = c(-65, -8, -24, -70)),
     temperature = 0.12, play = FALSE, saveAudio = TRUE
   )
 }
