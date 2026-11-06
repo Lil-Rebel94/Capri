@@ -91,6 +91,22 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             popupOverlay,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         )
+        val profileTab = TextView(context).apply {
+            text = "‹"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(CapriHudPalette.deepPanel, CapriHudPalette.green, 2)
+            contentDescription = "Open or close Capri profile drawer"
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                if (isStatusWindowOpen()) closeStatusWindow() else openStatusWindow()
+            }
+        }
+        addView(profileTab, LayoutParams(dp(42), dp(76), Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = dp(2)
+        })
     }
 
     fun setRelicLevel(level: Int, notify: Boolean = false) {
@@ -160,7 +176,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         popupOverlay.bringToFront()
         popupOverlay.alpha = 0f
         popupOverlay.post {
-            statusPanel.translationX = popupOverlay.width.toFloat()
+            statusPanel.translationX = statusPanel.width.toFloat()
             popupOverlay.animate().alpha(1f).setDuration(180).start()
             statusPanel.animate().translationX(0f).setDuration(240).start()
         }
@@ -169,7 +185,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     fun closeStatusWindow() {
         if (popupOverlay.visibility != View.VISIBLE) return
-        val exitDistance = popupOverlay.width.toFloat().coerceAtLeast(dp(240).toFloat())
+        val exitDistance = statusPanel.width.toFloat().coerceAtLeast(dp(240).toFloat())
         statusPanel.animate().translationX(exitDistance).setDuration(220).withEndAction {
             popupOverlay.visibility = View.GONE
             popupOverlay.alpha = 1f
@@ -270,6 +286,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             setPadding(dp(18), dp(16), dp(18), dp(18))
             background = rounded(CapriHudPalette.panel, CapriHudPalette.green, 3)
             elevation = dp(16).toFloat()
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
         val panel = statusPanel
         val titleRow = LinearLayout(context).apply {
@@ -316,6 +333,49 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             LinearLayout.LayoutParams.MATCH_PARENT, dp(124)
         ).apply { topMargin = dp(8) })
 
+        val profileInfo = TextView(context).apply {
+            text = "CAPRI  /  AI COMPANION\\nPersonal profile • local-first conversations • owner-controlled settings"
+            textSize = 12f
+            setTextColor(CapriHudPalette.softText)
+            setPadding(0, dp(10), 0, dp(4))
+        }
+        panel.addView(profileInfo)
+        val bioChips = TextView(context).apply {
+            text = "◈  ◈  ◈  ◈  ◈   BIOCHIP INTERFACE"
+            textSize = 13f
+            letterSpacing = 0.12f
+            setTextColor(CapriHudPalette.red)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        panel.addView(bioChips)
+        val relicHeading = TextView(context).apply {
+            text = "RELIC PERSONALITY LEVEL"
+            textSize = 11f
+            letterSpacing = 0.12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(CapriHudPalette.red)
+            setPadding(0, dp(10), 0, dp(7))
+        }
+        panel.addView(relicHeading)
+        val relicRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        for (level in 1..5) {
+            val relic = actionButton(level.toString().padStart(2, '0'), CapriHudPalette.deepPanel) {
+                setRelicLevel(level, notify = true)
+                relicButtons.forEachIndexed { index, button ->
+                    button.background = rounded(if (index + 1 == level) CapriHudPalette.redBorder else CapriHudPalette.deepPanel,
+                        if (index + 1 == level) CapriHudPalette.redBright else CapriHudPalette.greenBorder, 2)
+                }
+            }
+            relicButtons.add(relic)
+            relicRow.addView(relic, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                leftMargin = dp(3); rightMargin = dp(3)
+            })
+        }
+        panel.addView(relicRow)
         addSection(panel, "STATUS", statusRows)
         addSection(panel, "CONNECTIONS", connectionRows)
         val actions = LinearLayout(context).apply {
@@ -342,12 +402,14 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         popupOverlay.addView(
             panel,
             LayoutParams(
+                dp(320),
                 LayoutParams.MATCH_PARENT,
-                LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
+                Gravity.RIGHT or Gravity.CENTER_VERTICAL
             ).apply {
-                leftMargin = dp(22)
-                rightMargin = dp(22)
+                leftMargin = dp(8)
+                rightMargin = dp(48)
+                topMargin = dp(12)
+                bottomMargin = dp(12)
             }
         )
         setStatusItems(listOf("Runtime" to "Starting"))
