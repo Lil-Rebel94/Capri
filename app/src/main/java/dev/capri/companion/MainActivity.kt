@@ -671,7 +671,7 @@ class MainActivity : Activity() {
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         refreshLocalModelCatalogue()
         content.addView(TextView(this).apply {
-            text = "Use one exact model ID that is also present in the gateway's CAPRI_AI_HORDE_ALLOWED_MODELS setting. Model discovery does not approve models."
+            text = "Import a llama.cpp-compatible GGUF model here. A Dolphin-tuned GGUF can serve as Capri's local brain. The model stays on this phone; importing does not approve or load it."
             textSize = 12f
         })
         content.addView(Button(this).apply {
