@@ -402,7 +402,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         popupOverlay.addView(
             panel,
             LayoutParams(
-                dp(320),
+                LayoutParams.MATCH_PARENT,
                 LayoutParams.MATCH_PARENT,
                 Gravity.RIGHT or Gravity.CENTER_VERTICAL
             ).apply {
