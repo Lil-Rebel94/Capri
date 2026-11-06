@@ -22,6 +22,67 @@ internal object CapriVocalPerformanceClient {
     fun requestMoan(endpoint: String, token: String, requestId: Long): Result<ByteArray> =
         requestVocalization(endpoint, token, requestId, CapriVocalCommand.Kind.MOAN)
 
+    data class EngineStatus(
+        val cudaAvailable: Boolean,
+        val seedVcInstalled: Boolean,
+        val capriReferenceReady: Boolean,
+        val soundgenRuntime: Boolean,
+        val singingConversionReady: Boolean,
+        val moanRendererReady: Boolean,
+        val laughRendererReady: Boolean,
+        val kissRendererReady: Boolean,
+        val sighRendererReady: Boolean,
+        val gaspRendererReady: Boolean
+    ) {
+        val readyForAllVocals: Boolean
+            get() = moanRendererReady && laughRendererReady && kissRendererReady &&
+                sighRendererReady && gaspRendererReady
+
+        fun summary(): String = buildList {
+            add(if (singingConversionReady) "Singing conversion: ready" else "Singing conversion: unavailable")
+            add(if (moanRendererReady) "Moan/laugh/sigh/gasp: ready" else "Voiced effects: unavailable")
+            add(if (kissRendererReady) "Kiss sound: ready" else "Kiss sound: unavailable")
+            if (!cudaAvailable) add("Missing: CUDA GPU")
+            if (!seedVcInstalled) add("Missing: Seed-VC installation")
+            if (!capriReferenceReady) add("Missing: private Capri speaker-53 reference WAV")
+            if (!soundgenRuntime) add("Missing: R 4.x / SoundGen")
+        }.joinToString("\\n")
+    }
+
+    /** Checks the private vocal service without generating or uploading audio. */
+    fun checkStatus(endpoint: String, token: String): Result<EngineStatus> = runCatching {
+        val connection = open(endpoint, token, "/v1/status", "GET")
+        try {
+            connection.connectTimeout = 8_000
+            connection.readTimeout = 8_000
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                throw IllegalStateException(when (code) {
+                    401 -> "Vocal engine rejected the saved credentials."
+                    503 -> "Private vocal engine is not configured."
+                    else -> "Vocal engine status check returned HTTP $code."
+                })
+            }
+            val json = org.json.JSONObject(body)
+            EngineStatus(
+                cudaAvailable = json.optBoolean("cuda_available"),
+                seedVcInstalled = json.optBoolean("seed_vc_installed"),
+                capriReferenceReady = json.optBoolean("capri_reference_ready"),
+                soundgenRuntime = json.optBoolean("soundgen_runtime"),
+                singingConversionReady = json.optBoolean("singing_conversion_ready"),
+                moanRendererReady = json.optBoolean("moan_renderer_ready"),
+                laughRendererReady = json.optBoolean("laugh_renderer_ready"),
+                kissRendererReady = json.optBoolean("kiss_renderer_ready"),
+                sighRendererReady = json.optBoolean("sigh_renderer_ready"),
+                gaspRendererReady = json.optBoolean("gasp_renderer_ready")
+            )
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun requestVocalization(
         endpoint: String,
         token: String,
