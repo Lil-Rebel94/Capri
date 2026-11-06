@@ -20,6 +20,7 @@ internal data class CapriWantedProfileState(
     }
 
     fun profileRows(): List<Pair<String, String>> = listOf(
+        "BIO" to "Quick-witted netrunner; curious, loyal, and a little trouble.",
         "CRIMES" to if (isWanted) "Hacking ($successfulHackCount devices)" else "None recorded",
         "WANTED FOR" to wantedFor,
         "BOUNTY" to "$bountyEddies eddies"
