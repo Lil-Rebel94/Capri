@@ -22,6 +22,7 @@ internal object CapriSpeechOutput {
 
     private const val PREFS = "capri_voice_pack"
     private const val PREF_SHA = "verified_archive_sha256"
+    private const val PREF_TEMPORARY = "temporary_voice_pack"
     private const val MAX_TEXT_CHARS = 6000
     private const val MAX_SAMPLE_RATE = 48_000
 
@@ -151,8 +152,9 @@ internal object CapriSpeechOutput {
     }
 
     private fun createEngine(context: Context) {
-        val directory = File(context.filesDir, "voice/${CapriVoiceIdentity.PACK_NAME}")
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val storageRoot = if (prefs.getBoolean(PREF_TEMPORARY, false)) context.cacheDir else context.filesDir
+        val directory = File(storageRoot, "voice/${CapriVoiceIdentity.PACK_NAME}")
         val verified = prefs.getString(PREF_SHA, null)
         check(verified.equals(CapriVoicePackImporter.EXPECTED_ARCHIVE_SHA256, true)) {
             "Import the original Capri voice ZIP before enabling speech."
