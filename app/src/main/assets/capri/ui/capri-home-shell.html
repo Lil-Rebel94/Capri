@@ -23,6 +23,7 @@ button,input{font:inherit}
 #level1{left:66.3%}#level2{left:71.5%}#level3{left:76.7%}#level4{left:81.9%}#level5{left:87.1%}
 #modeToggle{left:7.8%;top:79.7%;width:84%;height:3.1%;z-index:3}
 #linkIndicator{position:absolute;left:88.9%;top:81.8%;width:1.5%;height:.6%;pointer-events:none;color:#8bffa9;font-size:.4vh;line-height:1;text-shadow:0 0 4px currentColor}
+#relicLevelText{position:absolute;left:81.7%;top:35.05%;width:9%;height:1.2%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;color:#ff829a;font:700 clamp(7px,1.05vh,12px)/1 monospace;letter-spacing:.08em;white-space:nowrap;z-index:3}
 #conversation{position:absolute;left:8.2%;top:83.4%;width:75%;height:2.0%;overflow:hidden;color:#c7d8cd;font-size:clamp(7px,1.6vw,12px);line-height:1.2;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap;text-overflow:ellipsis}
 #draft{position:absolute;left:8.1%;top:84.55%;width:75.8%;height:4.7%;border:0;outline:0;background:rgba(1,5,3,.16);color:#e4ffed;padding:0 1.2%;font-size:clamp(10px,2.6vw,28px);caret-color:#9affb5}
 #draft::placeholder{color:#c7d8cd;opacity:.95}
@@ -38,6 +39,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 <button id="power" class="hit" aria-label="Power Capri on or off" onclick="bridge('togglePower')"></button>
 <div id="statusState" aria-live="polite">OFFLINE</div>
 <button id="profile" class="hit" aria-label="Open profile link and system controls" onclick="bridge('openStatus')"></button>
+<div id="relicLevelText" aria-live="polite">LEVEL 01 / 05</div>
 <button id="voiceQuick" class="hit" aria-label="Open Capri voice settings" onclick="bridge('openVoice')">VOICE</button>
 <button id="level1" class="hit level" aria-label="Set personality level 1" onclick="selectLevel(1)"></button>
 <button id="level2" class="hit level" aria-label="Set personality level 2" onclick="selectLevel(2)"></button>
@@ -83,6 +85,7 @@ function setRelicLevel(level,mode){
  document.body.dataset.avatarStyle=avatarStyle;
  const art=document.getElementById('art');
  if(art.dataset.avatarStyle!==avatarStyle){art.dataset.avatarStyle=avatarStyle;art.src=files[avatarStyle];}
+ document.getElementById('relicLevelText').textContent='LEVEL '+String(selected).padStart(2,'0')+' / 05';
  document.getElementById('voiceQuick').setAttribute('aria-label','Open Capri voice settings. Current Relic level '+selected);
 }
 let powerOn=false;
