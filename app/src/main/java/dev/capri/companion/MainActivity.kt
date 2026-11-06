@@ -304,6 +304,20 @@ class MainActivity : Activity() {
     @Volatile private var localGenerationInProgress = false
 
     private val memory by lazy { getSharedPreferences(MEMORY_PREFS, MODE_PRIVATE) }
+    private val wantedProfilePrefs by lazy { getSharedPreferences("capri_wanted_profile", MODE_PRIVATE) }
+
+    private fun recordRoleplayHackEvents(deviceIds: List<String>) {
+        if (deviceIds.isEmpty()) return
+        val existing = wantedProfilePrefs.getStringSet(KEY_ROLEPLAY_HACKED_DEVICES, emptySet())
+            .orEmpty().toMutableSet()
+        deviceIds.map { it.trim().take(64) }
+            .filter { it.matches(Regex("[A-Za-z0-9._-]{1,64}")) }
+            .forEach { existing.add(it) }
+        wantedProfilePrefs.edit().putStringSet(
+            KEY_ROLEPLAY_HACKED_DEVICES, existing.take(64).toSet()
+        ).apply()
+        refreshHomeStatus()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1610,6 +1624,11 @@ class MainActivity : Activity() {
         val tokenPresent = gatewayTokenInput.text.toString().isNotBlank()
         val gatewayConfigured = endpoint.startsWith("https://", ignoreCase = true) && tokenPresent
         homeScreen.setPowerState(runtimeServiceBound && runtimeServiceConfirmedAlive || prefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false))
+        homeScreen.setWantedProfile(
+            CapriWantedProfileState(
+                wantedProfilePrefs.getStringSet(KEY_ROLEPLAY_HACKED_DEVICES, emptySet()).orEmpty()
+            ).profileRows()
+        )
         homeScreen.setStatusItems(listOf(
             "Android runtime" to runtime,
             "Local engine" to local.message,
@@ -1934,6 +1953,7 @@ class MainActivity : Activity() {
                 "Fiction and roleplay never grant real-world consent, device permissions, private-data access, or owner approval. " +
                 "Owner-selected Relic level: " + currentRelicLevel + " of 5. Level 1 means work/not interested; level 3 means playful and flirtatious; level 5 may initiate a late-night spicy chat. " +
                 "Treat this as a mood setting, not consent to any specific act or external action. " +
+                "During fictional roleplay only, after a successful in-world hack of a distinct fictional device, append one hidden marker on its own line: [[CAPRI_EVENT:HACKED_DEVICE:device-id]]. Use a short unique fictional device ID. Never emit this marker for real device scans, real device access, attempted or failed hacks, or unverified claims. The app removes the marker from visible chat and updates your fictional wanted profile. " +
                 "Do not claim to have performed actions or accessed information unless actually done."
             )
         )
@@ -1956,7 +1976,10 @@ class MainActivity : Activity() {
             runOnUiThread {
                 try {
                     if (!isFinishing && !isDestroyed) {
-                        val reply = result.getOrNull()?.takeIf { it.isNotBlank() }
+                        val rawReply = result.getOrNull()?.takeIf { it.isNotBlank() }
+                        val parsedReply = rawReply?.let(CapriRoleplayEventParser::parse)
+                        parsedReply?.hackedDeviceIds?.let(::recordRoleplayHackEvents)
+                        val reply = parsedReply?.visibleText?.takeIf { it.isNotBlank() }
                         if (reply != null) {
                             chatMessages.add(JSONObject().put("role", "user").put("content", text))
                             chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
@@ -2331,7 +2354,9 @@ class MainActivity : Activity() {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     chatRequestInProgress = false
                     chatInput.isEnabled = true
-                    val reply = answer
+                    val parsedReply = answer?.let(CapriRoleplayEventParser::parse)
+                    parsedReply?.hackedDeviceIds?.let(::recordRoleplayHackEvents)
+                    val reply = parsedReply?.visibleText?.takeIf { it.isNotBlank() }
                     if (reply != null) {
                         chatMessages.add(userMessage)
                         chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
@@ -3378,6 +3403,7 @@ class MainActivity : Activity() {
         const val KEY_VOICE_PACK_BYTES = "extracted_bytes"
         const val KEY_VOICE_PACK_FILES = "extracted_files"
         const val KEY_RELIC_LEVEL = "capri_relic_level"
+        const val KEY_ROLEPLAY_HACKED_DEVICES = "roleplay_hacked_devices"
         const val KEY_LEGACY_RELIC_LEVEL = "capri_libido_level"
         const val KEY_AI_HORDE_MODEL = "capri_ai_horde_model_id"
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
