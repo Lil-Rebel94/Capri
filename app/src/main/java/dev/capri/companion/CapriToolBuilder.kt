@@ -106,9 +106,10 @@ object CapriToolBuilder {
     }
 
     /**
-     * Installation requires explicit grants for every requested capability.
-     * Risky/destructive operations must be exposed for a separate, stronger
-     * policy gate in the host app; this function never grants Android permissions.
+     * Installation requires explicit owner approval and grants for every
+     * requested capability. Risk is recorded for review, not used as a topic
+     * blacklist. This function never grants Android permissions or bypasses
+     * platform security / third-party authorization.
      */
     fun approveForInstall(
         record: ToolBuildRecord,
@@ -121,13 +122,10 @@ object CapriToolBuilder {
         require(grantedCapabilities.containsAll(record.request.requestedCapabilities)) {
             "Every requested capability must be reviewed and granted."
         }
-        require(record.request.risk != ToolRisk.PRIVILEGED_OR_DESTRUCTIVE) {
-            "Privileged/destructive tools need a dedicated review flow, not generic approval."
-        }
         return record.copy(
             stage = ToolBuildStage.APPROVED_FOR_INSTALL,
             grantedCapabilities = grantedCapabilities.toSet(),
-            note = "Approved for installation; Android permissions and runtime policy still apply."
+            note = "Owner-approved for installation. Declared risk: ${record.request.risk}. Android permissions and runtime policy still apply."
         )
     }
 
