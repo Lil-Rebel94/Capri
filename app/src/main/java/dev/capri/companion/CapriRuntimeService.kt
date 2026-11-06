@@ -208,7 +208,7 @@ class CapriRuntimeService : Service() {
         // Vocal-performance requests are explicit actions, not ordinary chat prompts.
         // Route them before model inference so a language model cannot claim to sing
         // or produce a non-verbal vocalization that the audio engine cannot render yet.
-        // A direct one-shot request works at any libido setting and never changes that setting.
+        // A direct one-shot request works at any Relic setting and never changes that setting.
         CapriVocalCommand.parse(command)?.let { request ->
             if (request.kind == CapriVocalCommand.Kind.STOP) {
                 CapriVocalRequestGate.cancel()
@@ -273,9 +273,9 @@ class CapriRuntimeService : Service() {
                 CapriVocalCommand.Kind.SING -> {
                     val title = request.direction.takeIf { it.isNotBlank() }
                     if (title == null) {
-                        "I can convert a singing recording into my voice, but my lyrics-to-song singer is not connected yet."
+                        "Open my voice panel and choose a vocal-only WAV. I'll convert that singing performance into my voice."
                     } else {
-                        "I heard you ask for $title. My lyrics-to-song singer is not connected yet."
+                        "I heard you ask for $title. Open my voice panel and choose the vocal-only WAV so I can convert it into my voice."
                     }
                 }
                 CapriVocalCommand.Kind.MOAN,
