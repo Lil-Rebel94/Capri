@@ -1715,15 +1715,10 @@ class MainActivity : Activity() {
             }
             return true
         }
-        val title = request.direction.takeIf { it.isNotBlank() }
-        val reply = if (title == null) {
-            "I can convert a singing recording into my voice, but my lyrics-to-song singer is not connected yet."
-        } else {
-            "I heard you ask for $title. My lyrics-to-song singer is not connected yet."
-        }
-        chatStatus.text = reply
-        homeScreen.setConversationText(reply)
-        speakCapriText(reply, flush = true, utteranceId = "vocal-request")
+        val singingStatus = request.direction.takeIf { it.isNotBlank() }?.let {
+            "Choose a vocal-only WAV for \"$it\". Capri will convert that singing performance into her speaker-53 voice."
+        } ?: "Choose a vocal-only WAV and Capri will convert the singing performance into her speaker-53 voice."
+        showVoicePackManagerDialog(singingStatus)
         return true
     }
 
