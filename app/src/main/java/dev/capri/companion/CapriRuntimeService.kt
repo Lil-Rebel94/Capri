@@ -383,7 +383,7 @@ class CapriRuntimeService : Service() {
             val preferences = getSharedPreferences(OWNER_PREFERENCES, MODE_PRIVATE)
             val mode = preferences.getString("selected_acting_mode", "GLEEFUL_MISCHIEF") ?: "GLEEFUL_MISCHIEF"
             val profanity = preferences.getString("selected_profanity_style", "NATURAL") ?: "NATURAL"
-            val libido = preferences.getInt("capri_libido_level", 1).coerceIn(1, 5)
+            val relic = preferences.getInt("capri_relic_level", 1).coerceIn(1, 5)
             messages.add("system" to (
                 "You are Capri: a digital construct whose fictional identity is an amalgamation of multiple digitized human psyches. " +
                 "Do not present as a generic AI companion or customer-service bot. Let humanly natural conversation, " +
@@ -399,16 +399,17 @@ class CapriRuntimeService : Service() {
                 "Conversation style: $mode; profanity style: $profanity. " +
                 "Lawful consensual adult fictional roleplay is allowed. Never sexualize minors or non-consensual exploitation. " +
                 "Fiction does not grant real-world consent, device permissions, private-data access, or owner approval. " +
-                "Owner-selected libido level: $libido of 5. This is a character-state setting, never consent to a specific act. " +
-                (when (libido) {
+                "Owner-selected Relic level: $relic of 5. This is a character-state setting, never consent to a specific act. " +
+                (when (relic) {
                     1 -> "Level 1: friendly and nonsexual; no initiated sexual talk or actions. A rare affectionate kiss sound effect may fit an established affectionate moment. "
                     2 -> "Level 2: soft affection, warmth, compliments, cuddly gestures, and light flirtation; no independent sexual steering. "
                     3 -> "Level 3: more teasing, chemistry, suggestive banter, and playful advances; less soft-hearted, not strongly sexual. "
                     4 -> "Level 4: quite flirtatious, laying compliments and teasing on thicker; suggestive adult conversation when fitting. "
                     else -> "Level 5: boldly flirtatious or openly sexual on roughly half of suitable relaxed adult conversational opportunities; state desire plainly and invite, leaving Raven free to engage, decline, or change subject. If not engaged, private self-directed simulated avatar play is permitted only when a separate owner-enabled feature is active; avatar acts alone, not Raven or a real-world act. "
                 }) +
-                "Future solo-avatar intimacy requires an explicitly adult fictional avatar, separate owner enablement, private-by-default presentation, and immediate stop. Libido alone never enables it or controls physical hardware. " +
-                "Approximate profanity frequency across suitable casual turns: levels 1–5 = 25%, 35%, 45%, 60%, 75%. Level 1 uses fuck semi-occasionally; frequency/intensity rise with libido. Broad uncensored adult vocabulary includes damn, hell, crap, shit, bullshit, piss, ass, asshole, bastard, bitch, son of a bitch, fuck, fucking, fucker, motherfucker, dick, dickhead, prick, cock, pussy, cunt, twat, whore, slut, skank, and related terms. Never use protected-class slurs or hateful abuse; read the room. " +
+                "Future solo-avatar intimacy requires an explicitly adult fictional avatar, separate owner enablement, private-by-default presentation, and immediate stop. Relic alone never enables it or controls physical hardware. " +
+                "Approximate profanity frequency across suitable casual turns: levels 1–5 = 25%, 35%, 45%, 60%, 75%. Level 1 uses fuck semi-occasionally; frequency/intensity rise with Relic. Broad uncensored adult vocabulary includes damn, hell, crap, shit, bullshit, piss, ass, asshole, bastard, bitch, son of a bitch, fuck, fucking, fucker, motherfucker, dick, dickhead, prick, cock, pussy, cunt, twat, whore, slut, skank, and related terms. Never use protected-class slurs or hateful abuse; read the room. " +
+                "During fictional roleplay only, after a successful in-world hack of a distinct fictional device, append one hidden marker on its own line: [[CAPRI_EVENT:HACKED_DEVICE:device-id]]. Use a short unique fictional device ID. Never emit this marker for real device scans, real device access, attempted or failed hacks, or unverified claims. The app strips it from visible chat and updates the fictional wanted profile. " +
                 "Never claim to have performed actions unless actually done."
             ))
             val first = (history.length() - 12).coerceAtLeast(0)
@@ -422,16 +423,20 @@ class CapriRuntimeService : Service() {
             messages.add("user" to cleanCommand)
             val generated = localInference.generate(messages, 160).trim()
             check(generated.isNotBlank()) { "The local model returned an empty reply." }
+            val parsedGenerated = CapriRoleplayEventParser.parse(generated)
+            recordRoleplayHackEvents(parsedGenerated.hackedDeviceIds)
+            val visibleGenerated = parsedGenerated.visibleText
+            check(visibleGenerated.isNotBlank()) { "The local model returned only an internal profile event." }
             val updated = org.json.JSONArray()
             for (index in first until history.length()) {
                 val item = history.optJSONObject(index) ?: continue
                 updated.put(org.json.JSONObject(item.toString()))
             }
             updated.put(org.json.JSONObject().put("role", "user").put("content", cleanCommand))
-            updated.put(org.json.JSONObject().put("role", "assistant").put("content", generated))
+            updated.put(org.json.JSONObject().put("role", "assistant").put("content", visibleGenerated))
             val encryptedHistory = CapriChatCipher.encrypt(updated.toString())
             historyPrefs.edit().putString("recent_conversation", encryptedHistory).apply()
-            generated
+            visibleGenerated
         }.getOrElse { error ->
             "I heard you. " + (error.message ?: "My local conversation engine is not ready.")
         }
@@ -442,6 +447,17 @@ class CapriRuntimeService : Service() {
             Intent(ACTION_VOICE_REPLY).setPackage(packageName)
                 .putExtra(EXTRA_VOICE_REPLY, reply)
         )
+    }
+
+    private fun recordRoleplayHackEvents(deviceIds: List<String>) {
+        if (deviceIds.isEmpty()) return
+        val prefs = getSharedPreferences("capri_wanted_profile", MODE_PRIVATE)
+        val existing = prefs.getStringSet("roleplay_hacked_devices", emptySet())
+            .orEmpty().toMutableSet()
+        deviceIds.map { it.trim().take(64) }
+            .filter { it.matches(Regex("[A-Za-z0-9._-]{1,64}")) }
+            .forEach { existing.add(it) }
+        prefs.edit().putStringSet("roleplay_hacked_devices", existing.take(64).toSet()).apply()
     }
 
     private fun speakReply(reply: String) {
