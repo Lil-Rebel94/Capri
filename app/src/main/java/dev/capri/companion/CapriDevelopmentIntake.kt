@@ -50,6 +50,22 @@ object CapriDevelopmentIntake {
         }
     }
 
+    /**
+     * A model response is not proof that code was built or an action executed.
+     * Informational work can finish; implementation/action requests remain
+     * paused until the corresponding real capability and approval workflow exists.
+     */
+    fun outcomeStage(intent: CapriDevelopmentIntent): CapriDevelopmentStage =
+        when (intent) {
+            CapriDevelopmentIntent.ASK,
+            CapriDevelopmentIntent.LEARN,
+            CapriDevelopmentIntent.RESEARCH,
+            CapriDevelopmentIntent.DESIGN -> CapriDevelopmentStage.COMPLETE
+            CapriDevelopmentIntent.BUILD,
+            CapriDevelopmentIntent.ADD_CAPABILITY,
+            CapriDevelopmentIntent.EXECUTE_OWNER_DIRECTED -> CapriDevelopmentStage.PAUSED
+        }
+
     fun advance(
         request: CapriDevelopmentRequest,
         next: CapriDevelopmentStage,
