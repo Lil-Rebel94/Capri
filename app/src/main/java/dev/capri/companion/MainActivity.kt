@@ -737,8 +737,8 @@ class MainActivity : Activity() {
                     }
                     store.advance(request.requestId, stage)
                     chatInput.setText(
-                        "CAPRI DEVELOPMENT WORK REQUEST (owner-directed):\\n" +
-                        request.originalRequest + "\\n\\n" +
+                        "CAPRI DEVELOPMENT WORK REQUEST (owner-directed):\n" +
+                        request.originalRequest + "\n\n" +
                         "Work using your available local knowledge and tools only. First clarify the goal, inspect what capabilities are already present in your own app/project context, and produce a concrete plan. For build requests, provide proposed files, implementation steps, tests, risks, and rollback. Do not claim research, file access, code changes, tests, installation, or external actions that you have not actually performed. Keep the request in your development workflow and identify any missing capability honestly. Owner approval is required before adding capabilities, installing tools, or executing device/network actions."
                     )
                     sendLocalChatMessage()
