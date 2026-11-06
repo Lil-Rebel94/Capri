@@ -82,6 +82,32 @@ def test_vocal_moan_forwards_only_to_configured_private_engine(monkeypatch):
     assert FakeVocalClient.last_request["headers"]["Authorization"] == "Bearer engine-secret"
 
 
+def test_nonverbal_vocalizations_forward_to_private_engine(monkeypatch):
+    configure(monkeypatch)
+    with TestClient(main.app) as client:
+        for kind in ("moan", "laugh", "kiss", "sigh", "gasp"):
+            response = client.post(
+                f"/v1/vocalize/{kind}",
+                headers={"Authorization": "Bearer gateway-secret"},
+            )
+            assert response.status_code == 200
+            assert response.content == WAV
+            assert FakeVocalClient.last_request["url"] == (
+                f"https://private-engine.example/v1/vocalize/{kind}"
+            )
+            assert FakeVocalClient.last_request["headers"]["Authorization"] == "Bearer engine-secret"
+
+
+def test_nonverbal_vocalization_rejects_unknown_kind(monkeypatch):
+    configure(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/v1/vocalize/not-a-real-sound",
+            headers={"Authorization": "Bearer gateway-secret"},
+        )
+    assert response.status_code == 404
+
+
 def test_vocal_engine_rejects_plain_http(monkeypatch):
     configure(monkeypatch)
     monkeypatch.setenv("CAPRI_VOCAL_ENGINE_URL", "http://private-engine.example")
