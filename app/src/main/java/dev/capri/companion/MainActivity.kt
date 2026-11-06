@@ -602,22 +602,26 @@ class MainActivity : Activity() {
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         localModelNameInput = EditText(this).apply {
             hint = "Model name (as published)"
+            setText("Dolphin 3.0 L3.2 1B RP Uncensored")
             setSingleLine(true)
         }
         content.addView(localModelNameInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         localModelSourceInput = EditText(this).apply {
             hint = "HTTPS model source / repository URL"
+            setText("https://huggingface.co/Novaciano/DOLPHIN3.0-L3.2-1B_RP_UNCENSORED-GGUF")
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         content.addView(localModelSourceInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         localModelLicenseInput = EditText(this).apply {
             hint = "Model license (exact name / terms)"
+            setText("llama3.2")
             setSingleLine(true)
         }
         content.addView(localModelLicenseInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         localModelLicenseUrlInput = EditText(this).apply {
             hint = "HTTPS license terms URL"
+            setText("https://www.llama.com/llama3_2/license/")
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
@@ -1497,6 +1501,19 @@ class MainActivity : Activity() {
             .setView(scroll)
             .setNegativeButton("Close", null)
             .create()
+        panel.addView(Button(this).apply {
+            text = "Open Capri's chosen Dolphin model page"
+            setOnClickListener {
+                startActivity(Intent(
+                    Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://huggingface.co/Novaciano/DOLPHIN3.0-L3.2-1B_RP_UNCENSORED-GGUF")
+                ))
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(TextView(this).apply {
+            text = "Download a 4-bit GGUF from the model page, return here, and import it. The weights stay in Capri's private app storage; import alone does not approve or load the model."
+            textSize = 12f
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         panel.addView(Button(this).apply {
             text = "Import GGUF"
             setOnClickListener {
