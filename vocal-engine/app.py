@@ -97,7 +97,11 @@ def render_vocalization(kind: str, authorization: str | None) -> FileResponse:
     require_owner(authorization)
     if kind not in VOCALIZATION_KINDS:
         raise HTTPException(status_code=404, detail="Unknown vocalization kind.")
-    require_ready(require_soundgen=True)
+    if kind == "kiss":
+        if shutil.which("Rscript") is None:
+            raise HTTPException(status_code=503, detail="Rscript is unavailable; install R 4.x and the SoundGen package.")
+    else:
+        require_ready(require_soundgen=True)
     with tempfile.TemporaryDirectory(prefix="capri-vocal-") as temporary:
         work = Path(temporary)
         source_dir, output_dir = work / "source", work / "converted"
