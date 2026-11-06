@@ -20,6 +20,21 @@ class CapriVocalCommandTest {
             CapriVocalCommand.parse("do a moan"))
     }
 
+    @Test fun recognizesNonVerbalVocalRequests() {
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.LAUGH),
+            CapriVocalCommand.parse("laugh"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.LAUGH),
+            CapriVocalCommand.parse("let me hear you giggle"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.KISS),
+            CapriVocalCommand.parse("make a kiss sound"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.KISS),
+            CapriVocalCommand.parse("blow me a kiss"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SIGH),
+            CapriVocalCommand.parse("sigh"))
+        assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.GASP),
+            CapriVocalCommand.parse("gasp"))
+    }
+
     @Test fun recognizesSingingRequestsAndOptionalDirection() {
         assertEquals(CapriVocalCommand.Request(CapriVocalCommand.Kind.SING),
             CapriVocalCommand.parse("sing"))
