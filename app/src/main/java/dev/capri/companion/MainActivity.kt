@@ -70,6 +70,7 @@ class MainActivity : Activity() {
     private val voicePackImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-voice-pack-import").apply { isDaemon = true } }
     private val vocalPerformanceExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-vocal-performance").apply { isDaemon = true } }
     @Volatile private var voicePackImportInProgress = false
+    @Volatile private var voicePackTemporaryImport = false
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
@@ -187,7 +188,7 @@ class MainActivity : Activity() {
                 voicePackImportInProgress = true
                 showVoicePackManagerDialog("Verifying the official 316 MB archive and importing it into private storage…")
                 voicePackImportExecutor.execute {
-                    val result = runCatching { CapriVoicePackImporter.import(applicationContext.contentResolver, uri, applicationContext.filesDir) }
+                    val result = runCatching { CapriVoicePackImporter.import(applicationContext.contentResolver, uri, applicationContext.filesDir, applicationContext.cacheDir, voicePackTemporaryImport) }
                     voicePackImportInProgress = false
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
@@ -195,13 +196,14 @@ class MainActivity : Activity() {
                             { installed ->
                                 getSharedPreferences(VOICE_PACK_PREFS, MODE_PRIVATE).edit()
                                     .putString(KEY_VOICE_PACK_SHA, installed.archiveSha256)
+                                    .putBoolean(KEY_VOICE_PACK_TEMPORARY, voicePackTemporaryImport)
                                     .putLong(KEY_VOICE_PACK_BYTES, installed.extractedBytes)
                                     .putInt(KEY_VOICE_PACK_FILES, installed.extractedFiles).apply()
                                 CapriSpeechOutput.initialize(applicationContext)
                                 "Verified and installed " + CapriVoicePackImporter.PACK_NAME + ".\n" +
                                     "SHA-256: " + installed.archiveSha256 + "\n" +
                                     installed.extractedFiles + " files • " + installed.extractedBytes + " extracted bytes.\n" +
-                                    "Stored privately. Initializing Capri's original Kokoro speaker 53…"
+                                    (if (voicePackTemporaryImport) "Stored temporarily in Capri's cache. Android may clear it; import again if needed." else "Stored permanently in Capri's private app storage.") + "\nInitializing Capri's original Kokoro speaker 53…"
                             },
                             { error -> "Voice pack import failed: " + (error.message ?: error.javaClass.simpleName) }
                         )
@@ -3370,7 +3372,9 @@ class MainActivity : Activity() {
     }
 
     private fun showVoicePackManagerDialog(statusOverride: String? = null) {
-        val voiceDirectory = java.io.File(applicationContext.filesDir, "voice/" + CapriVoicePackImporter.PACK_NAME)
+        val temporaryPack = getSharedPreferences(VOICE_PACK_PREFS, MODE_PRIVATE).getBoolean(KEY_VOICE_PACK_TEMPORARY, false)
+        val voiceRoot = if (temporaryPack) applicationContext.cacheDir else applicationContext.filesDir
+        val voiceDirectory = java.io.File(voiceRoot, "voice/" + CapriVoicePackImporter.PACK_NAME)
         val requiredAssets = listOf(
             "model.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt",
             "lexicon-gb-en.txt", "espeak-ng-data/phontab"
@@ -3382,7 +3386,7 @@ class MainActivity : Activity() {
         val status = statusOverride ?: when {
             voicePackImportInProgress -> "Import is running. Keep Capri open until verification finishes."
             installed && savedHash.equals(CapriVoicePackImporter.EXPECTED_ARCHIVE_SHA256, true) ->
-                CapriSpeechOutput.statusDescription()
+                (if (temporaryPack) "Temporary voice pack • " else "Permanent voice pack • ") + CapriSpeechOutput.statusDescription()
             installed -> "Voice files exist, but the official archive verification record is missing. Re-import the official ZIP."
             else -> "Not installed. Choose the original capri-voice-1.zip from Capri Desktop. The importer verifies its exact size and SHA-256 before extracting anything."
         }
@@ -3467,12 +3471,18 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = !voicePackImportInProgress
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/zip"
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                }
-                startActivityForResult(picker, REQUEST_IMPORT_VOICE_PACK)
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Store Capri's voice pack")
+                    .setItems(arrayOf("Keep permanently inside Capri", "Use temporarily (cache storage)")) { _, choice ->
+                        voicePackTemporaryImport = choice == 1
+                        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/zip"
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                        }
+                        startActivityForResult(picker, REQUEST_IMPORT_VOICE_PACK)
+                    }
+                    .show()
                 dialog.dismiss()
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
@@ -3507,6 +3517,7 @@ class MainActivity : Activity() {
         const val REQUEST_IMPORT_SINGING_SOURCE = 7303
         const val VOICE_PACK_PREFS = "capri_voice_pack"
         const val KEY_VOICE_PACK_SHA = "verified_archive_sha256"
+        const val KEY_VOICE_PACK_TEMPORARY = "temporary_voice_pack"
         const val KEY_VOICE_PACK_BYTES = "extracted_bytes"
         const val KEY_VOICE_PACK_FILES = "extracted_files"
         const val KEY_RELIC_LEVEL = "capri_relic_level"
