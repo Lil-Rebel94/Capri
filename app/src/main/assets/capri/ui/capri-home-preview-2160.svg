@@ -32,34 +32,7 @@
  <circle cx="856" cy="116" r="5" fill="#7dff9c" filter="url(#glowG)"/>
  <text x="988" y="124" fill="#a5ffc0" font-family="monospace" font-size="18" font-weight="bold" text-anchor="end" letter-spacing="2">ACTIVE</text>
  <circle cx="64" cy="116" r="5" fill="#7dff9c" filter="url(#glowG)"/>
- <!-- Profile panel, open state -->
- <text x="722" y="684" fill="#9dffc0" font-family="monospace" font-size="14" letter-spacing="3">RELIC</text>
- 
- <path d="M722 704H980" stroke="#245d3c"/>
- <!-- Five relic biochip symbols cropped from the Notebookcheck reference image -->
- <style>
- @keyframes relicBreath { 0%,100% { opacity:.42; filter:drop-shadow(0 0 2px #ff234f); } 50% { opacity:1; filter:drop-shadow(0 0 9px #ff315d) drop-shadow(0 0 17px #a90031); } }
- .relic { animation:relicBreath 3.2s ease-in-out infinite; mix-blend-mode:screen; }
- .relic:nth-child(2){animation-delay:.18s}.relic:nth-child(3){animation-delay:.36s}.relic:nth-child(4){animation-delay:.54s}.relic:nth-child(5){animation-delay:.72s}
- </style>
- <defs>
-  <g id="relicChip">
-   <rect x="7" y="4" width="34" height="64" rx="5" fill="#090d16" stroke="#ff456b" stroke-width="2"/>
-   <path d="M7 13H2V22H7M41 13H46V22H41M7 49H2V58H7M41 49H46V58H41" fill="none" stroke="#ff7189" stroke-width="2"/>
-   <path d="M13 11H35V61H13Z" fill="#1b0711" stroke="#9d183e" stroke-width="1.5"/>
-   <circle cx="24" cy="27" r="8" fill="#020504" stroke="#ff456b" stroke-width="2"/>
-   <circle cx="24" cy="27" r="3" fill="#42ff9a"/>
-   <path d="M17 43H31M17 49H27M17 55H31" stroke="#42ff9a" stroke-width="1.5" stroke-linecap="round"/>
-   <path d="M24 35V40" stroke="#ff7189" stroke-width="2"/>
-  </g>
- </defs>
- <g transform="translate(716 716)">
-  <g class="relic"><use xlink:href="#relicChip" x="0" y="0"/></g>
-  <g class="relic"><use xlink:href="#relicChip" x="56" y="0"/></g>
-  <g class="relic"><use xlink:href="#relicChip" x="112" y="0"/></g>
-  <g class="relic"><use xlink:href="#relicChip" x="168" y="0"/></g>
-  <g class="relic"><use xlink:href="#relicChip" x="224" y="0"/></g>
- </g> <text x="722" y="798" fill="#6d9c7c" font-family="monospace" font-size="11" letter-spacing="1">RELIC BIOCHIP / SELECT 1—5</text>
+ <!-- Profile and Relic controls now live in the retractable native drawer. -->
  <!-- Main wallpaper caption / focus marker -->
  <path d="M58 1430H350L374 1406H58Z" fill="#030806" fill-opacity=".72"/>
  <text x="82" y="1418" fill="#9effb6" font-family="monospace" font-size="14" letter-spacing="3">WALLPAPER / TEMP IMAGE</text>
