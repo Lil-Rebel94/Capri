@@ -101,7 +101,7 @@ class RequestBodyLimitMiddleware:
             return
 
         # Vocal source WAVs are bounded separately from ordinary chat JSON.
-        max_bytes = 30 * 1024 * 1024 if scope.get("path", "").startswith("/v1/vocal/") else self.max_bytes
+        max_bytes = 30 * 1024 * 1024 if scope.get("path", "").startswith(("/v1/vocal/", "/v1/vocalize/")) else self.max_bytes
         headers = dict(scope.get("headers", []))
         declared = headers.get(b"content-length")
         if declared is not None and declared.isdigit() and int(declared) > max_bytes:
@@ -1491,6 +1491,32 @@ def _vocal_engine_settings() -> tuple[str, str]:
     if not base.startswith("https://"):
         raise HTTPException(status_code=503, detail="The private vocal engine must use HTTPS.")
     return base, token
+
+
+@app.post("/v1/vocalize/{kind}")
+async def proxy_vocalization(
+    kind: str,
+    authorization: str | None = Header(default=None),
+) -> Response:
+    _require_gateway_token(authorization)
+    if kind not in {"moan", "laugh", "kiss", "sigh", "gasp"}:
+        raise HTTPException(status_code=404, detail="Unknown vocalization kind.")
+    base, token = _vocal_engine_settings()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(240.0, connect=8.0), follow_redirects=False) as client:
+            upstream = await client.post(
+                base + "/v1/vocalize/" + kind,
+                headers={"Authorization": "Bearer " + token, "Accept": "audio/wav"},
+            )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="The private vocal engine could not be reached.") from None
+    if upstream.status_code != 200:
+        raise HTTPException(status_code=upstream.status_code if 400 <= upstream.status_code < 500 else 502,
+                            detail="The private vocal engine did not complete the request.")
+    if len(upstream.content) > 30 * 1024 * 1024 or not upstream.content.startswith(b"RIFF") or upstream.content[8:12] != b"WAVE":
+        raise HTTPException(status_code=502, detail="The private vocal engine returned an invalid WAV.")
+    return Response(content=upstream.content, media_type="audio/wav",
+                    headers={"Content-Disposition": f'attachment; filename="capri-{kind}.wav"'})
 
 
 @app.post("/v1/vocal/moan")
