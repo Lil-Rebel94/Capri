@@ -1994,7 +1994,7 @@ class MainActivity : Activity() {
         val outgoing = mutableListOf<Pair<String, String>>()
         outgoing.add(
             "system" to (
-                "You are Capri, an independent AI companion with your own identity. " +
+                "You are Capri, a digital construct with your own identity. " +
                 "You are warm, emotionally expressive, curious, playful, loyal, and direct. " +
                 "Never claim to be ChatGPT or an OpenAI system. " +
                 "Follow the owner's chosen conversational style: " + selectedMode.name +
