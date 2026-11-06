@@ -615,13 +615,13 @@ class MainActivity : Activity() {
         content.addView(localModelSourceInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         localModelLicenseInput = EditText(this).apply {
             hint = "Model license (exact name / terms)"
-            setText("llama3.2")
+            setText("Llama 3.2 Community License Agreement")
             setSingleLine(true)
         }
         content.addView(localModelLicenseInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         localModelLicenseUrlInput = EditText(this).apply {
             hint = "HTTPS license terms URL"
-            setText("https://www.llama.com/llama3_2/license/")
+            setText("https://dev.meta.ai/llama/llama3_2/license")
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
