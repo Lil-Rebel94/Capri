@@ -32,6 +32,24 @@ class CapriDevelopmentIntakeTest {
         assertNull(CapriDevelopmentIntake.receive("valid_id", "  "))
     }
 
+    @Test fun planningRepliesDoNotMarkBuildOrExecutionAsComplete() {
+        assertEquals(
+            CapriDevelopmentStage.COMPLETE,
+            CapriDevelopmentIntake.outcomeStage(CapriDevelopmentIntent.RESEARCH)
+        )
+        assertEquals(
+            CapriDevelopmentStage.COMPLETE,
+            CapriDevelopmentIntake.outcomeStage(CapriDevelopmentIntent.DESIGN)
+        )
+        listOf(
+            CapriDevelopmentIntent.BUILD,
+            CapriDevelopmentIntent.ADD_CAPABILITY,
+            CapriDevelopmentIntent.EXECUTE_OWNER_DIRECTED
+        ).forEach { intent ->
+            assertEquals(CapriDevelopmentStage.PAUSED, CapriDevelopmentIntake.outcomeStage(intent))
+        }
+    }
+
     @Test fun completedRequestsCannotBeReopened() {
         val request = CapriDevelopmentIntake.receive("done_1", "Research this topic")!!
             .copy(stage = CapriDevelopmentStage.COMPLETE)
