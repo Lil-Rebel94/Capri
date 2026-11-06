@@ -689,8 +689,36 @@ class MainActivity : Activity() {
                 }
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(TextView(this).apply {
+            text = "CAPRI DEVELOPMENT INBOX"
+            textSize = 19f
+            setPadding(0, dp(18), 0, dp(6))
+        })
+        val developmentRequestInput = EditText(this).apply {
+            hint = "Ask Capri to learn, research, design, or build something"
+            minLines = 2
+            maxLines = 5
+            gravity = Gravity.TOP
+        }
+        content.addView(developmentRequestInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
-            text = "Send to Capri via AI Horde"
+            text = "Save request for Capri"
+            setOnClickListener {
+                val requestText = developmentRequestInput.text.toString()
+                val saved = runCatching { CapriDevelopmentStore(applicationContext).submit(requestText) }.getOrNull()
+                if (saved == null) {
+                    chatStatus.text = "Request could not be saved. Check that it is not empty and is under 12,000 characters."
+                } else {
+                    developmentRequestInput.text.clear()
+                    val recent = CapriDevelopmentStore(applicationContext).list(5)
+                    chatStatus.text = "Saved in Capri's private development inbox as " + saved.intent.name +
+                        ". " + recent.size + " recent request(s) stored. No code or device action was run."
+                }
+                homeScreen.setConversationText(chatStatus.text.toString())
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Send to Capri via AI Horde (optional remote)"
             setOnClickListener { sendChatMessage() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
