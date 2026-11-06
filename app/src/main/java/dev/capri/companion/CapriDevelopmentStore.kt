@@ -47,9 +47,11 @@ class CapriDevelopmentStore(context: Context) {
         if (index < 0) return null
         val current = all[index]
         if (current.stage in setOf(CapriDevelopmentStage.COMPLETE, CapriDevelopmentStage.FAILED)) return null
-        // A generated proposal is review-ready, never owner-approved or executed.
+        // A model reply is not proof that code was built or an action executed.
+        // Only informational/design requests can close here; implementation and
+        // execution requests remain paused until a real tool pipeline completes.
         val updated = current.copy(
-            stage = CapriDevelopmentStage.READY_FOR_OWNER_APPROVAL,
+            stage = CapriDevelopmentIntake.outcomeStage(current.intent),
             notes = notes.trim().take(8000)
         )
         all[index] = updated
