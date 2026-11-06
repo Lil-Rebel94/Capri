@@ -53,7 +53,7 @@ class CapriWantedProfileTest {
             "Heh, got it.\\n[[CAPRI_EVENT:HACKED_DEVICE:device-42]]\\nThat makes three."
         )
 
-        assertEquals("Heh, got it.\\n\\nThat makes three.", parsed.visibleText)
+        assertEquals("Heh, got it.\\nThat makes three.", parsed.visibleText)
         assertEquals(listOf("device-42"), parsed.hackedDeviceIds)
     }
 
