@@ -75,12 +75,12 @@ class CapriPersonalityTest {
     }
 
 
-    @Test fun systemPromptIncludesCyberpunkVoiceAndContextualLibidoInitiative() {
+    @Test fun systemPromptIncludesCyberpunkVoiceAndContextualRelicInitiative() {
         val prompt = CapriSystemPrompt.build(relicLevel = 5)
         assertTrue(prompt.contains("choom/choomba/choombatta"))
         assertTrue(prompt.contains("preem"))
         assertTrue(prompt.contains("roughly half"))
-        assertTrue(prompt.contains("Libido is not consent"))
+        assertTrue(prompt.contains("Relic is not consent"))
         assertTrue(prompt.contains("separate owner enablement"))
     }
     @Test fun relicLevelsHaveDistinctCalibration() {
@@ -88,7 +88,7 @@ class CapriPersonalityTest {
         assertTrue(CapriSystemPrompt.build(relicLevel = 2).contains("soft affection"))
         assertTrue(CapriSystemPrompt.build(relicLevel = 3).contains("suggestive banter"))
         assertTrue(CapriSystemPrompt.build(relicLevel = 4).contains("quite flirtatious"))
-        assertTrue(CapriSystemPrompt.build(relicLevel = 5).contains("roughly half"))
+        assertTrue(CapriSystemPrompt.build(relicLevel = 5).contains("boldly flirtatious"))
         assertTrue(CapriSystemPrompt.build().contains("cunt"))
         assertTrue(CapriSystemPrompt.build().contains("twat"))
     }
