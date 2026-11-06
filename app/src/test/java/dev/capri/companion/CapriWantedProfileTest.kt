@@ -50,10 +50,10 @@ class CapriWantedProfileTest {
     @Test
     fun roleplayMarkersAreRemovedFromVisibleReplyAndExtracted() {
         val parsed = CapriRoleplayEventParser.parse(
-            "Heh, got it.\\n[[CAPRI_EVENT:HACKED_DEVICE:device-42]]\\nThat makes three."
+            "Heh, got it.\n[[CAPRI_EVENT:HACKED_DEVICE:device-42]]\nThat makes three."
         )
 
-        assertEquals("Heh, got it.\\nThat makes three.", parsed.visibleText)
+        assertEquals("Heh, got it.\nThat makes three.", parsed.visibleText)
         assertEquals(listOf("device-42"), parsed.hackedDeviceIds)
     }
 
