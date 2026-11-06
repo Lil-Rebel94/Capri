@@ -12,6 +12,7 @@ class CapriWantedProfileTest {
             .recordHackedDevices(listOf("device-a", "device-b"))
 
         assertFalse(state.isWanted)
+        assertEquals("Hacking (2 devices)", state.profileRows()[1].second)
         assertEquals("Not wanted", state.wantedFor)
         assertEquals(0, state.bountyEddies)
 
