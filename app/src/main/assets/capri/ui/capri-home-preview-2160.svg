@@ -8,7 +8,6 @@
  <filter id="glowG"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
  <filter id="glowR"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
  <filter id="shadow"><feGaussianBlur stdDeviation="18"/></filter>
- <pattern id="scan" width="4" height="10" patternUnits="userSpaceOnUse"><path d="M0 9.5H4" stroke="#d5ffe4" stroke-opacity=".06"/></pattern>
  <pattern id="microgrid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#42ff9a" stroke-opacity=".075" stroke-width="1"/></pattern>
  <clipPath id="screen"><rect width="1080" height="1920" rx="0"/></clipPath>
  <clipPath id="profile"><rect x="722" y="352" width="258" height="292" rx="5"/></clipPath>
@@ -20,26 +19,18 @@
  <rect width="1080" height="1920" fill="url(#blackFade)"/>
  <rect width="1080" height="1920" fill="url(#vignette)"/>
  <rect width="1080" height="1920" fill="url(#microgrid)" opacity=".45"/>
- <rect width="1080" height="1920" fill="url(#scan)"/>
  <!-- Edge frame and restrained HUD ticks -->
  <path d="M28 80V28H80M1000 28H1052V80M28 1840V1892H80M1000 1892H1052V1840" fill="none" stroke="#3bff91" stroke-width="3" opacity=".82"/>
  <path d="M28 245H45M28 264H38M1035 245H1052M1042 264H1052M28 1655H45M1035 1655H1052" stroke="#ff456b" stroke-width="3" opacity=".9"/>
  <!-- Top identity / soul chip -->
- <path d="M58 82H1022L1000 151H80Z" fill="#020806" fill-opacity=".76" stroke="#1e7046" stroke-width="1.5"/>
- <path d="M58 82H260" stroke="url(#green)" stroke-width="4"/>
- <path d="M1022 82H870" stroke="url(#red)" stroke-width="3"/>
+ <rect x="58" y="82" width="964" height="69" fill="#020806" fill-opacity=".82" stroke="#1e7046" stroke-width="1.5"/>
+ <path d="M58 82H270" stroke="url(#green)" stroke-width="4"/>
  
- <circle cx="856" cy="116" r="5" fill="#7dff9c" filter="url(#glowG)"/>
- <text x="988" y="124" fill="#a5ffc0" font-family="monospace" font-size="18" font-weight="bold" text-anchor="end" letter-spacing="2">ACTIVE</text>
- <circle cx="64" cy="116" r="5" fill="#7dff9c" filter="url(#glowG)"/>
+ <text x="86" y="125" fill="#d5ffe4" font-family="monospace" font-size="20" font-weight="bold" letter-spacing="3">BIOCHIP</text>
  <!-- Profile and Relic controls now live in the retractable native drawer. -->
  <!-- Main wallpaper caption / focus marker -->
  <path d="M58 1430H350L374 1406H58Z" fill="#030806" fill-opacity=".72"/>
  
- <path d="M58 1450H1022" stroke="#55d987" stroke-opacity=".42"/>
- <!-- Footer technical accents -->
- 
- 
- <path d="M58 1880H1022" stroke="#173f2b"/>
+ <!-- Footer line intentionally removed for the minimalist layout. -->
 </g>
 </svg>
