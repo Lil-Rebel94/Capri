@@ -26,8 +26,8 @@ class CapriLocalPromptBudgetTest {
     }
 
     @Test fun trimsOldestHistoryUntilWithinBudget() {
-        val largeOld = "x".repeat(2_000)
-        val largeNew = "y".repeat(1_500)
+        val largeOld = "x".repeat(3_000)
+        val largeNew = "y".repeat(3_000)
         val messages = listOf(
             "system" to "s".repeat(1_000),
             "user" to largeOld,
@@ -44,11 +44,11 @@ class CapriLocalPromptBudgetTest {
     @Test fun rejectsCurrentMessageThatCannotFitWithSystemPrompt() {
         try {
             CapriLocalPromptBudget.fit(
-                listOf("system" to "s".repeat(2_500), "user" to "u".repeat(2_000))
+                listOf("system" to "s".repeat(3_500), "user" to "u".repeat(3_000))
             )
             fail("Expected an over-budget prompt to be rejected.")
         } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message.orEmpty().contains("2K local context"))
+            assertTrue(expected.message.orEmpty().contains("3K local context"))
         }
     }
 
