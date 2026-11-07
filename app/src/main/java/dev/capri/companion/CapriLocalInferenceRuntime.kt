@@ -53,7 +53,7 @@ class CapriLocalInferenceRuntime {
         registry: CapriLocalModelRegistry,
         fileName: String,
         expectedSha256: String,
-        contextTokens: Int = 1024,
+        contextTokens: Int = 2048,
         threads: Int = 2
     ): Boolean {
         if (!libraryLoaded) return false
