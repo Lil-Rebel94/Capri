@@ -65,6 +65,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onManageModel: (() -> Unit)? = null
     var onManageConnections: (() -> Unit)? = null
     var onManageVoice: (() -> Unit)? = null
+    var onChatSend: ((String, Boolean) -> Unit)? = null
     var onVoiceInput: (() -> Unit)? = null
     var onStatusRequested: (() -> Unit)? = null
     var onRelicChanged: ((Int) -> Unit)? = null
@@ -78,6 +79,11 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private val statusRows = LinearLayout(context)
     private val connectionRows = LinearLayout(context)
     private val popupOverlay = FrameLayout(context)
+    private val chatOverlay = FrameLayout(context)
+    private lateinit var chatPanel: LinearLayout
+    private lateinit var chatHistoryView: TextView
+    private lateinit var chatDraftInput: EditText
+    private var chatHistoryText = ""
     private lateinit var statusPanel: LinearLayout
     private val relicDescription = TextView(context)
     private val conversationPreview = TextView(context)
@@ -114,6 +120,9 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         addView(profileTab, LayoutParams(dp(42), dp(76), Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply {
             rightMargin = dp(2)
         })
+        buildChatWindow()
+        chatOverlay.visibility = View.GONE
+        addView(chatOverlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     fun setRelicLevel(level: Int, notify: Boolean = false) {
@@ -157,6 +166,134 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     fun setConversationText(value: String) {
         conversationText = value
         runJs("setConversationText(${JSONObject.quote(conversationText)});")
+    }
+
+    fun setChatHistory(value: String) {
+        chatHistoryText = value
+        if (::chatHistoryView.isInitialized) chatHistoryView.text = value.ifBlank { "No messages yet. Start a conversation with Capri." }
+    }
+
+    fun setChatDraft(value: String) {
+        if (::chatDraftInput.isInitialized) chatDraftInput.setText(value)
+    }
+
+    fun openChatDrawer() {
+        if (chatOverlay.visibility == View.VISIBLE) return
+        chatOverlay.visibility = View.VISIBLE
+        chatOverlay.isClickable = true
+        chatOverlay.bringToFront()
+        chatHistoryView.text = chatHistoryText.ifBlank { "No messages yet. Start a conversation with Capri." }
+        chatDraftInput.requestFocus()
+        chatOverlay.alpha = 0f
+        chatPanel.post {
+            chatPanel.translationX = chatPanel.width.toFloat()
+            chatOverlay.animate().alpha(1f).setDuration(160).start()
+            chatPanel.animate().translationX(0f).setDuration(220).start()
+        }
+    }
+
+    fun closeChatDrawer() {
+        if (chatOverlay.visibility != View.VISIBLE) return
+        val distance = chatPanel.width.toFloat().coerceAtLeast(dp(240).toFloat())
+        chatPanel.animate().translationX(distance).setDuration(180).withEndAction {
+            chatOverlay.visibility = View.GONE
+            chatOverlay.alpha = 1f
+            chatPanel.translationX = 0f
+            webView.requestFocus()
+        }.start()
+    }
+
+    private fun buildChatWindow() {
+        val dim = View(context).apply {
+            setBackgroundColor(0xDD010403.toInt())
+            isClickable = true
+            setOnClickListener { closeChatDrawer() }
+        }
+        chatOverlay.addView(dim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        chatPanel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = rounded(CapriHudPalette.deepPanel, CapriHudPalette.green, 2)
+            elevation = dp(20).toFloat()
+            isClickable = true
+            setOnClickListener { /* consume taps inside the chat drawer */ }
+        }
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(context).apply {
+            text = "CHAT / PRIVATE CHANNEL"
+            textSize = 13f
+            letterSpacing = .08f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(CapriHudPalette.paleText)
+        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        header.addView(TextView(context).apply {
+            text = "×"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(CapriHudPalette.softText)
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Close chat drawer"
+            setOnClickListener { closeChatDrawer() }
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        chatPanel.addView(header)
+        val scroll = ScrollView(context).apply { isFillViewport = true }
+        chatHistoryView = TextView(context).apply {
+            text = chatHistoryText.ifBlank { "No messages yet. Start a conversation with Capri." }
+            textSize = 14f
+            setTextColor(CapriHudPalette.softText)
+            setPadding(dp(4), dp(12), dp(4), dp(16))
+            textIsSelectable = true
+        }
+        scroll.addView(chatHistoryView, ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        ))
+        chatPanel.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        chatDraftInput = EditText(context).apply {
+            hint = "Message Capri…"
+            setHintTextColor(CapriHudPalette.mutedText)
+            setTextColor(CapriHudPalette.paleText)
+            textSize = 15f
+            maxLines = 5
+            minLines = 1
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = rounded(CapriHudPalette.panel, CapriHudPalette.greenBorder, 2)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) {
+                    sendChatDraft(); true
+                } else false
+            }
+        }
+        chatPanel.addView(chatDraftInput, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(10) })
+        val actions = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        actions.addView(actionButton("MIC", CapriHudPalette.redBorder) { onVoiceInput?.invoke() },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(6); topMargin = dp(8) })
+        actions.addView(actionButton("SEND", CapriHudPalette.greenDeep) { sendChatDraft() },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(6); topMargin = dp(8) })
+        chatPanel.addView(actions)
+        chatOverlay.addView(chatPanel, LayoutParams(
+            minOf(dp(420), resources.displayMetrics.widthPixels - dp(28)),
+            LayoutParams.MATCH_PARENT,
+            Gravity.RIGHT or Gravity.CENTER_VERTICAL
+        ).apply { rightMargin = dp(12); topMargin = dp(12); bottomMargin = dp(12) })
+    }
+
+    private fun sendChatDraft() {
+        val message = chatDraftInput.text?.toString()?.trim().orEmpty()
+        if (message.isBlank()) return
+        onChatSend?.invoke(message, remoteMode)
+        chatDraftInput.text?.clear()
     }
 
     fun clearDraft() {
@@ -231,6 +368,11 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
                 @JavascriptInterface
                 fun openStatus() {
                     this@CapriHomeScreen.post { openStatusWindow() }
+                }
+
+                @JavascriptInterface
+                fun openChat() {
+                    this@CapriHomeScreen.post { openChatDrawer() }
                 }
 
                 @JavascriptInterface
