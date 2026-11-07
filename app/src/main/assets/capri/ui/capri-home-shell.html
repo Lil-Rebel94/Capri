@@ -18,11 +18,11 @@ button,input{font:inherit}
 #statusState{position:absolute;top:5.52%;right:8.5%;width:10%;height:1.8%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;background:rgba(2,8,6,.76);color:#a5ffc0;font:700 0.75vh/1 monospace;letter-spacing:.12em;text-shadow:0 0 4px #087c49;white-space:nowrap;z-index:3}
 #modeToggle{left:7.8%;top:79.7%;width:84%;height:3.1%;z-index:3}
 #linkIndicator{position:absolute;left:88.9%;top:81.8%;width:1.5%;height:.6%;pointer-events:none;color:#8bffa9;font-size:.4vh;line-height:1;text-shadow:0 0 4px currentColor}
-#conversation{position:absolute;left:8.2%;top:83.4%;width:75%;height:2.0%;overflow:hidden;color:#c7d8cd;font-size:clamp(7px,1.6vw,12px);line-height:1.2;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap;text-overflow:ellipsis}
-#draft{position:absolute;left:8.1%;top:84.55%;width:75.8%;height:4.7%;border:0;outline:0;background:rgba(1,5,3,.16);color:#e4ffed;padding:0 1.2%;font-size:clamp(10px,2.6vw,28px);caret-color:#9affb5}
-#draft::placeholder{color:#c7d8cd;opacity:.95}
-#send{left:82.8%;top:88.1%;width:7.5%;height:4.6%;z-index:5}
-#mic{left:7.8%;top:89.7%;width:37%;height:3.2%;z-index:5}
+#conversation{display:none}
+#draft{display:none}
+
+#send{display:none}
+#mic{display:none}
 button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offset:2px}
 </style>
 </head>
@@ -34,10 +34,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 <div id="statusState" aria-live="polite">OFFLINE</div>
 <button id="modeToggle" class="hit" aria-label="Switch between local and remote chat" onclick="toggleMode()"></button>
 <div id="linkIndicator" aria-hidden="true">●</div>
-<div id="conversation" aria-live="polite"></div>
-<input id="draft" type="text" readonly autocomplete="off" placeholder="Open chat..." aria-label="Open Capri chat drawer" onclick="bridge('openChat')">
-<button id="send" class="hit" aria-label="Open Capri chat drawer" onclick="bridge('openChat')"></button>
-<button id="mic" class="hit" aria-label="Speak to Capri using microphone" onclick="bridge('startVoiceInput')"></button>
+<div id="conversation" aria-live="polite" style="display:none"></div>
 </div>
 <script>
 let remoteMode=false;
