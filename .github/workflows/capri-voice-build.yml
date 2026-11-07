@@ -82,7 +82,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Run unit tests and assemble debug APK
-        run: gradle --no-daemon --stacktrace --dependency-verification lenient :app:testDebugUnitTest :app:assembleDebug
+        run: gradle --no-daemon --stacktrace --dependency-verification=lenient :app:testDebugUnitTest :app:assembleDebug
       - name: Name installable package Capri.apk
         run: cp app/build/outputs/apk/debug/app-debug.apk Capri.apk
       - name: Upload Capri APK (one-day retention)
