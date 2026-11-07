@@ -2011,7 +2011,7 @@ class MainActivity : Activity() {
             return
         }
         if (text.length > 4000) {
-            chatStatus.text = "Keep local messages under 4,000 characters for the current 1K context profile."
+            chatStatus.text = "Keep local messages under 4,000 characters for the current 2K context profile."
             homeScreen.setConversationText(chatStatus.text.toString())
             return
         }
@@ -2092,7 +2092,7 @@ class MainActivity : Activity() {
         homeScreen.setAvatarPresence(CapriAvatarPresence.THINKING)
         chatStatus.text = "Capri is thinking locally. This request stays on this device."
         modelImportExecutor.execute {
-            val result = runCatching { localModelRuntime.generate(outgoing, 160) }
+            val result = runCatching { localModelRuntime.generate(outgoing, 256) }
             runOnUiThread {
                 try {
                     if (!isFinishing && !isDestroyed) {
@@ -2338,7 +2338,7 @@ class MainActivity : Activity() {
                         " bytes; safe budget: " + assessment.safeBudgetBytes +
                         " bytes; estimated peak: " + assessment.estimatedPeakBytes + " bytes."
                 } else if (localModelRuntime.loadApprovedModel(
-                        localModelRegistry, imported.file.name, imported.sha256, 1024, 2
+                        localModelRegistry, imported.file.name, imported.sha256, 2048, 2
                     )
                 ) {
                     getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
