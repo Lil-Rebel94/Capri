@@ -17,7 +17,6 @@ button,input{font:inherit}
 #power{left:78.5%;top:5.1%;width:14.5%;height:2.2%;z-index:4}
 #statusState{position:absolute;top:5.75%;right:8.5%;width:22%;height:1.8%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;background:transparent;color:#ff7189;font:700 0.78vh/1 monospace;letter-spacing:.12em;text-shadow:0 0 4px #9d183e;white-space:nowrap;z-index:3}
 #modeToggle{left:7.8%;top:79.7%;width:84%;height:3.1%;z-index:3}
-#linkIndicator{position:absolute;left:88.9%;top:81.8%;width:1.5%;height:.6%;pointer-events:none;color:#8bffa9;font-size:.4vh;line-height:1;text-shadow:0 0 4px currentColor}
 #conversation{display:none}
 #draft{display:none}
 
@@ -31,7 +30,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 <img id="art" src="capri-home-preview-2160.svg" alt="Capri's owner-approved 2160p cyberpunk HUD">
 <button id="status" class="hit" aria-label="Open Capri system controls" onclick="bridge('openStatus')"></button>
 <button id="power" class="hit" aria-label="Power Capri on or off" onclick="bridge('togglePower')"></button>
-<div id="statusState" aria-live="polite">OFFLINE</div>
+<div id="statusState" aria-live="polite">DEACTIVATED</div>
 <button id="modeToggle" class="hit" aria-label="Switch between local and remote chat" onclick="toggleMode()"></button>
 
 <div id="conversation" aria-live="polite" style="display:none"></div>
