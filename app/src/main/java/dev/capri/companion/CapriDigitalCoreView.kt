@@ -215,8 +215,8 @@ internal class CapriDigitalCoreView(context: Context) : View(context), SensorEve
             val radius = s * (0.43f - layer * 0.035f)
             val height = s * (0.72f - layer * 0.035f)
             val rotation = spin * (if (layer % 2 == 0) 1f else -0.66f) + layer * 0.19f
-            drawEllipseRing(c, cx, cy, s, radius, height * 0.5f, zCenter - height * 0.5f, rotation, if (layer % 2 == 0) red : green, form)
-            drawEllipseRing(c, cx, cy, s, radius, height * 0.5f, zCenter + height * 0.5f, rotation, if (layer % 2 == 0) redHot : greenHot, form)
+            drawEllipseRing(c, cx, cy, s, radius, height * 0.5f, zCenter - height * 0.5f, rotation, if (layer % 2 == 0) red else green, form)
+            drawEllipseRing(c, cx, cy, s, radius, height * 0.5f, zCenter + height * 0.5f, rotation, if (layer % 2 == 0) redHot else greenHot, form)
             // Curved longitudinal ribs make the cylindrical shell read as 3D.
             for (rib in 0 until 10) {
                 val a = rib * (2f * PI.toFloat() / 10f) + rotation
