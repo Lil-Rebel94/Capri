@@ -16,7 +16,6 @@ button,input{font:inherit}
 #status{left:5.2%;top:4.1%;width:89.5%;height:4.0%;z-index:1}
 #power{left:78.5%;top:5.1%;width:14.5%;height:2.2%;z-index:4}
 #statusState{position:absolute;top:5.52%;right:8.5%;width:10%;height:1.8%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;background:rgba(2,8,6,.76);color:#a5ffc0;font:700 0.75vh/1 monospace;letter-spacing:.12em;text-shadow:0 0 4px #087c49;white-space:nowrap;z-index:3}
-#voiceQuick{left:63.8%;top:8.35%;width:30.4%;height:2.55%;z-index:6;border:1px solid rgba(36,232,121,.8);border-radius:3px;background:rgba(2,12,8,.88);color:#baffce;font:700 1.05vh/1 monospace;letter-spacing:.18em;text-shadow:0 0 6px #24e879}
 #modeToggle{left:7.8%;top:79.7%;width:84%;height:3.1%;z-index:3}
 #linkIndicator{position:absolute;left:88.9%;top:81.8%;width:1.5%;height:.6%;pointer-events:none;color:#8bffa9;font-size:.4vh;line-height:1;text-shadow:0 0 4px currentColor}
 #conversation{position:absolute;left:8.2%;top:83.4%;width:75%;height:2.0%;overflow:hidden;color:#c7d8cd;font-size:clamp(7px,1.6vw,12px);line-height:1.2;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap;text-overflow:ellipsis}
@@ -33,7 +32,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 <button id="status" class="hit" aria-label="Open Capri system controls" onclick="bridge('openStatus')"></button>
 <button id="power" class="hit" aria-label="Power Capri on or off" onclick="bridge('togglePower')"></button>
 <div id="statusState" aria-live="polite">OFFLINE</div>
-<button id="voiceQuick" class="hit" aria-label="Open Capri voice settings" onclick="bridge('openVoice')">VOICE</button>
 <button id="modeToggle" class="hit" aria-label="Switch between local and remote chat" onclick="toggleMode()"></button>
 <div id="linkIndicator" aria-hidden="true">●</div>
 <div id="conversation" aria-live="polite"></div>
@@ -88,7 +86,6 @@ function setRelicLevel(level,mode){
    };
    art.src=target;
  }
- document.getElementById('voiceQuick').setAttribute('aria-label','Open Capri voice settings. Current Relic level '+selected);
 }
 let powerOn=false;
 function setRemoteMode(isRemote){
