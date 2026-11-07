@@ -21,7 +21,7 @@ internal object CapriLocalPromptBudget {
 
         val mandatoryCharacters = system.second.length + current.second.length
         require(mandatoryCharacters <= MAX_INPUT_CHARACTERS) {
-            "Your message is too long for Capri's current 2K local context. Shorten it and try again."
+            "Your message is too long for Capri's current 3K local context. Shorten it and try again."
         }
 
         val selectedHistory = ArrayDeque<Pair<String, String>>()
