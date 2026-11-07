@@ -39,7 +39,7 @@ class CapriModelResourcePolicyTest {
 
     @Test fun selectsLargerContextOnlyWhenLiveMemoryCanCoverIt() {
         val roomy = snapshot(available = 3L * gib)
-        val constrained = snapshot(available = 1_600L * 1024L * 1024L)
+        val constrained = snapshot(available = 2_100L * 1024L * 1024L)
         assertEquals(3072, policy.selectContextTokens(roomy, 100L * 1024L * 1024L))
         assertEquals(2048, policy.selectContextTokens(constrained, 100L * 1024L * 1024L))
     }
