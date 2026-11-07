@@ -192,6 +192,8 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         }
     }
 
+    fun isChatDrawerOpen(): Boolean = chatOverlay.visibility == View.VISIBLE
+
     fun closeChatDrawer() {
         if (chatOverlay.visibility != View.VISIBLE) return
         val distance = chatPanel.width.toFloat().coerceAtLeast(dp(240).toFloat())
