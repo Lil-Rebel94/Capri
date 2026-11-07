@@ -6,7 +6,7 @@ import org.junit.Test
 class CapriRelicAvatarMappingTest {
     @Test
     fun mapsRelicLevelsToAgreedMainPortraits() {
-        assertEquals("NORMAL", CapriRelicAvatarMapping.modeForLevel(1))
+        assertEquals("CORE", CapriRelicAvatarMapping.modeForLevel(1))
         assertEquals("NORMAL", CapriRelicAvatarMapping.modeForLevel(2))
         assertEquals("MAID", CapriRelicAvatarMapping.modeForLevel(3))
         assertEquals("CAT", CapriRelicAvatarMapping.modeForLevel(4))
@@ -15,7 +15,7 @@ class CapriRelicAvatarMappingTest {
 
     @Test
     fun clampsOutOfRangeRelicLevels() {
-        assertEquals("NORMAL", CapriRelicAvatarMapping.modeForLevel(0))
+        assertEquals("CORE", CapriRelicAvatarMapping.modeForLevel(0))
         assertEquals("NSFW", CapriRelicAvatarMapping.modeForLevel(6))
     }
 
