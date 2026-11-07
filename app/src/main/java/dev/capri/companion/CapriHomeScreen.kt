@@ -73,6 +73,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     private var remoteMode = false
 
     private lateinit var webView: WebView
+    private lateinit var digitalCoreView: CapriDigitalCoreView
     private val draftInput = EditText(context)
     private val relicButtons = ArrayList<CapriRelicChipView>(5)
     private val wantedRows = LinearLayout(context)
@@ -98,6 +99,8 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     init {
         setBackgroundColor(CapriHudPalette.background)
         buildHome()
+        digitalCoreView = CapriDigitalCoreView(context)
+        addView(digitalCoreView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         buildStatusWindow()
         popupOverlay.visibility = View.GONE
         addView(
@@ -141,6 +144,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
     fun setRelicLevel(level: Int, notify: Boolean = false) {
         selectedRelic = level.coerceIn(1, 5)
+        digitalCoreView.visibility = if (selectedRelic == 1) View.VISIBLE else View.GONE
         runJs("setRelicLevel($selectedRelic, ${JSONObject.quote(CapriRelicAvatarMapping.modeForLevel(selectedRelic))});")
         relicButtons.forEachIndexed { index, chip -> chip.isSelected = index + 1 == selectedRelic }
         if (notify) onRelicChanged?.invoke(selectedRelic)
