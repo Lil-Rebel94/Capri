@@ -4,10 +4,10 @@ package dev.capri.companion
  * Keeps local chat prompts inside a conservative character budget before
  * llama.cpp tokenization. The native runtime still performs the authoritative
  * token/context check; this prevents the normal UI history from routinely
- * sending an oversized 2K-context prompt.
+ * sending an oversized 3K-context prompt.
  */
 internal object CapriLocalPromptBudget {
-    const val MAX_INPUT_CHARACTERS = 4_200
+    const val MAX_INPUT_CHARACTERS = 6_200
     private const val MAX_MESSAGES = 12
 
     fun fit(messages: List<Pair<String, String>>): List<Pair<String, String>> {

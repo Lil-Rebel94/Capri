@@ -2335,19 +2335,13 @@ class MainActivity : Activity() {
                         .apply()
                 }
                 val snapshot = CapriAndroidMemorySnapshot.read(applicationContext)
-                val footprint = CapriModelFootprint(
-                    weightsBytes = imported.sizeBytes,
-                    contextAndKvBytes = 256L * 1024L * 1024L,
-                    nativeRuntimeOverheadBytes = 512L * 1024L * 1024L
+                val selectedContext = localModelResourcePolicy.selectContextTokens(
+                    snapshot, imported.sizeBytes
                 )
-                val assessment = localModelResourcePolicy.assess(snapshot, footprint)
-                if (!assessment.allowed) {
-                    "Load blocked by memory protection (" + assessment.block.name +
-                        "). Available: " + assessment.availableSystemBytes +
-                        " bytes; safe budget: " + assessment.safeBudgetBytes +
-                        " bytes; estimated peak: " + assessment.estimatedPeakBytes + " bytes."
+                if (selectedContext == 0) {
+                    "Load blocked by memory protection. Capri needs more live physical-memory headroom; storage-backed RAM expansion is not counted as physical RAM."
                 } else if (localModelRuntime.loadApprovedModel(
-                        localModelRegistry, imported.file.name, imported.sha256, 2048, 2
+                        localModelRegistry, imported.file.name, imported.sha256, selectedContext, 2
                     )
                 ) {
                     getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()

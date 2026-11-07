@@ -53,17 +53,17 @@ class CapriLocalInferenceRuntime {
         registry: CapriLocalModelRegistry,
         fileName: String,
         expectedSha256: String,
-        contextTokens: Int = 2048,
+        contextTokens: Int = 3072,
         threads: Int = 2
     ): Boolean {
         if (!libraryLoaded) return false
         val file = registry.verifiedApprovedFile(fileName, expectedSha256) ?: return false
         return runCatching {
-            nativeLoadModel(file.canonicalPath, contextTokens.coerceIn(256, 2048), threads.coerceIn(1, 2))
+            nativeLoadModel(file.canonicalPath, contextTokens.coerceIn(256, 3072), threads.coerceIn(1, 2))
         }.getOrDefault(false)
     }
 
-    fun generate(messages: List<Pair<String, String>>, maxTokens: Int = 256): String {
+    fun generate(messages: List<Pair<String, String>>, maxTokens: Int = 384): String {
         check(libraryLoaded) { "Native llama.cpp library is not packaged." }
         check(status().modelLoaded) { "No local model is loaded." }
         require(messages.isNotEmpty() && messages.size <= 32) { "Local chat must contain 1 to 32 messages." }
@@ -77,7 +77,7 @@ class CapriLocalInferenceRuntime {
         return nativeGenerate(
             messages.map { it.first }.toTypedArray(),
             messages.map { it.second }.toTypedArray(),
-            maxTokens.coerceIn(1, 256)
+            maxTokens.coerceIn(1, 384)
         )
     }
 

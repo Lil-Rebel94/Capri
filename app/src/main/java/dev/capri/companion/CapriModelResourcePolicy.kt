@@ -69,6 +69,26 @@ class CapriModelResourcePolicy(
         require(reserveFraction in 0.0..0.5)
     }
 
+    /** Choose the largest conservative context that fits live physical-memory headroom. */
+    fun selectContextTokens(
+        snapshot: CapriMemorySnapshot,
+        weightsBytes: Long,
+        nativeRuntimeOverheadBytes: Long = 512L * 1024L * 1024L
+    ): Int {
+        require(weightsBytes > 0L)
+        require(nativeRuntimeOverheadBytes >= 0L)
+        val contextBytesPer2048 = 256L * 1024L * 1024L
+        for (tokens in listOf(3072, 2048)) {
+            val contextBytes = contextBytesPer2048 * tokens / 2048L
+            val assessment = assess(
+                snapshot,
+                CapriModelFootprint(weightsBytes, contextBytes, nativeRuntimeOverheadBytes)
+            )
+            if (assessment.allowed) return tokens
+        }
+        return 0
+    }
+
     fun assess(
         snapshot: CapriMemorySnapshot,
         footprint: CapriModelFootprint

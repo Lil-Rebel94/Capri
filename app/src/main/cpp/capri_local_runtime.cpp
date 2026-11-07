@@ -190,7 +190,7 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeLoadModel(
     if (model == nullptr) return JNI_FALSE;
 
     const int32_t trained_context = llama_model_n_ctx_train(model);
-    const uint32_t requested = static_cast<uint32_t>(std::clamp(requested_context, 256, 2048));
+    const uint32_t requested = static_cast<uint32_t>(std::clamp(requested_context, 256, 3072));
     const uint32_t context_size = trained_context > 0
         ? std::min(requested, static_cast<uint32_t>(trained_context))
         : requested;
@@ -340,7 +340,7 @@ Java_dev_capri_companion_CapriLocalInferenceRuntime_nativeGenerate(
     prompt_tokens.resize(static_cast<size_t>(token_count));
 
     const uint32_t context_capacity = llama_n_ctx(g_context);
-    const int32_t max_output = std::clamp(requested_tokens, 1, 256);
+    const int32_t max_output = std::clamp(requested_tokens, 1, 384);
     if (prompt_tokens.size() + static_cast<size_t>(max_output) >= context_capacity) {
         throw_state(env, "Conversation is too long for the loaded context. Shorten the local history.");
         return nullptr;

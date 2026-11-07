@@ -37,6 +37,21 @@ class CapriModelResourcePolicyTest {
         assertEquals(8192, withExpansion.storageBackedExpansionMbObserved)
     }
 
+    @Test fun selectsLargerContextOnlyWhenLiveMemoryCanCoverIt() {
+        val roomy = snapshot(available = 3L * gib)
+        val constrained = snapshot(available = 1_600L * 1024L * 1024L)
+        assertEquals(3072, policy.selectContextTokens(roomy, 100L * 1024L * 1024L))
+        assertEquals(2048, policy.selectContextTokens(constrained, 100L * 1024L * 1024L))
+    }
+
+    @Test fun refusesContextWhenPhysicalMemoryIsTooLowEvenWithStorageExpansion() {
+        val result = policy.selectContextTokens(
+            snapshot(available = 900L * 1024L * 1024L, storageExpansionMb = 8192),
+            100L * 1024L * 1024L
+        )
+        assertEquals(0, result)
+    }
+
     @Test fun admitsOnlyWhenLiveAvailableMemoryCoversPeakAndReserve() {
         val result = policy.assess(snapshot(available = 3L * gib), footprint(1L * gib))
         assertTrue(result.allowed)
