@@ -2086,13 +2086,22 @@ class MainActivity : Activity() {
         }
         outgoing.add("user" to text)
 
+        val boundedOutgoing = try {
+            CapriLocalPromptBudget.fit(outgoing)
+        } catch (error: IllegalArgumentException) {
+            chatStatus.text = error.message ?: "The message is too long for Capri's current local context."
+            homeScreen.setConversationText(chatStatus.text.toString())
+            refreshHomeStatus()
+            return
+        }
+
         chatRequestInProgress = true
         localGenerationInProgress = true
         chatInput.isEnabled = false
         homeScreen.setAvatarPresence(CapriAvatarPresence.THINKING)
         chatStatus.text = "Capri is thinking locally. This request stays on this device."
         modelImportExecutor.execute {
-            val result = runCatching { localModelRuntime.generate(outgoing, 256) }
+            val result = runCatching { localModelRuntime.generate(boundedOutgoing, 256) }
             runOnUiThread {
                 try {
                     if (!isFinishing && !isDestroyed) {
