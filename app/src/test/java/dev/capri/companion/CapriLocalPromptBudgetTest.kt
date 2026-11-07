@@ -22,7 +22,7 @@ class CapriLocalPromptBudgetTest {
         assertEquals("identity", fitted.first().second)
         assertEquals("current", fitted.last().second)
         assertTrue(fitted.any { it.second == "new answer" })
-        assertTrue(fitted.none { it.second == "old question" }.not())
+        assertTrue(fitted.any { it.second == "old question" })
     }
 
     @Test fun trimsOldestHistoryUntilWithinBudget() {
