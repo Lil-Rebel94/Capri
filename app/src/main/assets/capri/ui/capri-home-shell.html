@@ -15,7 +15,7 @@ button,input{font:inherit}
 .hit{position:absolute;border:0;padding:0;margin:0;background:transparent;color:transparent;outline:none;cursor:pointer}
 #status{left:5.2%;top:4.1%;width:89.5%;height:4.0%;z-index:1}
 #power{left:78.5%;top:5.1%;width:14.5%;height:2.2%;z-index:4}
-#statusState{position:absolute;top:5.52%;right:8.5%;width:10%;height:1.8%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;background:rgba(2,8,6,.76);color:#a5ffc0;font:700 0.75vh/1 monospace;letter-spacing:.12em;text-shadow:0 0 4px #087c49;white-space:nowrap;z-index:3}
+#statusState{position:absolute;top:5.75%;right:8.5%;width:22%;height:1.8%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;background:transparent;color:#ff7189;font:700 0.78vh/1 monospace;letter-spacing:.12em;text-shadow:0 0 4px #9d183e;white-space:nowrap;z-index:3}
 #modeToggle{left:7.8%;top:79.7%;width:84%;height:3.1%;z-index:3}
 #linkIndicator{position:absolute;left:88.9%;top:81.8%;width:1.5%;height:.6%;pointer-events:none;color:#8bffa9;font-size:.4vh;line-height:1;text-shadow:0 0 4px currentColor}
 #conversation{display:none}
@@ -33,7 +33,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 <button id="power" class="hit" aria-label="Power Capri on or off" onclick="bridge('togglePower')"></button>
 <div id="statusState" aria-live="polite">OFFLINE</div>
 <button id="modeToggle" class="hit" aria-label="Switch between local and remote chat" onclick="toggleMode()"></button>
-<div id="linkIndicator" aria-hidden="true">●</div>
+
 <div id="conversation" aria-live="polite" style="display:none"></div>
 </div>
 <script>
@@ -51,9 +51,6 @@ function sendMessage(){
 function toggleMode(){
  remoteMode=!remoteMode;
  bridge('modeChanged',remoteMode);
- const indicator=document.getElementById('linkIndicator');
- indicator.style.color=remoteMode?'#ff7189':'#8bffa9';
- indicator.style.textShadow=remoteMode?'0 0 5px #ff456b':'0 0 5px #087c49';
  document.getElementById('modeToggle').setAttribute('aria-label',remoteMode?'Remote chat selected. Switch to local chat':'Local chat selected. Switch to remote chat');
 }
 const AVATAR_ARTWORK={
@@ -88,15 +85,14 @@ function setRelicLevel(level,mode){
 let powerOn=false;
 function setRemoteMode(isRemote){
  remoteMode=!!isRemote;
- const indicator=document.getElementById('linkIndicator');
- indicator.style.color=remoteMode?'#ff7189':'#8bffa9';
- indicator.style.textShadow=remoteMode?'0 0 5px #ff456b':'0 0 5px #087c49';
  document.getElementById('modeToggle').setAttribute('aria-label',remoteMode?'Remote chat selected. Switch to local chat':'Local chat selected. Switch to remote chat');
 }
 function setPowerState(isOn){
  powerOn=!!isOn;
- document.getElementById('statusState').textContent=powerOn?'ACTIVE':'OFFLINE';
- document.getElementById('statusState').style.color=powerOn?'#a5ffc0':'#ff829a';
+ document.getElementById('statusState').textContent=powerOn?'ACTIVE':'DEACTIVATED';
+ const state=document.getElementById('statusState');
+ state.style.color=powerOn?'#24e879':'#ff7189';
+ state.style.textShadow=powerOn?'0 0 5px #087c49':'0 0 5px #9d183e';
 }
 function setConversationText(value){
  const el=document.getElementById('conversation');
@@ -107,8 +103,9 @@ function setDraft(value){const input=document.getElementById('draft');input.valu
 function setAvatarPresence(value){
  const states={IDLE:'ACTIVE',LISTENING:'LISTENING',THINKING:'PROCESSING',SPEAKING:'SPEAKING',REACTING:'ACTIVE'};
  const el=document.getElementById('statusState');
- el.textContent=powerOn?(states[String(value||'IDLE').toUpperCase()]||'ACTIVE'):'OFFLINE';
- el.style.color=(el.textContent==='ACTIVE')?'#a5ffc0':'#ff829a';
+ el.textContent=powerOn?'ACTIVE':'DEACTIVATED';
+ el.style.color=powerOn?'#24e879':'#ff7189';
+ el.style.textShadow=powerOn?'0 0 5px #087c49':'0 0 5px #9d183e';
 }
 </script>
 </body>
