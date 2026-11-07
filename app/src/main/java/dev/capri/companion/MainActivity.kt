@@ -1222,6 +1222,10 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
+        if (::homeScreen.isInitialized && homeScreen.isChatDrawerOpen()) {
+            homeScreen.closeChatDrawer()
+            return
+        }
         if (::homeScreen.isInitialized && homeScreen.isStatusWindowOpen()) {
             homeScreen.closeStatusWindow()
             return
