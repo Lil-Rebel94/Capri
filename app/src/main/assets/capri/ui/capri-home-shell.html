@@ -66,7 +66,7 @@ Object.keys(AVATAR_ARTWORK).forEach(function(style){
 });
 function setRelicLevel(level,mode){
  const selected=Math.max(1,Math.min(5,Number(level)||1));
- const styles={1:'NORMAL',2:'NORMAL',3:'MAID',4:'CAT',5:'NSFW'};
+ const styles={1:'CORE',2:'NORMAL',3:'MAID',4:'CAT',5:'NSFW'};
  // The selected Relic level is authoritative; never let a stale mode argument
  // silently keep the normal portrait selected.
  const avatarStyle=styles[selected];
