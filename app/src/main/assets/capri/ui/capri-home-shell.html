@@ -43,7 +43,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 </div>
 <script>
 let remoteMode=false;
-function bridge(name){try{if(window.CapriBridge&&typeof window.CapriBridge[name]==='function')window.CapriBridge[name]()}catch(e){}}
+function bridge(name,...args){try{if(window.CapriBridge&&typeof window.CapriBridge[name]==='function')window.CapriBridge[name](...args)}catch(e){}}
 function draftChanged(value){try{window.CapriBridge&&window.CapriBridge.draftChanged(value)}catch(e){}}
 function sendMessage(){
  const input=document.getElementById('draft'),value=input.value.trim();
