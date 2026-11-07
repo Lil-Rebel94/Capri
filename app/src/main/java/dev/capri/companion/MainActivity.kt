@@ -663,7 +663,7 @@ class MainActivity : Activity() {
             setOnClickListener { revokeImportedLocalModel() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
-            text = "Load approved local model (1K context)"
+            text = "Load approved local model (2K context)"
             setOnClickListener { loadApprovedLocalModel() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
