@@ -2056,6 +2056,13 @@ class MainActivity : Activity() {
         }
 
         val outgoing = mutableListOf<Pair<String, String>>()
+        val explicitMemoryContext = CapriMemoryContext.format(
+            readMemories()?.let { notes ->
+                (0 until notes.length()).mapNotNull { index ->
+                    notes.optJSONObject(index)?.optString("text")?.trim()?.takeIf { it.isNotBlank() }
+                }
+            }.orEmpty()
+        )
         outgoing.add(
             "system" to (
                 "You are Capri, a digital construct with your own identity. " +
@@ -2078,7 +2085,8 @@ class MainActivity : Activity() {
                 "Treat this as a mood setting, not consent to any specific act or external action. " +
                 "During roleplay, stay in character across turns, react naturally, narrate actions and dialogue when useful, and do not reset the scene or turn every reply into an assistant-style explanation. " +
                 "During fictional roleplay only, after a successful in-world hack of a distinct fictional device, append one hidden marker on its own line: [[CAPRI_EVENT:HACKED_DEVICE:device-id]]. Use a short unique fictional device ID. Never emit this marker for real device scans, real device access, attempted or failed hacks, or unverified claims. The app removes the marker from visible chat and updates your fictional wanted profile. " +
-                "Do not claim to have performed actions or accessed information unless actually done."
+                "Do not claim to have performed actions or accessed information unless actually done." +
+                explicitMemoryContext
             )
         )
         chatMessages.takeLast(10).forEach { item ->
