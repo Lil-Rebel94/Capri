@@ -120,6 +120,20 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         addView(profileTab, LayoutParams(dp(42), dp(76), Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply {
             rightMargin = dp(2)
         })
+        val chatTab = TextView(context).apply {
+            text = "▤"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(CapriHudPalette.deepPanel, CapriHudPalette.red, 2)
+            contentDescription = "Open Capri chat drawer"
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openChatDrawer() }
+        }
+        addView(chatTab, LayoutParams(dp(42), dp(76), Gravity.LEFT or Gravity.CENTER_VERTICAL).apply {
+            leftMargin = dp(2)
+        })
         buildChatWindow()
         chatOverlay.visibility = View.GONE
         addView(chatOverlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
