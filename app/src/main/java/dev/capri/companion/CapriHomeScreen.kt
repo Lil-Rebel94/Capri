@@ -68,6 +68,8 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onVoiceInput: (() -> Unit)? = null
     var onStatusRequested: (() -> Unit)? = null
     var onRelicChanged: ((Int) -> Unit)? = null
+    var onRemoteModeChanged: ((Boolean) -> Unit)? = null
+    private var remoteMode = false
 
     private lateinit var webView: WebView
     private val draftInput = EditText(context)
@@ -122,6 +124,11 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     }
 
     fun relicLevel(): Int = selectedRelic
+
+    fun setRemoteMode(isRemote: Boolean) {
+        remoteMode = isRemote
+        runJs("setRemoteMode($isRemote);")
+    }
 
 
     fun setPowerState(isOn: Boolean) {
@@ -251,6 +258,14 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
                 }
 
                 @JavascriptInterface
+                fun modeChanged(isRemote: Boolean) {
+                    this@CapriHomeScreen.post {
+                        remoteMode = isRemote
+                        onRemoteModeChanged?.invoke(isRemote)
+                    }
+                }
+
+                @JavascriptInterface
                 fun startVoiceInput() {
                     this@CapriHomeScreen.post { onVoiceInput?.invoke() }
                 }
@@ -268,7 +283,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    runJs("setRelicLevel($selectedRelic, ${JSONObject.quote(CapriRelicAvatarMapping.modeForLevel(selectedRelic))});setPowerState($poweredOn);" +
+                    runJs("setRelicLevel($selectedRelic, ${JSONObject.quote(CapriRelicAvatarMapping.modeForLevel(selectedRelic))});setPowerState($poweredOn);setRemoteMode($remoteMode);" +
                         "setConversationText(${JSONObject.quote(conversationText)});" +
                         "setDraft(${JSONObject.quote(draftText)});" +
                         "setAvatarPresence(${JSONObject.quote(avatarState)});")
