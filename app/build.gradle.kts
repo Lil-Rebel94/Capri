@@ -10,7 +10,7 @@ android {
         manifestPlaceholders["appLabel"] = "Capri"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
+        versionCode = providers.gradleProperty("capriVersionCode").orNull?.toInt() ?: 1
         versionName = "0.1.0"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
         ndk { abiFilters += listOf("arm64-v8a") }
