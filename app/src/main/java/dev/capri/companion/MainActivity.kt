@@ -1161,9 +1161,9 @@ class MainActivity : Activity() {
         }
         homeScreen.onRemoteSend = { message -> requestRemoteSend(message) }
         homeScreen.onRemoteModeChanged = { isRemote ->
-            getPreferences(MODE_PRIVATE).edit().putBoolean(KEY_REMOTE_CHAT_MODE, isRemote).apply()
+            getPreferences(MODE_PRIVATE).edit().putBoolean("capri_remote_chat_mode", isRemote).apply()
         }
-        homeScreen.setRemoteMode(getPreferences(MODE_PRIVATE).getBoolean(KEY_REMOTE_CHAT_MODE, false))
+        homeScreen.setRemoteMode(getPreferences(MODE_PRIVATE).getBoolean("capri_remote_chat_mode", false))
         homeScreen.onPowerToggle = { currentlyOn -> if (currentlyOn) confirmPowerOff() else startCapriRuntime() }
         homeScreen.onManageModel = { showModelManagerDialog() }
         homeScreen.onManageConnections = { showConnectionsDialog() }
