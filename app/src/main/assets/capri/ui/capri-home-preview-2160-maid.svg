@@ -37,15 +37,6 @@
  <path d="M58 1430H350L374 1406H58Z" fill="#030806" fill-opacity=".72"/>
  <text x="82" y="1418" fill="#9effb6" font-family="monospace" font-size="14" letter-spacing="3">WALLPAPER / TEMP IMAGE</text>
  <path d="M58 1450H1022" stroke="#55d987" stroke-opacity=".42"/>
- <!-- Conversation overlay -->
- <path d="M58 1532H1022L1000 1810H80Z" fill="#020604" fill-opacity=".91" stroke="#237449" stroke-width="2"/>
- <path d="M58 1532H280" stroke="url(#red)" stroke-width="4"/>
- <path d="M1022 1532V1810" stroke="url(#green)" stroke-width="3"/>
- <text x="88" y="1584" fill="#9dffb5" font-family="monospace" font-size="15" letter-spacing="4">PERSONAL LINK</text>
- <circle cx="966" cy="1576" r="5" fill="#8bffa9" filter="url(#glowG)"/>
-  <path d="M88 1690H992" stroke="#285d40" stroke-width="1"/>
- <text x="88" y="1742" fill="#5e8b6d" font-family="monospace" font-size="12" letter-spacing="2">VOICE / TEXT INPUT</text>
- <path d="M900 1710L956 1742L900 1774Z" fill="#9cffae" filter="url(#glowG)"/>
  <!-- Footer technical accents -->
  <text x="58" y="1862" fill="#5c8c6d" font-family="monospace" font-size="12" letter-spacing="2">CAPRI // INTERFACE CONCEPT</text>
  <text x="1022" y="1862" fill="#9b435b" font-family="monospace" font-size="12" text-anchor="end" letter-spacing="2" >HUD STATE / READY</text>
