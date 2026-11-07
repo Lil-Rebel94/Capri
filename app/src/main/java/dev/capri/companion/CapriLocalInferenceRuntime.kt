@@ -63,7 +63,7 @@ class CapriLocalInferenceRuntime {
         }.getOrDefault(false)
     }
 
-    fun generate(messages: List<Pair<String, String>>, maxTokens: Int = 160): String {
+    fun generate(messages: List<Pair<String, String>>, maxTokens: Int = 256): String {
         check(libraryLoaded) { "Native llama.cpp library is not packaged." }
         check(status().modelLoaded) { "No local model is loaded." }
         require(messages.isNotEmpty() && messages.size <= 32) { "Local chat must contain 1 to 32 messages." }
