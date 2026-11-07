@@ -35,14 +35,15 @@ button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offse
 <button id="modeToggle" class="hit" aria-label="Switch between local and remote chat" onclick="toggleMode()"></button>
 <div id="linkIndicator" aria-hidden="true">●</div>
 <div id="conversation" aria-live="polite"></div>
-<input id="draft" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="true" placeholder="Talk to Capri..." aria-label="Message Capri" oninput="draftChanged(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();sendMessage()}">
-<button id="send" class="hit" aria-label="Send message to Capri" onclick="sendMessage()"></button>
+<input id="draft" type="text" readonly autocomplete="off" placeholder="Open chat..." aria-label="Open Capri chat drawer" onclick="bridge('openChat')">
+<button id="send" class="hit" aria-label="Open Capri chat drawer" onclick="bridge('openChat')"></button>
 <button id="mic" class="hit" aria-label="Speak to Capri using microphone" onclick="bridge('startVoiceInput')"></button>
 </div>
 <script>
 let remoteMode=false;
 function bridge(name,...args){try{if(window.CapriBridge&&typeof window.CapriBridge[name]==='function')window.CapriBridge[name](...args)}catch(e){}}
 function draftChanged(value){try{window.CapriBridge&&window.CapriBridge.draftChanged(value)}catch(e){}}
+function openChat(){bridge('openChat')}
 function sendMessage(){
  const input=document.getElementById('draft'),value=input.value.trim();
  if(!value)return;
