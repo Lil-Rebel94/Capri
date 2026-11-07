@@ -54,6 +54,7 @@ function sendMessage(){
 }
 function toggleMode(){
  remoteMode=!remoteMode;
+ bridge('modeChanged',remoteMode);
  const indicator=document.getElementById('linkIndicator');
  indicator.style.color=remoteMode?'#ff7189':'#8bffa9';
  indicator.style.textShadow=remoteMode?'0 0 5px #ff456b':'0 0 5px #087c49';
@@ -90,6 +91,13 @@ function setRelicLevel(level,mode){
  document.getElementById('voiceQuick').setAttribute('aria-label','Open Capri voice settings. Current Relic level '+selected);
 }
 let powerOn=false;
+function setRemoteMode(isRemote){
+ remoteMode=!!isRemote;
+ const indicator=document.getElementById('linkIndicator');
+ indicator.style.color=remoteMode?'#ff7189':'#8bffa9';
+ indicator.style.textShadow=remoteMode?'0 0 5px #ff456b':'0 0 5px #087c49';
+ document.getElementById('modeToggle').setAttribute('aria-label',remoteMode?'Remote chat selected. Switch to local chat':'Local chat selected. Switch to remote chat');
+}
 function setPowerState(isOn){
  powerOn=!!isOn;
  document.getElementById('statusState').textContent=powerOn?'ACTIVE':'OFFLINE';
