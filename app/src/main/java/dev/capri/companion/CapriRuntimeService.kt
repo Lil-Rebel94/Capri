@@ -363,7 +363,7 @@ class CapriRuntimeService : Service() {
                     )
                 )
                 check(assessment.allowed) { "Memory protection is keeping the local model unloaded." }
-                check(localInference.loadApprovedModel(modelRegistry, approved.fileName, approved.sha256, 1024, 2)) {
+                check(localInference.loadApprovedModel(modelRegistry, approved.fileName, approved.sha256, 2048, 2)) {
                     "The approved local model could not be loaded."
                 }
                 runtimePreferences.edit()
@@ -438,7 +438,7 @@ class CapriRuntimeService : Service() {
             }
             val cleanCommand = command.take(1200)
             messages.add("user" to cleanCommand)
-            val generated = localInference.generate(messages, 160).trim()
+            val generated = localInference.generate(messages, 256).trim()
             check(generated.isNotBlank()) { "The local model returned an empty reply." }
             val parsedGenerated = CapriRoleplayEventParser.parse(generated)
             recordRoleplayHackEvents(parsedGenerated.hackedDeviceIds)
