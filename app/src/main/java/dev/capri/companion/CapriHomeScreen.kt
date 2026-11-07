@@ -246,10 +246,10 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             textSize = 14f
             setTextColor(CapriHudPalette.softText)
             setPadding(dp(4), dp(12), dp(4), dp(16))
-            textIsSelectable = true
+            setTextIsSelectable(true)
         }
-        scroll.addView(chatHistoryView, ScrollView.LayoutParams(
-            ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        scroll.addView(chatHistoryView, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
         chatPanel.addView(scroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
