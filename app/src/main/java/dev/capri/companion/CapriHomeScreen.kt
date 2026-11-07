@@ -106,7 +106,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         )
         val profileTab = TextView(context).apply {
             text = "‹"
-            textSize = 28f
+            textSize = 23f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = rounded(CapriHudPalette.deepPanel, CapriHudPalette.green, 2)
@@ -117,7 +117,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
                 if (isStatusWindowOpen()) closeStatusWindow() else openStatusWindow()
             }
         }
-        addView(profileTab, LayoutParams(dp(42), dp(76), Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply {
+        addView(profileTab, LayoutParams(dp(30), dp(54), Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply {
             rightMargin = dp(2)
         })
         val chatTab = TextView(context).apply {
@@ -131,7 +131,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             isFocusable = true
             setOnClickListener { openChatDrawer() }
         }
-        addView(chatTab, LayoutParams(dp(42), dp(76), Gravity.LEFT or Gravity.CENTER_VERTICAL).apply {
+        addView(chatTab, LayoutParams(dp(30), dp(54), Gravity.LEFT or Gravity.CENTER_VERTICAL).apply {
             leftMargin = dp(2)
         })
         buildChatWindow()
@@ -299,10 +299,10 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
             LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(6); topMargin = dp(8) })
         chatPanel.addView(actions)
         chatOverlay.addView(chatPanel, LayoutParams(
-            minOf(dp(420), resources.displayMetrics.widthPixels - dp(28)),
-            LayoutParams.MATCH_PARENT,
-            Gravity.RIGHT or Gravity.CENTER_VERTICAL
-        ).apply { rightMargin = dp(12); topMargin = dp(12); bottomMargin = dp(12) })
+            minOf(dp(520), resources.displayMetrics.widthPixels - dp(36)),
+            (resources.displayMetrics.heightPixels * 0.56f).toInt(),
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply { bottomMargin = dp(22) })
     }
 
     private fun sendChatDraft() {
@@ -588,11 +588,11 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         popupOverlay.addView(
             panel,
             LayoutParams(
-                minOf(dp(360), resources.displayMetrics.widthPixels - dp(56)),
+                minOf(dp(320), resources.displayMetrics.widthPixels - dp(56)),
                 LayoutParams.MATCH_PARENT,
                 Gravity.RIGHT or Gravity.CENTER_VERTICAL
             ).apply {
-                rightMargin = dp(48)
+                rightMargin = dp(38)
                 topMargin = dp(12)
                 bottomMargin = dp(12)
             }
