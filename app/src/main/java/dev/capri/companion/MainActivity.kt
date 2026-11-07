@@ -284,6 +284,7 @@ class MainActivity : Activity() {
                 chatInput.setSelection(chatInput.text.length)
                 if (::homeScreen.isInitialized) {
                     homeScreen.setDraft(transcript)
+                    homeScreen.setChatDraft(transcript)
                     homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
                 }
                 chatStatus.text = "Voice captured. Review the transcript, then send it to Capri."
@@ -1160,6 +1161,10 @@ class MainActivity : Activity() {
             sendLocalChatMessage()
         }
         homeScreen.onRemoteSend = { message -> requestRemoteSend(message) }
+        homeScreen.onChatSend = { message, remote ->
+            chatInput.setText(message)
+            if (remote) requestRemoteSend(message) else sendLocalChatMessage()
+        }
         homeScreen.onRemoteModeChanged = { isRemote ->
             getPreferences(MODE_PRIVATE).edit().putBoolean("capri_remote_chat_mode", isRemote).apply()
         }
@@ -3326,6 +3331,7 @@ class MainActivity : Activity() {
             val speaker = if (message.optString("role") == "assistant") "Capri" else "You"
             "$speaker: ${message.optString("content")}"
         }
+        if (::homeScreen.isInitialized) homeScreen.setChatHistory(chatHistory.text.toString())
     }
 
     private fun saveMemoryNote() {
