@@ -160,7 +160,7 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                 float fbm(vec3 p) {
                     float v = 0.0;
                     float a = 0.5;
-                    for (int i=0; i<4; i++) {
+                    for (int i=0; i<2; i++) {
                         v += a * noise3(p);
                         p = p * 2.03 + vec3(7.1, 3.7, 5.3);
                         a *= 0.5;
@@ -177,7 +177,18 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                 float livingDensity(vec3 p, float t) {
                     float slow = t * 0.19;
                     vec3 q = p;
-                    q.xz = rotate2(slow + q.y * 0.48) * q.xz;
+                    // 4D-inspired hyper-rotation projected back into 3D.
+                    float w = 0.42*sin(q.x*1.7 + q.y*1.3 + q.z*1.9 + t*0.31);
+                    float angleXW = 0.48*sin(t*0.17 + q.y*0.7);
+                    float oldX = q.x;
+                    q.x = oldX*cos(angleXW) - w*sin(angleXW);
+                    w = oldX*sin(angleXW) + w*cos(angleXW);
+                    float angleYW = 0.39*cos(t*0.13 + q.z*0.8);
+                    float oldY = q.y;
+                    q.y = oldY*cos(angleYW) - w*sin(angleYW);
+                    w = oldY*sin(angleYW) + w*cos(angleYW);
+                    q /= (1.0 + 0.20*w);
+                    q.xz = rotate2(slow + q.y * 0.48 + w*0.35) * q.xz;
                     q.xy = rotate2(sin(t*0.13)*0.28 + q.z*0.31) * q.xy;
 
                     float warpA = noise3(q*2.1 + vec3(0.0,t*0.12,2.0));
@@ -190,15 +201,15 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
 
                     float radial = length(q.xy);
                     float angle = atan(q.y, q.x);
-                    float breathing = 0.13*sin(t*0.72 + angle*3.0 + q.z*2.2);
+                    float breathing = 0.18*sin(t*0.72 + angle*3.0 + q.z*2.2 + w*2.4);
                     float major = 0.68 + 0.12*sin(angle*3.0 + q.z*2.0 + t*0.24);
-                    float twist = angle*2.4 + q.z*3.1 + t*0.27;
+                    float twist = angle*2.4 + q.z*3.1 + t*0.27 + w*2.8;
                     float tubeA = length(vec2(radial-major-breathing,
                         q.z*0.72 + 0.12*sin(twist)));
                     float tubeB = length(vec2(radial-(0.43+0.10*cos(angle*4.0-q.z*2.4)),
                         q.z*0.82 + 0.16*cos(twist*1.31)));
                     float tendril = abs(radial-(0.88+0.12*sin(angle*5.0+q.z*3.0+t*0.2)));
-                    float turbulence = fbm(q*5.0 + vec3(0.0,t*0.18,0.0));
+                    float turbulence = fbm(q*3.7 + vec3(0.0,t*0.14,w));
                     float shellA = exp(-tubeA*13.0);
                     float shellB = exp(-tubeB*17.0);
                     float shellC = exp(-tendril*24.0) * (1.0-smoothstep(0.1,0.85,abs(q.z)));
@@ -227,24 +238,24 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                     float glow = 0.0;
 
                     // Integrate light through the volume instead of drawing a surface.
-                    for (int i=0; i<48; i++) {
-                        float travel = float(i)/47.0 * 5.25;
+                    for (int i=0; i<24; i++) {
+                        float travel = float(i)/23.0 * 5.25;
                         vec3 p = ro + rd*travel;
                         p.y *= 1.12;
                         p.x *= 0.93;
                         float density = livingDensity(p, t);
                         float wisps = noise3(p*7.5 + vec3(t*0.12,0.0,-t*0.08));
                         density *= smoothstep(0.02,0.24,density + wisps*0.10);
-                        float absorption = 1.0-exp(-density*0.105);
+                        float absorption = 1.0-exp(-density*0.17);
                         float filament = pow(max(0.0,1.0-abs(wisps-0.52)*3.8),5.0);
                         float phase = sin(p.z*2.4 + atan(p.y,p.x)*2.0 + t*0.22);
-                        vec3 red = vec3(1.0,0.035,0.12);
-                        vec3 green = vec3(0.04,1.0,0.43);
+                        vec3 red = vec3(1.0,0.10,0.22);
+                        vec3 green = vec3(0.12,1.0,0.56);
                         float bioShift = smoothstep(-0.45,0.62,phase + (wisps-0.5)*0.8);
                         vec3 energy = mix(red,green,bioShift);
                         energy = mix(energy,vec3(1.0,0.42,0.50),filament*0.42);
                         float depthLight = 0.48 + 0.52*exp(-abs(travel-2.8)*0.8);
-                        color += transmittance * absorption * energy * (0.75+filament*1.8) * depthLight;
+                        color += transmittance * absorption * energy * (1.05+filament*2.15) * depthLight;
                         glow += transmittance * absorption * (0.22+filament*0.7);
                         transmittance *= (1.0-absorption*0.72);
                         if (transmittance < 0.035) break;
@@ -258,9 +269,9 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                     color += moteColor*motes;
 
                     // Soft optical bloom is kept local to the phenomenon.
-                    color += vec3(0.22,0.008,0.035)*glow*glow*0.30;
-                    color = 1.0-exp(-color*1.32);
-                    float opacity = clamp((1.0-transmittance) + motes*0.35, 0.0, 0.96);
+                    color += vec3(0.34,0.018,0.055)*glow*glow*0.48;
+                    color = 1.0-exp(-color*1.62);
+                    float opacity = clamp((1.0-transmittance) + motes*0.45, 0.0, 0.985);
                     gl_FragColor = vec4(color,opacity);
                 }
             """
