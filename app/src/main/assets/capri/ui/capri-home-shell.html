@@ -10,7 +10,10 @@
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;font-family:Arial,sans-serif}
 #stage{position:absolute;inset:0;width:100vw;height:100vh;overflow:hidden;background:#020504}
 @supports(height:100dvh){#stage{height:100dvh}}
-#art{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;object-position:center}\n/* Relic 1 is a pure digital-core presentation: never show the portrait beneath it. */\n#stage.core-mode #art{visibility:hidden}
+#art{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;object-position:center}
+/* Relic 1 is a pure digital-core presentation: never show the portrait beneath it. */
+#stage.core-mode{background:#000}
+#stage.core-mode #art{display:none!important;visibility:hidden!important}
 button,input{font:inherit}
 .hit{position:absolute;border:0;padding:0;margin:0;background:transparent;color:transparent;outline:none;cursor:pointer}
 #status{left:5.2%;top:4.1%;width:89.5%;height:4.0%;z-index:1}
@@ -75,9 +78,12 @@ function setRelicLevel(level,mode){
  stage.classList.toggle('core-mode',avatarStyle==='CORE');
  if(avatarStyle==='CORE'){
    art.onerror=null;
+   art.removeAttribute('src');
+   art.style.display='none';
    art.dataset.avatarStyle='CORE';
    return;
  }
+ art.style.display='block';
  const target=AVATAR_ARTWORK[avatarStyle];
  if(art.dataset.avatarStyle!==avatarStyle){
    art.dataset.avatarStyle=avatarStyle;
