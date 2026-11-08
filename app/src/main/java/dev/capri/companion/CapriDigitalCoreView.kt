@@ -1,6 +1,7 @@
 package dev.capri.companion
 
 import android.content.Context
+import android.graphics.PixelFormat
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.util.AttributeSet
@@ -28,8 +29,9 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
     init {
         setEGLContextClientVersion(2)
         setZOrderMediaOverlay(true)
-        // Opaque black is intentional: no WebView/SVG artwork can show through.
-        setBackgroundColor(0xFF000000.toInt())
+        // Transparent outside the ray-marched volume; Relic 1 uses a portrait-free black SVG underneath.
+        setBackgroundColor(0x00000000)
+        holder.setFormat(PixelFormat.TRANSLUCENT)
         setEGLConfigChooser(8, 8, 8, 8, 0, 0)
         setRenderer(sceneRenderer)
         renderMode = RENDERMODE_CONTINUOUSLY
@@ -58,9 +60,10 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
         private val startNanos = System.nanoTime()
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-            GLES20.glClearColor(0f, 0f, 0f, 1f)
+            GLES20.glClearColor(0f, 0f, 0f, 0f)
             GLES20.glDisable(GLES20.GL_DEPTH_TEST)
-            GLES20.glDisable(GLES20.GL_BLEND)
+            GLES20.glEnable(GLES20.GL_BLEND)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
             val vertex = compileShader(GLES20.GL_VERTEX_SHADER, VERTEX_SHADER)
             val fragment = compileShader(GLES20.GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
             program = GLES20.glCreateProgram()
@@ -257,7 +260,7 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                     // Soft optical bloom is kept local to the phenomenon.
                     color += vec3(0.22,0.008,0.035)*glow*glow*0.30;
                     color = 1.0-exp(-color*1.32);
-                    gl_FragColor = vec4(color,1.0);
+                    float opacity = clamp((1.0-transmittance) + motes*0.35, 0.0, 0.96);\n                    gl_FragColor = vec4(color,opacity);
                 }
             """
         }
