@@ -78,9 +78,9 @@ function setRelicLevel(level,mode){
  stage.classList.toggle('core-mode',avatarStyle==='CORE');
  if(avatarStyle==='CORE'){
    art.onerror=null;
-   art.removeAttribute('src');
-   art.style.display='none';
+   art.style.display='block';
    art.dataset.avatarStyle='CORE';
+   art.src='capri-home-preview-2160-core.svg';
    return;
  }
  art.style.display='block';
