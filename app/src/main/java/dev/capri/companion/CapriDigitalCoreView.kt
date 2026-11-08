@@ -42,6 +42,11 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
         super.onPause()
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && h > 0) holder.setFixedSize((w / 2).coerceAtLeast(1), (h / 2).coerceAtLeast(1))
+    }
+
     private class LivingMistRenderer : Renderer {
         private var program = 0
         private var positionHandle = 0
@@ -172,8 +177,8 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                     q.xz = rotate2(slow + q.y * 0.48) * q.xz;
                     q.xy = rotate2(sin(t*0.13)*0.28 + q.z*0.31) * q.xy;
 
-                    float warpA = fbm(q*2.1 + vec3(0.0,t*0.12,2.0));
-                    float warpB = fbm(q*3.4 - vec3(t*0.09,1.7,0.0));
+                    float warpA = noise3(q*2.1 + vec3(0.0,t*0.12,2.0));
+                    float warpB = noise3(q*3.4 - vec3(t*0.09,1.7,0.0));
                     q += 0.19 * vec3(
                         sin(q.y*3.1 + t*0.31 + warpA*3.0),
                         cos(q.z*3.4 - t*0.23 + warpB*2.7),
@@ -219,13 +224,13 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                     float glow = 0.0;
 
                     // Integrate light through the volume instead of drawing a surface.
-                    for (int i=0; i<64; i++) {
-                        float travel = float(i)/63.0 * 5.25;
+                    for (int i=0; i<48; i++) {
+                        float travel = float(i)/47.0 * 5.25;
                         vec3 p = ro + rd*travel;
                         p.y *= 1.12;
                         p.x *= 0.93;
                         float density = livingDensity(p, t);
-                        float wisps = fbm(p*7.5 + vec3(t*0.12,0.0,-t*0.08));
+                        float wisps = noise3(p*7.5 + vec3(t*0.12,0.0,-t*0.08));
                         density *= smoothstep(0.02,0.24,density + wisps*0.10);
                         float absorption = 1.0-exp(-density*0.105);
                         float filament = pow(max(0.0,1.0-abs(wisps-0.52)*3.8),5.0);
