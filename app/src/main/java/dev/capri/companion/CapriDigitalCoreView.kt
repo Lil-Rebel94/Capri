@@ -63,7 +63,8 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
             GLES20.glClearColor(0f, 0f, 0f, 0f)
             GLES20.glDisable(GLES20.GL_DEPTH_TEST)
             GLES20.glEnable(GLES20.GL_BLEND)
-            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            // Shader outputs premultiplied color; avoid multiplying its already-integrated light by alpha twice.
+            GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
             val vertex = compileShader(GLES20.GL_VERTEX_SHADER, VERTEX_SHADER)
             val fragment = compileShader(GLES20.GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
             program = GLES20.glCreateProgram()
@@ -173,48 +174,56 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                     return mat2(c,-s,s,c);
                 }
 
-                // A warped, breathing bundle of intertwined organic tubes.
+                // Layered, asymmetrical bio-membranes with branching vascular folds.
+                // The fourth coordinate bends the structure through a projected hyper-rotation.
                 float livingDensity(vec3 p, float t) {
-                    float slow = t * 0.19;
+                    float slow = t * 0.16;
                     vec3 q = p;
-                    // 4D-inspired hyper-rotation projected back into 3D.
-                    float w = 0.42*sin(q.x*1.7 + q.y*1.3 + q.z*1.9 + t*0.31);
-                    float angleXW = 0.48*sin(t*0.17 + q.y*0.7);
+                    float w = 0.48*sin(q.x*1.45 + q.y*1.8 + q.z*1.55 + t*0.27);
+                    float angleXW = 0.58*sin(t*0.15 + q.y*0.82 + q.z*0.24);
                     float oldX = q.x;
                     q.x = oldX*cos(angleXW) - w*sin(angleXW);
                     w = oldX*sin(angleXW) + w*cos(angleXW);
-                    float angleYW = 0.39*cos(t*0.13 + q.z*0.8);
+                    float angleYW = 0.49*cos(t*0.12 + q.z*0.72 + q.x*0.2);
                     float oldY = q.y;
                     q.y = oldY*cos(angleYW) - w*sin(angleYW);
                     w = oldY*sin(angleYW) + w*cos(angleYW);
-                    q /= (1.0 + 0.20*w);
-                    q.xz = rotate2(slow + q.y * 0.48 + w*0.35) * q.xz;
-                    q.xy = rotate2(sin(t*0.13)*0.28 + q.z*0.31) * q.xy;
+                    q /= (1.0 + 0.24*w);
+                    q.xz = rotate2(slow + q.y*0.52 + w*0.52) * q.xz;
+                    q.xy = rotate2(sin(t*0.11)*0.34 + q.z*0.38 + w*0.22) * q.xy;
 
-                    float warpA = noise3(q*2.1 + vec3(0.0,t*0.12,2.0));
-                    float warpB = noise3(q*3.4 - vec3(t*0.09,1.7,0.0));
-                    q += 0.19 * vec3(
-                        sin(q.y*3.1 + t*0.31 + warpA*3.0),
-                        cos(q.z*3.4 - t*0.23 + warpB*2.7),
-                        sin(q.x*3.0 + q.y*1.8 + t*0.21)
+                    float warpA = noise3(q*2.2 + vec3(0.0,t*0.10,2.0));
+                    float warpB = noise3(q*3.1 - vec3(t*0.08,1.7,0.0));
+                    q += 0.22 * vec3(
+                        sin(q.y*2.8 + t*0.26 + warpA*3.2),
+                        cos(q.z*3.0 - t*0.21 + warpB*2.9),
+                        sin(q.x*2.7 + q.y*1.7 + t*0.19)
                     );
 
                     float radial = length(q.xy);
                     float angle = atan(q.y, q.x);
-                    float breathing = 0.18*sin(t*0.72 + angle*3.0 + q.z*2.2 + w*2.4);
-                    float major = 0.68 + 0.12*sin(angle*3.0 + q.z*2.0 + t*0.24);
-                    float twist = angle*2.4 + q.z*3.1 + t*0.27 + w*2.8;
-                    float tubeA = length(vec2(radial-major-breathing,
-                        q.z*0.72 + 0.12*sin(twist)));
-                    float tubeB = length(vec2(radial-(0.43+0.10*cos(angle*4.0-q.z*2.4)),
-                        q.z*0.82 + 0.16*cos(twist*1.31)));
-                    float tendril = abs(radial-(0.88+0.12*sin(angle*5.0+q.z*3.0+t*0.2)));
-                    float turbulence = fbm(q*3.7 + vec3(0.0,t*0.14,w));
-                    float shellA = exp(-tubeA*13.0);
-                    float shellB = exp(-tubeB*17.0);
-                    float shellC = exp(-tendril*24.0) * (1.0-smoothstep(0.1,0.85,abs(q.z)));
-                    float pores = 0.56 + 0.75*turbulence;
-                    return (shellA*0.92 + shellB*0.68 + shellC*0.34) * pores;
+                    float breath = 0.10*sin(t*0.62 + angle*2.0 + q.z*2.4 + w*2.8);
+                    float fold = sin(angle*2.7 + q.z*2.5 + t*0.20 + w*2.1);
+                    float asym = sin(angle*5.0 - q.z*2.2 + t*0.13);
+                    float shellRadius = 0.49 + 0.13*fold + 0.065*asym + breath;
+                    float innerRadius = 0.27 + 0.075*sin(angle*3.4 - q.z*2.8 + t*0.17 + w);
+                    float outerRadius = 0.78 + 0.12*sin(angle*3.0 + q.z*2.0 - t*0.16);
+                    float axialFold = q.z + 0.19*sin(angle*2.0 + q.z*2.3 + t*0.18 + w*2.0);
+                    float membraneA = exp(-abs(radial-shellRadius)*19.0) *
+                        (0.58 + 0.42*sin(axialFold*4.2 + angle*2.0)*sin(axialFold*4.2 + angle*2.0));
+                    float membraneB = exp(-abs(radial-innerRadius)*24.0) *
+                        (0.50 + 0.50*sin(axialFold*5.4 - angle*3.0)*sin(axialFold*5.4 - angle*3.0));
+                    float membraneC = exp(-abs(radial-outerRadius)*27.0) *
+                        (1.0-smoothstep(0.22,0.92,abs(q.z)));
+                    float branchWave = sin(angle*3.0 + q.z*4.4 + t*0.24 + w*2.4);
+                    float branches = exp(-abs(radial-(0.43 + 0.18*branchWave + 0.06*asym))*31.0) *
+                        smoothstep(0.92,0.28,abs(q.z + 0.16*sin(angle*4.0+t*0.2)));
+                    float vascular = exp(-abs(radial-(0.60 + 0.08*sin(angle*7.0+q.z*3.0+t*0.18)))*42.0) *
+                        (0.35 + 0.65*abs(sin(angle*4.0 + q.z*5.0 + w*3.0)));
+                    float turbulence = fbm(q*3.5 + vec3(0.0,t*0.12,w));
+                    float pores = 0.72 + 0.62*turbulence;
+                    return (membraneA*0.95 + membraneB*0.70 + membraneC*0.46 +
+                        branches*0.54 + vascular*0.28) * pores;
                 }
 
                 void main() {
@@ -246,7 +255,7 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                         float density = livingDensity(p, t);
                         float wisps = noise3(p*7.5 + vec3(t*0.12,0.0,-t*0.08));
                         density *= smoothstep(0.02,0.24,density + wisps*0.10);
-                        float absorption = 1.0-exp(-density*0.17);
+                        float absorption = 1.0-exp(-density*0.30);
                         float filament = pow(max(0.0,1.0-abs(wisps-0.52)*3.8),5.0);
                         float phase = sin(p.z*2.4 + atan(p.y,p.x)*2.0 + t*0.22);
                         vec3 red = vec3(1.0,0.10,0.22);
@@ -255,7 +264,7 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                         vec3 energy = mix(red,green,bioShift);
                         energy = mix(energy,vec3(1.0,0.42,0.50),filament*0.42);
                         float depthLight = 0.48 + 0.52*exp(-abs(travel-2.8)*0.8);
-                        color += transmittance * absorption * energy * (1.05+filament*2.15) * depthLight;
+                        color += transmittance * absorption * energy * (1.28+filament*2.35) * depthLight;
                         glow += transmittance * absorption * (0.22+filament*0.7);
                         transmittance *= (1.0-absorption*0.72);
                         if (transmittance < 0.035) break;
@@ -269,10 +278,11 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                     color += moteColor*motes;
 
                     // Soft optical bloom is kept local to the phenomenon.
-                    color += vec3(0.34,0.018,0.055)*glow*glow*0.48;
-                    color = 1.0-exp(-color*1.62);
+                    color += vec3(0.42,0.025,0.075)*glow*glow*0.62;
+                    color = 1.0-exp(-color*1.92);
                     float opacity = clamp((1.0-transmittance) + motes*0.45, 0.0, 0.985);
-                    gl_FragColor = vec4(color,opacity);
+                    // Premultiply once; the renderer uses ONE / ONE_MINUS_SRC_ALPHA.
+                    gl_FragColor = vec4(color*opacity,opacity);
                 }
             """
         }
