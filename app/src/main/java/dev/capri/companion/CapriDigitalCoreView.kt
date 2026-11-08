@@ -27,6 +27,7 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
 
     init {
         setEGLContextClientVersion(2)
+        setZOrderMediaOverlay(true)
         // Opaque black is intentional: no WebView/SVG artwork can show through.
         setBackgroundColor(0xFF000000.toInt())
         setEGLConfigChooser(8, 8, 8, 8, 0, 0)
@@ -46,6 +47,8 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
         private var positionHandle = 0
         private var timeHandle = 0
         private var resolutionHandle = 0
+        private var surfaceWidth = 1
+        private var surfaceHeight = 1
         private lateinit var vertices: FloatBuffer
         private val startNanos = System.nanoTime()
 
@@ -77,6 +80,8 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
         }
 
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+            surfaceWidth = width.coerceAtLeast(1)
+            surfaceHeight = height.coerceAtLeast(1)
             GLES20.glViewport(0, 0, width.coerceAtLeast(1), height.coerceAtLeast(1))
         }
 
@@ -89,7 +94,7 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
             GLES20.glVertexAttribPointer(positionHandle, 2, GLES20.GL_FLOAT, false, 0, vertices)
             val elapsed = (System.nanoTime() - startNanos) / 1_000_000_000f
             GLES20.glUniform1f(timeHandle, elapsed)
-            GLES20.glUniform2f(resolutionHandle, 1080f, 2400f)
+            GLES20.glUniform2f(resolutionHandle, surfaceWidth.toFloat(), surfaceHeight.toFloat())
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GLES20.glDisableVertexAttribArray(positionHandle)
         }
@@ -188,7 +193,7 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                     float turbulence = fbm(q*5.0 + vec3(0.0,t*0.18,0.0));
                     float shellA = exp(-tubeA*13.0);
                     float shellB = exp(-tubeB*17.0);
-                    float shellC = exp(-tendril*24.0) * smoothstep(0.85,0.1,abs(q.z));
+                    float shellC = exp(-tendril*24.0) * (1.0-smoothstep(0.1,0.85,abs(q.z)));
                     float pores = 0.56 + 0.75*turbulence;
                     return (shellA*0.92 + shellB*0.68 + shellC*0.34) * pores;
                 }
