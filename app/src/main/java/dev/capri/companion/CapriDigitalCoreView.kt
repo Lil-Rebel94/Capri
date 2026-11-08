@@ -260,7 +260,8 @@ internal class CapriDigitalCoreView @JvmOverloads constructor(
                     // Soft optical bloom is kept local to the phenomenon.
                     color += vec3(0.22,0.008,0.035)*glow*glow*0.30;
                     color = 1.0-exp(-color*1.32);
-                    float opacity = clamp((1.0-transmittance) + motes*0.35, 0.0, 0.96);\n                    gl_FragColor = vec4(color,opacity);
+                    float opacity = clamp((1.0-transmittance) + motes*0.35, 0.0, 0.96);
+                    gl_FragColor = vec4(color,opacity);
                 }
             """
         }
