@@ -27,6 +27,7 @@ Keep one coherent Android-first Capri candidate while preserving the earlier fea
 - Background local voice chat shares the same encrypted state store and prompt context.
 - Remote chat may update compact local interaction/outcome signals, but continuity state and explicit memory are not sent in its payload.
 - The profile drawer now exposes a CONTINUITY panel with review, clear-memories, and reset controls.
+- AI Horde model discovery is available from the connection setup UI; it only lists candidates and never approves them in the gateway allowlist.
 - README and integration notes distinguish implemented source from capabilities that still need device or service verification.
 - The singing-generation research and owner Netrunner vision notes are retained in the repository.
 - The Takeover/Anthem protocol and authenticated device-access/audit specifications are retained and linked from README.
