@@ -65,6 +65,7 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
     var onManageModel: (() -> Unit)? = null
     var onManageConnections: (() -> Unit)? = null
     var onManageVoice: (() -> Unit)? = null
+    var onManageContinuity: (() -> Unit)? = null
     var onChatSend: ((String, Boolean) -> Unit)? = null
     var onVoiceInput: (() -> Unit)? = null
     var onStatusRequested: (() -> Unit)? = null
@@ -582,6 +583,11 @@ class CapriHomeScreen(context: Context) : FrameLayout(context) {
         ).apply { topMargin = dp(14) })
         scrollContent.addView(
             actionButton("VOICE", CapriHudPalette.redBorder) { onManageVoice?.invoke() },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
+                .apply { topMargin = dp(8) }
+        )
+        scrollContent.addView(
+            actionButton("CONTINUITY", CapriHudPalette.greenDeep) { onManageContinuity?.invoke() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
                 .apply { topMargin = dp(8) }
         )
