@@ -29,6 +29,7 @@ Keep one coherent Android-first Capri candidate while preserving the earlier fea
 - The profile drawer now exposes a CONTINUITY panel with review, clear-memories, and reset controls.
 - README and integration notes distinguish implemented source from capabilities that still need device or service verification.
 - The singing-generation research and owner Netrunner vision notes are retained in the repository.
+- The Takeover/Anthem protocol and authenticated device-access/audit specifications are retained and linked from README.
 
 ## Branch and pull-request map
 
@@ -36,7 +37,8 @@ Keep one coherent Android-first Capri candidate while preserving the earlier fea
 - PR #8 contains the later approved SVG home/chat interface and related assets.
 - PR #7 contains the encrypted internal-state foundation. Its continuity logic is now ported into this candidate rather than merging its older UI wholesale.
 - PR #6 contains experimental vocal routing and a private GPU voice-engine prototype. The source is present, but output quality is not listening-tested.
-- PR #4 contains a separate task-bound grant/expiry implementation. Do not merge it wholesale or create a second authorization system. Reconcile its exact expiry invariants with Capri's current approval coordinator and execution broker first.
+- PR #2's Takeover/Anthem protocol is retained as a specification. It does not implement remote agents, microphone control, or synchronized multi-device playback.
+- PR #4's authenticated device-access/audit architecture is retained as a specification. Its separate task scheduler and grant ledger are not merged: reconcile expiry and task-binding invariants with Capri's current approval coordinator/execution broker before porting code. Do not create a second authorization system.
 - PR #9 was an exploratory draft attempting to merge the older integration branch into the SVG branch. It is not the final integration path because the branches overlap and GitHub reports it as non-mergeable.
 
 ## Verification status
