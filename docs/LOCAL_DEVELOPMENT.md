@@ -36,9 +36,10 @@ On Windows PowerShell, activate with `.venv\\Scripts\\Activate.ps1`.
 
 ## Combined verification helper
 
-Run `bash scripts/verify-local.sh` from the repository root after installing
-the requirements above. It runs the Android unit tests and debug assembly,
-then the brain gateway tests. It does not upload artifacts or contact GitHub.
+- Windows PowerShell: run `./scripts/verify-local.ps1` from the repository root.
+- macOS/Linux/Git Bash: run `bash scripts/verify-local.sh` from the repository root.
+
+Both helpers run Android unit tests and debug APK assembly, then the Brain gateway tests. They do not upload artifacts or contact GitHub. Install Python dependencies first; the scripts do not download or install tools.
 
 ## GitHub Actions
 
