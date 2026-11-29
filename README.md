@@ -108,6 +108,6 @@ While Capri is open, its USB section listens for device attach/detach events, au
 
 ## Active integration candidate
 
-The current integration candidate is `raven/capri-integrated-continuity-2026-11-28`. It combines the approved SVG home/chat interface, avatar and Relic assets, the hybrid local/AI Horde routes, and encrypted internal continuity across foreground and background local conversations. See [docs/INTEGRATION_TRACK.md](docs/INTEGRATION_TRACK.md) for the branch map, verification status, and remaining acceptance work.
+The current integration candidate is `raven/capri-release-candidate-2026-11-28`. It combines the approved SVG home/chat interface, avatar and Relic assets, the hybrid local/AI Horde routes, and encrypted internal continuity across foreground and background local conversations. See [docs/INTEGRATION_TRACK.md](docs/INTEGRATION_TRACK.md) for the branch map, verification status, and remaining acceptance work.
 
 Routine development and verification remain local on the PC with Codex. GitHub Actions and Codespaces are not part of this workstream unless Raven explicitly changes that instruction.
