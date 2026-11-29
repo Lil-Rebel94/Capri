@@ -35,6 +35,8 @@ See [`docs/DEVICE_EXTENSION_ARCHITECTURE.md`](docs/DEVICE_EXTENSION_ARCHITECTURE
 
 See [`docs/CAPABILITY_DISCOVERY_AND_TOOL_ENGINEERING.md`](docs/CAPABILITY_DISCOVERY_AND_TOOL_ENGINEERING.md) for the device-identification, legitimate access-route discovery, tool generation, testing, approval, and restricted installation pipeline. Missing software support can be engineered; denied authorization and security boundaries cannot be bypassed.
 
+See [`CAPRI_ADDITIVE_CAPABILITY_EXPANSION_2026-10-31.md`](CAPRI_ADDITIVE_CAPABILITY_EXPANSION_2026-10-31.md) for the broader research and capability-development roadmap. It is a planning document, not a claim that the listed capabilities are implemented.
+
 ## Persistent multi-device presence
 
 See [`docs/PRESENCE_NETWORK_ARCHITECTURE.md`](docs/PRESENCE_NETWORK_ARCHITECTURE.md) for the design of a secure Capri Presence Network: unique device pairing, persistent encrypted reconnects, independent simultaneous endpoints, synchronized live UI, and optional distributed task workers. The current code includes a bounded in-memory endpoint registry model and tests; it does **not** yet implement wireless pairing, network sessions, multi-device UI synchronization, a desktop agent, or distributed compute.
