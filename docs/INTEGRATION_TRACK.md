@@ -1,7 +1,7 @@
 # Capri integration track
 
 **Status:** Integrated development candidate; not a release build  
-**Working branch:** `raven/capri-integrated-continuity-2026-11-28`  
+**Working branch:** `raven/capri-release-candidate-2026-11-28`  
 **UI baseline:** `raven/svg-native-home-replacement` at `100ad7c68e422b4175714bcd46d9f0aabcb9b1bd`  
 **Prior continuity baseline:** `raven/integration-2026-11-05` / `raven/persistent-internal-state`
 
