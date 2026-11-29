@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private val localModelRegistry by lazy { CapriLocalModelRegistry(applicationContext.filesDir) }
     private val localModelRuntime by lazy { CapriLocalInferenceRuntime() }
     private val localModelResourcePolicy by lazy { CapriModelResourcePolicy() }
+    private val internalStateStore by lazy { CapriInternalStateStore(applicationContext) }
     private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
     private val voicePackImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-voice-pack-import").apply { isDaemon = true } }
     private val vocalPerformanceExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-vocal-performance").apply { isDaemon = true } }
@@ -1173,6 +1174,7 @@ class MainActivity : Activity() {
         homeScreen.onManageModel = { showModelManagerDialog() }
         homeScreen.onManageConnections = { showConnectionsDialog() }
         homeScreen.onManageVoice = { showVoicePackManagerDialog() }
+        homeScreen.onManageContinuity = { showInternalStateDialog() }
         homeScreen.onVoiceInput = { startVoiceInput() }
         homeScreen.onStatusRequested = { refreshHomeStatus() }
         setContentView(homeScreen)
@@ -2064,6 +2066,8 @@ class MainActivity : Activity() {
             return
         }
 
+        val internalState = runCatching { internalStateStore.recordOwnerMessage(text) }
+            .getOrDefault(CapriInternalStateSnapshot())
         val outgoing = mutableListOf<Pair<String, String>>()
         val explicitMemoryContext = CapriMemoryContext.format(
             readMemories()?.let { notes ->
@@ -2095,7 +2099,7 @@ class MainActivity : Activity() {
                 "During roleplay, stay in character across turns, react naturally, narrate actions and dialogue when useful, and do not reset the scene or turn every reply into an assistant-style explanation. " +
                 "During fictional roleplay only, after a successful in-world hack of a distinct fictional device, append one hidden marker on its own line: [[CAPRI_EVENT:HACKED_DEVICE:device-id]]. Use a short unique fictional device ID. Never emit this marker for real device scans, real device access, attempted or failed hacks, or unverified claims. The app removes the marker from visible chat and updates your fictional wanted profile. " +
                 "Do not claim to have performed actions or accessed information unless actually done." +
-                explicitMemoryContext
+                explicitMemoryContext + "\\n\\n" + CapriInternalStateEngine.promptContext(internalState)
             )
         )
         chatMessages.takeLast(10).forEach { item ->
@@ -2123,6 +2127,13 @@ class MainActivity : Activity() {
         chatStatus.text = "Capri is thinking locally. This request stays on this device."
         modelImportExecutor.execute {
             val result = runCatching { localModelRuntime.generate(boundedOutgoing, 256) }
+            runCatching {
+                internalStateStore.record(
+                    if (result.getOrNull()?.isNotBlank() == true) CapriInternalEventKind.RESPONSE_COMPLETED
+                    else CapriInternalEventKind.RESPONSE_FAILED,
+                    0.35
+                )
+            }
             runOnUiThread {
                 try {
                     if (!isFinishing && !isDestroyed) {
@@ -2463,6 +2474,8 @@ class MainActivity : Activity() {
         }
         // Consume consent only after all local validation and payload creation.
         remoteChatPublicConsent.isChecked = false
+        // Record a compact local signal only; never attach internal state to the remote payload.
+        runCatching { internalStateStore.recordOwnerMessage(text) }
         chatRequestInProgress = true
         chatInput.isEnabled = false
         homeScreen.setAvatarPresence(CapriAvatarPresence.THINKING)
@@ -2507,6 +2520,13 @@ class MainActivity : Activity() {
                 failure = "Could not reach the AI Horde gateway. No automatic fallback was attempted."
             } finally {
                 connection?.disconnect()
+            }
+            runCatching {
+                internalStateStore.record(
+                    if (answer?.isNotBlank() == true) CapriInternalEventKind.RESPONSE_COMPLETED
+                    else CapriInternalEventKind.RESPONSE_FAILED,
+                    0.35
+                )
             }
             runOnUiThread {
                 try {
@@ -3466,6 +3486,49 @@ class MainActivity : Activity() {
                 )
             }
         }
+    }
+
+    private fun showInternalStateDialog() {
+        val state = runCatching { internalStateStore.snapshot() }.getOrElse { error ->
+            AlertDialog.Builder(this)
+                .setTitle("CAPRI CONTINUITY")
+                .setMessage("Saved continuity could not be read. The original encrypted data was preserved.\n\n" +
+                    (error.message ?: "Unknown storage error."))
+                .setPositiveButton("Close", null)
+                .show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("CAPRI CONTINUITY")
+            .setMessage(
+                CapriInternalStateEngine.describe(state) +
+                    "\n\nEncrypted, local-only computational continuity. It is not a transcript or a claim of biological feeling. Remote AI Horde requests never receive this state."
+            )
+            .setPositiveButton("Clear compact memories") { _, _ ->
+                val result = runCatching { internalStateStore.clearMemories() }
+                chatStatus.text = if (result.isSuccess) {
+                    "Capri's compact continuity memories were cleared. Her current state was preserved."
+                } else {
+                    "Capri's memories could not be cleared."
+                }
+            }
+            .setNeutralButton("Reset all state") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Reset Capri's continuity?")
+                    .setMessage("This clears saved continuity signals and compact experience memories. It does not clear chat history or explicit memory notes.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Reset") { _, _ ->
+                        val result = runCatching { internalStateStore.reset() }
+                        chatStatus.text = if (result.isSuccess) {
+                            "Capri's internal continuity state was reset."
+                        } else {
+                            "Capri's internal state could not be reset."
+                        }
+                    }
+                    .show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun showVoicePackManagerDialog(statusOverride: String? = null) {
