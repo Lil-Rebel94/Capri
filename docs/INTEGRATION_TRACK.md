@@ -61,9 +61,8 @@ Earlier PR #8 reported Android unit tests and debug APK assembly passing for its
 
 Run from the repository root on the development PC with JDK 17, Android SDK Platform 35, Build Tools 35.0.0, Gradle 8.9, Python 3.12, and the dependencies in `brain/requirements.txt`:
 
-```sh
-bash scripts/verify-local.sh
-```
+- Windows PowerShell: `./scripts/verify-local.ps1`
+- macOS/Linux/Git Bash: `bash scripts/verify-local.sh`
 
 This runs Android unit tests, assembles the debug APK, then runs the Brain gateway tests. Preserve the local Gradle/Python caches and run one build at a time on older hardware.
 
