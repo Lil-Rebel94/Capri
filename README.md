@@ -47,6 +47,10 @@ See [`docs/PRESENCE_NETWORK_ARCHITECTURE.md`](docs/PRESENCE_NETWORK_ARCHITECTURE
 
 See [`docs/TAKEOVER_CONTROL_ARCHITECTURE.md`](docs/TAKEOVER_CONTROL_ARCHITECTURE.md) for Capri's planned authenticated device-agent control plane. The Kotlin takeover policy now models explicit user-approved, endpoint-authenticated, time-bounded leases and per-action risk checks. This is authorization logic only; remote agents, secure transport, and actual device administration are not yet implemented.
 
+See [`docs/TAKEOVER_ANTHEM_PROTOCOL.md`](docs/TAKEOVER_ANTHEM_PROTOCOL.md) for the proposed event sequence, discovery/access states, microphone permissions, synchronized playback, failure reporting, and acceptance criteria. This is a specification, not a working multi-device control feature.
+
+See [`docs/AUTHENTICATED_DEVICE_ACCESS_AND_AUDIT_ARCHITECTURE.md`](docs/AUTHENTICATED_DEVICE_ACCESS_AND_AUDIT_ARCHITECTURE.md) for the explicit authentication/authorization state model, least-privilege adapter requirements, expiry/revocation checks, and accountable audit requirements. The document does not claim that remote device administration is implemented.
+
 ## Netrunner and security research
 
 See [`docs/NETRUNNER_TOOLKIT.md`](docs/NETRUNNER_TOOLKIT.md) for Capri's security-tool architecture: network visibility, service mapping, vulnerability assessment, protocol inspection, evidence-backed reporting, remediation, and authorized security validation. The initial Kotlin scope-policy model enforces exact host/port/time/test-class scope and requires an explicitly authorized target scope plus per-run confirmation for exploit validation. No scanner or exploit runner is implemented yet.
