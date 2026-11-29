@@ -89,7 +89,7 @@ This remains an early prototype. The Android app includes an HTTPS gateway clien
 
 The Android prototype now includes a **Brain Gateway** chat section. To use it, deploy the gateway described in [brain/README.md](brain/README.md) behind HTTPS, configure the provider credentials on that server, then enter the HTTPS base address and gateway token in Capri. The address can be saved locally; the token is deliberately kept only in app memory and must be re-entered after restarting the app. Capri will reject plain HTTP rather than send a bearer token over an unencrypted connection.
 
-Remote chat uses a session-only conversation history (up to 40 messages), the selected profanity style, and the device's installed Android text-to-speech engine. Before each remote request, the owner must explicitly confirm that the conversation is public and non-sensitive. Saved local notes and device context are not attached. AI Horde requests use the dedicated route, one exact model ID, and a gateway-side owner-approved allowlist; model discovery only lists candidates and does not approve them. Private/local chat is not operational until the on-device llama.cpp runtime and routing are implemented. The app does not yet stream responses or provide encrypted durable conversation history.
+Remote AI Horde chat uses the recent encrypted app-private conversation history (up to 40 messages) and selected style settings. Each request requires fresh owner confirmation that the conversation is public and non-sensitive. Explicit local notes and internal continuity state are never attached to the remote payload. AI Horde requests use the dedicated route, one exact model ID, and a gateway-side owner-approved allowlist; discovery does not approve models. Private chat uses a separate local llama.cpp/GGUF route with no automatic remote fallback. The native runtime and route are integrated, but model import, real local inference, S10 performance, live AI Horde inference, and runtime chat-drawer behavior still require target-device or end-to-end verification.
 
 
 ### USB-connected device access
@@ -98,3 +98,10 @@ While Capri is open, its USB section listens for device attach/detach events, au
 
 
 - `CapriToolManifest` adds a versioned JSON manifest with bounded identifiers/descriptions, explicit capability declarations, SHA-256 artifact identity, network-capability checks, and rejection of privileged/destructive extensions from the generic install path.
+
+
+## Active integration candidate
+
+The current integration candidate is `raven/capri-integrated-continuity-2026-11-28`. It combines the approved SVG home/chat interface, avatar and Relic assets, the hybrid local/AI Horde routes, and encrypted internal continuity across foreground and background local conversations. See [docs/INTEGRATION_TRACK.md](docs/INTEGRATION_TRACK.md) for the branch map, verification status, and remaining acceptance work.
+
+Routine development and verification remain local on the PC with Codex. GitHub Actions and Codespaces are not part of this workstream unless Raven explicitly changes that instruction.
