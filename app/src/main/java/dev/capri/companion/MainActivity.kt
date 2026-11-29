@@ -1401,7 +1401,7 @@ class MainActivity : Activity() {
             "No USB host devices are currently attached. Use a USB-OTG adapter where needed."
         } else {
             devices.joinToString("\n\n") { device ->
-                "${device.displayName()}\\nName: ${device.deviceName}\\nInterfaces: ${device.interfaceSummary}"
+                "${device.displayName()}\nName: ${device.deviceName}\nInterfaces: ${device.interfaceSummary}"
             } + "\n\nThis is inventory only. A device-specific protocol is required to operate it."
         }
     }
@@ -2099,7 +2099,7 @@ class MainActivity : Activity() {
                 "During roleplay, stay in character across turns, react naturally, narrate actions and dialogue when useful, and do not reset the scene or turn every reply into an assistant-style explanation. " +
                 "During fictional roleplay only, after a successful in-world hack of a distinct fictional device, append one hidden marker on its own line: [[CAPRI_EVENT:HACKED_DEVICE:device-id]]. Use a short unique fictional device ID. Never emit this marker for real device scans, real device access, attempted or failed hacks, or unverified claims. The app removes the marker from visible chat and updates your fictional wanted profile. " +
                 "Do not claim to have performed actions or accessed information unless actually done." +
-                explicitMemoryContext + "\\n\\n" + CapriInternalStateEngine.promptContext(internalState)
+                explicitMemoryContext + "\n\n" + CapriInternalStateEngine.promptContext(internalState)
             )
         )
         chatMessages.takeLast(10).forEach { item ->
@@ -3591,7 +3591,7 @@ class MainActivity : Activity() {
                                     text = "Check private vocal engine"
                                     isEnabled = true
                                     vocalEngineStatus.text = result.fold(
-                                        { engine -> (if (engine.readyForAllVocals) "ALL VOCALS READY\\n" else "VOCAL ENGINE NOT READY\\n") + engine.summary() },
+                                        { engine -> (if (engine.readyForAllVocals) "ALL VOCALS READY\n" else "VOCAL ENGINE NOT READY\n") + engine.summary() },
                                         { error -> "Vocal engine check failed: " + (error.message ?: "unknown error") }
                                     )
                                 }
