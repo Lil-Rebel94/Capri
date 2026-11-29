@@ -595,6 +595,14 @@ class MainActivity : Activity() {
             inputType = android.text.InputType.TYPE_CLASS_TEXT
         }
         content.addView(aiHordeModelInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(TextView(this).apply {
+            text = "Model discovery lists candidates only. A model must still be explicitly allowlisted by the gateway owner."
+            textSize = 12f
+        })
+        content.addView(Button(this).apply {
+            text = "Browse available AI Horde models"
+            setOnClickListener { refreshAiHordeModels() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         localModelImportStatus = TextView(this).apply {
             text = "Local GGUF model: no import started."
             textSize = 12f
@@ -2422,6 +2430,83 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun refreshAiHordeModels() {
+        if (chatRequestInProgress) {
+            chatStatus.text = "Wait for Capri's current request to finish."
+            return
+        }
+        val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
+        val token = gatewayTokenInput.text.toString()
+        val uri = runCatching { java.net.URI(CapriGatewayUrl.aiHordeModels(endpoint)) }.getOrNull()
+        if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || token.isBlank()) {
+            chatStatus.text = "Enter a valid HTTPS gateway address and token before browsing models."
+            return
+        }
+        chatStatus.text = "Checking the public AI Horde text-model catalogue. Discovery does not approve a model."
+        Thread {
+            var names: List<String> = emptyList()
+            var error: String? = null
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL(uri.toASCIIString()).openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 15000
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.setRequestProperty("Accept", "application/json")
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) {
+                    error = when (code) {
+                        401 -> "Gateway rejected the token."
+                        503 -> "AI Horde is not selected or configured on this gateway."
+                        else -> "Model catalogue request failed (HTTP $code)."
+                    }
+                } else {
+                    val models = JSONObject(body).optJSONArray("models")
+                    if (models == null) {
+                        error = "Gateway returned an invalid model catalogue."
+                    } else {
+                        names = (0 until models.length()).mapNotNull { index ->
+                            models.optJSONObject(index)?.optString("name")?.trim()
+                                ?.takeIf { it.isNotEmpty() && it.length <= 200 }
+                        }.distinct().take(150)
+                    }
+                }
+            } catch (_: Exception) {
+                error = "Could not retrieve the AI Horde model catalogue."
+            } finally {
+                connection?.disconnect()
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (error != null) {
+                    chatStatus.text = error
+                } else if (names.isEmpty()) {
+                    chatStatus.text = "No text models were returned by AI Horde."
+                } else {
+                    chatStatus.text = "Choose a model to copy its exact ID. This does not approve it; the gateway allowlist remains authoritative."
+                    val adapter = android.widget.ArrayAdapter(
+                        this,
+                        android.R.layout.simple_list_item_1,
+                        names
+                    )
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Available AI Horde text models")
+                        .setAdapter(adapter) { dialog, which ->
+                            aiHordeModelInput.setText(names[which])
+                            chatStatus.text = "Model ID selected locally. It must still be owner-approved in the gateway allowlist."
+                            dialog.dismiss()
+                        }
+                        .setNegativeButton("Close", null)
+                        .show()
+                }
+            }
+        }.start()
     }
 
     private fun sendChatMessage() {
