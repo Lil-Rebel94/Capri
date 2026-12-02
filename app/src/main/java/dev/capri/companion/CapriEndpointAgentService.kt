@@ -68,6 +68,9 @@ class CapriEndpointAgentService : Service() {
             }
         }
 
+        fun dispatchRemoteRequest(peerId: String, request: CapriEndpointRemoteRequest): CapriEndpointRemoteResult =
+            capabilityDispatcher.dispatch(peerId, request)
+
         fun activeGrants(): List<CapriPairedDeviceGrant> = pairingCore.activeGrants()
 
         fun isPeerAuthorized(grantId: String, peerId: String, capability: String): Boolean =
@@ -89,6 +92,9 @@ class CapriEndpointAgentService : Service() {
                 }
             }
         )
+    }
+    private val capabilityDispatcher by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        CapriEndpointCapabilityDispatcher(pairingCore, ::buildSnapshot)
     }
     private val deviceIdentity by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         CapriAndroidDeviceIdentity()
