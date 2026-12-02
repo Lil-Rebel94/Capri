@@ -3742,31 +3742,68 @@ class MainActivity : Activity() {
             endpointPairingStatus.text = "Connect the local endpoint agent first."
             return
         }
-        val result = runCatching {
+        val parsed = runCatching {
             val response = JSONObject(endpointPairingPayloadInput.text.toString())
             require(response.getString("type") == "capri-pairing-response-v1")
+            val challengeId = response.getString("challengeId")
+            val nonce = response.getString("nonce")
+            val peerId = response.getString("peerId")
+            val publicKeyBase64 = response.getString("publicKey")
+            val publicKey = java.util.Base64.getDecoder().decode(publicKeyBase64)
             val capabilitiesJson = response.getJSONArray("capabilities")
             val capabilities = buildSet {
                 for (index in 0 until capabilitiesJson.length()) add(capabilitiesJson.getString(index))
             }
-            client.completePairing(
-                response.getString("challengeId"),
-                response.getString("nonce"),
-                response.getString("peerId"),
-                response.getString("publicKey"),
-                capabilities,
-                java.util.Base64.getDecoder().decode(response.getString("proof"))
-            ) ?: error("The endpoint agent is not connected.")
-        }
-        result.onSuccess { pairing ->
-            endpointPairingStatus.text = if (pairing.status == CapriPairingStatus.PAIRED) {
-                "Device paired. Granted: ${pairing.grant?.capabilities?.sorted()?.joinToString(", ")}"
-            } else {
-                "Pairing rejected: ${pairing.status}"
+            val proof = java.util.Base64.getDecoder().decode(response.getString("proof"))
+            require(peerId == CapriPairingProof.peerIdForPublicKey(publicKey)) {
+                "The peer ID does not match the supplied public key."
             }
-            refreshEndpointGrants()
-        }.onFailure { error ->
-            endpointPairingStatus.text = "Pairing response could not be processed: ${error.message ?: error.javaClass.simpleName}"
+            require(CapriPairingProof.verify(publicKey, peerId, nonce, capabilities, proof)) {
+                "The peer's pairing signature is invalid."
+            }
+            arrayOf(challengeId, nonce, peerId, publicKeyBase64, capabilities, proof)
+        }
+        parsed.onFailure { error ->
+            endpointPairingStatus.text = "Pairing response could not be verified: ${error.message ?: error.javaClass.simpleName}"
+        }.onSuccess { values ->
+            @Suppress("UNCHECKED_CAST")
+            val capabilities = values[4] as Set<String>
+            val challengeId = values[0] as String
+            val nonce = values[1] as String
+            val peerId = values[2] as String
+            val publicKeyBase64 = values[3] as String
+            val proof = values[5] as ByteArray
+            val fingerprint = peerId.removePrefix("sha256:")
+            val requested = capabilities.sorted().joinToString("\n") { "• $it" }
+            AlertDialog.Builder(this)
+                .setTitle("Approve paired device?")
+                .setMessage(
+                    "Peer fingerprint:\n$fingerprint\n\nRequested capabilities:\n$requested\n\nThe grant expires after 24 hours. You can revoke this device later."
+                )
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Approve pairing") { _, _ ->
+                    val result = runCatching {
+                        client.completePairing(
+                            challengeId,
+                            nonce,
+                            peerId,
+                            publicKeyBase64,
+                            capabilities,
+                            proof
+                        ) ?: error("The endpoint agent is unavailable.")
+                    }
+                    result.onSuccess { pairing ->
+                        endpointPairingStatus.text = if (pairing.status == CapriPairingStatus.PAIRED) {
+                            "Device paired. Granted: ${pairing.grant?.capabilities?.sorted()?.joinToString(", ")}"
+                        } else {
+                            "Pairing rejected: ${pairing.status}"
+                        }
+                        refreshEndpointGrants()
+                    }.onFailure { error ->
+                        endpointPairingStatus.text = "Pairing could not be completed: ${error.message ?: error.javaClass.simpleName}"
+                    }
+                }
+                .show()
         }
     }
 
