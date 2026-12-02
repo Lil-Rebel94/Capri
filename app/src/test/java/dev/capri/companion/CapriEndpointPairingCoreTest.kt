@@ -9,7 +9,7 @@ class CapriEndpointPairingCoreTest {
     }
 
     private val validProof: (String, String, ByteArray) -> Boolean =
-        { peer, nonce, proof -> proof.contentEquals("$peer:$nonce".toByteArray()) }
+        { peer, nonce, capabilities, proof -> proof.contentEquals("$peer:$nonce:${capabilities.sorted().joinToString(",")}".toByteArray()) }
 
     @Test fun pairsPeerWithOnlyRecognizedRequestedCapabilities() {
         val clock = MutableClock()
@@ -22,7 +22,7 @@ class CapriEndpointPairingCoreTest {
         )
         val result = core.completePairing(
             challenge.challengeId, challenge.nonce, peer, requested,
-            "$peer:${challenge.nonce}".toByteArray(), validProof
+            "$peer:${challenge.nonce}:${requested.sorted().joinToString(",")}".toByteArray(), validProof
         )
         assertEquals(CapriPairingStatus.PAIRED, result.status)
         val grant = result.grant!!
@@ -60,7 +60,7 @@ class CapriEndpointPairingCoreTest {
         val failed = core.completePairing(
             challenge.challengeId, challenge.nonce, peer,
             setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO),
-            byteArrayOf(1), { _, _, _ -> false }
+            byteArrayOf(1), { _, _, _, _ -> false }
         )
         assertEquals(CapriPairingStatus.INVALID_PROOF, failed.status)
         assertEquals(
@@ -68,7 +68,7 @@ class CapriEndpointPairingCoreTest {
             core.completePairing(
                 challenge.challengeId, challenge.nonce, peer,
                 setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO),
-                "$peer:${challenge.nonce}".toByteArray(), validProof
+                "$peer:${challenge.nonce}:${setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO).sorted().joinToString(",")}".toByteArray(), validProof
             ).status
         )
         assertEquals(0, core.activeGrantCount())
@@ -84,11 +84,11 @@ class CapriEndpointPairingCoreTest {
         val expiredChallenge = core.createChallenge()
         clock.now += 1_000
         assertEquals(
-            CapriPairingStatus.INVALID_CHALLENGE,
+            CapriPairingStatus.EXPIRED,
             core.completePairing(
                 expiredChallenge.challengeId, expiredChallenge.nonce, "android-peer-0004",
                 setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO),
-                byteArrayOf(1), { _, _, _ -> true }
+                byteArrayOf(1), { _, _, _, _ -> true }
             ).status
         )
 
@@ -97,7 +97,7 @@ class CapriEndpointPairingCoreTest {
         val paired = core.completePairing(
             liveChallenge.challengeId, liveChallenge.nonce, peer,
             setOf(CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS),
-            "$peer:${liveChallenge.nonce}".toByteArray(), validProof
+            "$peer:${liveChallenge.nonce}:${setOf(CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS).sorted().joinToString(",")}".toByteArray(), validProof
         ).grant!!
         clock.now += 2_000
         assertFalse(core.isAuthorized(paired.grantId, peer, CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS))
@@ -111,7 +111,7 @@ class CapriEndpointPairingCoreTest {
             return core.completePairing(
                 challenge.challengeId, challenge.nonce, peer,
                 setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO),
-                "$peer:${challenge.nonce}".toByteArray(), validProof
+                "$peer:${challenge.nonce}:${setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO).sorted().joinToString(",")}".toByteArray(), validProof
             ).grant!!
         }
         val first = pair("android-peer-0006")
@@ -128,7 +128,7 @@ class CapriEndpointPairingCoreTest {
         val peer = "android-peer-0008"
         val result = core.completePairing(
             challenge.challengeId, challenge.nonce, peer, setOf("device.shell.execute"),
-            "$peer:${challenge.nonce}".toByteArray(), validProof
+            "$peer:${challenge.nonce}:device.shell.execute".toByteArray(), validProof
         )
         assertEquals(CapriPairingStatus.NO_VALID_CAPABILITIES, result.status)
         assertEquals(0, core.activeGrantCount())
