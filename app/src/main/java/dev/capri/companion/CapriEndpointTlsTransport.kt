@@ -10,8 +10,11 @@ import java.security.Principal
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLServerSocket
@@ -47,7 +50,14 @@ class CapriEndpointTlsTransport(
         socket.bind(InetSocketAddress(port), SERVER_BACKLOG)
         serverSocket = socket
         acceptExecutor = Executors.newSingleThreadExecutor()
-        connectionExecutor = Executors.newFixedThreadPool(MAX_CONCURRENT_CONNECTIONS)
+        connectionExecutor = ThreadPoolExecutor(
+            CORE_CONNECTION_THREADS,
+            MAX_CONCURRENT_CONNECTIONS,
+            CONNECTION_THREAD_IDLE_SECONDS,
+            TimeUnit.SECONDS,
+            ArrayBlockingQueue(MAX_QUEUED_CONNECTIONS),
+            ThreadPoolExecutor.AbortPolicy()
+        )
         acceptExecutor?.execute { acceptLoop(socket) }
         return socket.localPort
     }
@@ -253,7 +263,10 @@ class CapriEndpointTlsTransport(
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val SERVER_BACKLOG = 16
+        private const val CORE_CONNECTION_THREADS = 2
         private const val MAX_CONCURRENT_CONNECTIONS = 4
+        private const val MAX_QUEUED_CONNECTIONS = 8
+        private const val CONNECTION_THREAD_IDLE_SECONDS = 30L
         private const val CONNECT_TIMEOUT_MILLIS = 4_000
         private const val SOCKET_TIMEOUT_MILLIS = 6_000
         private val PEER_ID_PATTERN = Regex("sha256:[A-F0-9]{64}")
