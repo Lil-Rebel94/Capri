@@ -90,7 +90,11 @@ class CapriEndpointTlsTransport(
             }
             val response = ByteArray(responseLength)
             input.readFully(response)
-            return CapriEndpointRemoteProtocol.decodeResult(response)
+            val decoded = CapriEndpointRemoteProtocol.decodeResult(response)
+            require(decoded.requestId == request.requestId) {
+                "Remote response does not match the active request."
+            }
+            return decoded
         }
     }
 
