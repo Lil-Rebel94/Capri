@@ -78,8 +78,11 @@ class CapriEndpointAgentService : Service() {
             val listeningPort = transport.startServer(port)
             endpointTransport = transport
             remoteTransportPort = listeningPort
-            nsdAdvertisement = CapriNsdAdvertisement(applicationContext) { }
-            nsdAdvertisement?.register(deviceIdentity.publicIdentity().peerId, listeningPort)
+            runCatching {
+                CapriNsdAdvertisement(applicationContext) { }.also {
+                    it.register(deviceIdentity.publicIdentity().peerId, listeningPort)
+                }
+            }.onSuccess { nsdAdvertisement = it }
             listeningPort
         }
 
