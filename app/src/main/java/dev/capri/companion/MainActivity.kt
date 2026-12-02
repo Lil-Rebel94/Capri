@@ -32,6 +32,7 @@ import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.ByteArrayOutputStream
@@ -133,6 +134,12 @@ class MainActivity : Activity() {
     private lateinit var endpointRevokePeerInput: EditText
     private lateinit var endpointPairingPayloadInput: EditText
     private lateinit var endpointPairingStatus: TextView
+    private lateinit var endpointTransportStatus: TextView
+    private lateinit var endpointRemoteHostInput: EditText
+    private lateinit var endpointRemotePortInput: EditText
+    private lateinit var endpointRemotePeerInput: EditText
+    private lateinit var endpointRemoteCapabilityInput: EditText
+    private val endpointNetworkExecutor = Executors.newSingleThreadExecutor()
     private var endpointAgentClient: CapriEndpointAgentClient? = null
     private var bleDiscovery: CapriBleDiscovery? = null
     private lateinit var bleStatus: TextView
@@ -1087,7 +1094,7 @@ class MainActivity : Activity() {
             setPadding(0, padding, 0, padding / 2)
         })
         content.addView(TextView(this).apply {
-            text = "Inspect this Android endpoint, exchange signed pairing invitations between Capri devices, review capability grants, and revoke paired peers. Encrypted cross-device transport is still under development."
+            text = "Inspect this endpoint, pair devices with signed identities, manage capability grants, and exchange read-only data over mutual TLS."
             textSize = 14f
         })
         endpointAgentStatus = TextView(this).apply {
@@ -1148,6 +1155,50 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "Accept signed pairing response"
             setOnClickListener { acceptEndpointPairingResponse() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        content.addView(TextView(this).apply {
+            text = "MUTUAL-TLS ENDPOINT LINK"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        endpointTransportStatus = TextView(this).apply {
+            text = "Secure endpoint listener is stopped."; textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(endpointTransportStatus)
+        content.addView(Button(this).apply {
+            text = "Start secure endpoint listener"
+            setOnClickListener { startEndpointTransport() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Stop secure endpoint listener"
+            setOnClickListener { stopEndpointTransport() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        endpointRemoteHostInput = EditText(this).apply {
+            hint = "Paired Capri device IP address or hostname"
+            singleLine = true
+        }
+        content.addView(endpointRemoteHostInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        endpointRemotePortInput = EditText(this).apply {
+            hint = "Secure listener port"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            singleLine = true
+        }
+        content.addView(endpointRemotePortInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        endpointRemotePeerInput = EditText(this).apply {
+            hint = "Expected SHA-256 peer ID (sha256:...)"
+            singleLine = true
+        }
+        content.addView(endpointRemotePeerInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        endpointRemoteCapabilityInput = EditText(this).apply {
+            hint = "Capability (default: device.info.read)"
+            setText(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
+            singleLine = true
+        }
+        content.addView(endpointRemoteCapabilityInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Query paired remote endpoint"
+            setOnClickListener { queryRemoteEndpoint() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         content.addView(TextView(this).apply {
