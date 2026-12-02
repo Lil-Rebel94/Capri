@@ -8,7 +8,7 @@ class CapriEndpointPairingCoreTest {
         fun read(): Long = now
     }
 
-    private val validProof: (String, String, ByteArray) -> Boolean =
+    private val validProof: (String, String, Set<String>, ByteArray) -> Boolean =
         { peer, nonce, capabilities, proof -> proof.contentEquals("$peer:$nonce:${capabilities.sorted().joinToString(",")}".toByteArray()) }
 
     @Test fun pairsPeerWithOnlyRecognizedRequestedCapabilities() {
@@ -36,7 +36,7 @@ class CapriEndpointPairingCoreTest {
         val core = CapriEndpointPairingCore()
         val challenge = core.createChallenge()
         val peer = "android-peer-0002"
-        val proof = "$peer:${challenge.nonce}".toByteArray()
+        val proof = "$peer:${challenge.nonce}:${setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO).sorted().joinToString(",")}".toByteArray()
         assertEquals(
             CapriPairingStatus.PAIRED,
             core.completePairing(
