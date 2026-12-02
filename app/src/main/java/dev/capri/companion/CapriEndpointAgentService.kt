@@ -21,6 +21,8 @@ class CapriEndpointAgentService : Service() {
     inner class EndpointBinder : Binder() {
         fun snapshot(): CapriEndpointSnapshot = buildSnapshot()
 
+        fun auditEvents(limit: Int = 50): List<CapriEndpointAuditEvent> = auditTrail.snapshot(limit)
+
         fun publicIdentity(): CapriDevicePublicIdentity = deviceIdentity.publicIdentity()
 
         fun signPairingRequest(
@@ -125,8 +127,9 @@ class CapriEndpointAgentService : Service() {
             }
         )
     }
+    private val auditTrail by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { CapriEndpointAuditTrail() }
     private val capabilityDispatcher by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        CapriEndpointCapabilityDispatcher(pairingCore, ::buildSnapshot)
+        CapriEndpointCapabilityDispatcher(pairingCore, ::buildSnapshot, auditTrail)
     }
     private val deviceIdentity by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         CapriAndroidDeviceIdentity()
