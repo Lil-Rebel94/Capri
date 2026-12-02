@@ -190,6 +190,46 @@ class CapriEndpointPairingCoreTest {
         }
     }
 
+    @Test fun expiredPersistedGrantsArePrunedOnStartup() {
+        class MemoryStore : CapriCapabilityGrantStore {
+            var saved: List<CapriCapabilityGrant> = listOf(
+                CapriCapabilityGrant(
+                    "expired-grant", "android-peer-0013",
+                    setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO),
+                    1_000L, 2_000L
+                )
+            )
+            override fun load() = saved
+            override fun save(grants: List<CapriCapabilityGrant>) { saved = grants.toList() }
+        }
+        val clock = MutableClock(2_000L)
+        val store = MemoryStore()
+        val core = CapriEndpointPairingCore(clock = clock::read, grantStore = store)
+        assertEquals(0, core.activeGrantCount())
+        assertTrue(store.saved.isEmpty())
+    }
+
+    @Test fun revocationIsPersistedBeforeGrantIsRemoved() {
+        class MemoryStore : CapriCapabilityGrantStore {
+            var saved: List<CapriCapabilityGrant> = emptyList()
+            override fun load() = saved
+            override fun save(grants: List<CapriCapabilityGrant>) { saved = grants.toList() }
+        }
+        val store = MemoryStore()
+        val core = CapriEndpointPairingCore(grantStore = store)
+        val challenge = core.createChallenge()
+        val peer = "android-peer-0014"
+        val requested = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
+        val grant = core.completePairing(
+            challenge.challengeId, challenge.nonce, peer, requested,
+            proof(peer, challenge.nonce, requested), validProof
+        ).grant!!
+        assertEquals(1, store.saved.size)
+        assertTrue(core.revokeGrant(grant.grantId))
+        assertTrue(store.saved.isEmpty())
+        assertFalse(core.isAuthorized(grant.grantId, peer, CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO))
+    }
+
     @Test fun pairingTranscriptIsStableAndCapabilityOrderIndependent() {
         val first = CapriEndpointPairingCore.pairingTranscript(
             "android-peer-0009", "nonce-value",
