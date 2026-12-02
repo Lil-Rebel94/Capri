@@ -1,67 +1,66 @@
-# Capri Netrunner Toolkit: architecture and security assessment
+# Capri Netrunner Toolkit: capability roadmap
 
-## Purpose
+## Vision
 
-Capri's netrunner capability is a first-class security-research and device-assessment subsystem. It should help the owner understand their network, enumerate services, identify misconfigurations, assess defenses against explicitly authorized targets, and produce useful remediation guidance.
+Capri's netrunner subsystem should give her a deep understanding of networks, connected devices, exposed services, protocols, and security posture. It should help her map environments, assess systems within an explicitly authorized scope, validate defenses in controlled environments, and turn findings into useful tools and remediation.
 
-This is not a promise of universal access. A device can be owned by the user and still enforce authentication, encryption, firmware restrictions, OS permissions, or a separate administrator boundary. The toolkit must report those boundaries accurately.
+The goal is practical technical capability: discover, understand, test, explain, integrate, and improve.
 
 ## Capability families
 
-1. **Network visibility** — local interface inventory, route/DNS context, ARP/neighbor observations where the OS exposes them, mDNS/SSDP discovery, and user-scoped host discovery.
-2. **Service mapping** — bounded TCP connect checks, service/banner identification, TLS certificate and protocol inspection, HTTP security-header checks, and device fingerprint confidence.
-3. **Security assessment** — configuration checks, known-vulnerability correlation from maintained advisories, dependency/version review, weak configuration detection, and prioritized remediation.
-4. **Protocol workbench** — parse and inspect supported USB, Bluetooth, Wi-Fi, and application protocols; build adapters only for documented or legitimately testable interfaces.
-5. **Network boundary probing** — send bounded, explicitly scoped test traffic to an owner-designated device or service within the approved scope to determine which connections are accepted, rejected, filtered, or authenticated. Record the exact request and response. A probe may test a documented vulnerability only within the approved assessment scope; it must not hide itself, evade detection, or turn a denial into an instruction to bypass controls.
-6. **Adversarial validation** — verify whether deliberately vulnerable services and intentionally denied test accounts/ports resist expected classes of access attempts. Use synthetic credentials and disposable data. Prefer purpose-built vulnerable VMs, containers, emulators, or isolated devices.
-7. **Evidence and reporting** — record exact target, scope, timestamps, tool/version, request type, observed result, confidence, and reproducible safe evidence. Distinguish confirmed findings from hypotheses.
-8. **Remediation** — recommend configuration changes, patching, segmentation, key rotation, stronger authentication, and retesting.
+1. **Network visibility** — local interface inventory, route and DNS context, ARP/neighbor observations where exposed, mDNS/SSDP discovery, and scoped host discovery.
+2. **Service mapping** — bounded TCP checks, service identification, TLS certificate and protocol inspection, HTTP security-header checks, and device-fingerprint confidence.
+3. **Security assessment** — configuration checks, advisory correlation, dependency/version review, weak-configuration detection, and prioritized remediation.
+4. **Protocol workbench** — inspect and parse supported USB, Bluetooth, Wi-Fi, and application protocols; build adapters for documented and authorized test interfaces.
+5. **Network boundary analysis** — assess how designated devices and services respond to explicitly scoped connection tests; record targets, requests, responses, timing, and confidence.
+6. **Controlled security validation** — validate defensive behavior using purpose-built vulnerable services, synthetic accounts, disposable data, emulators, containers, and isolated lab devices.
+7. **Evidence and reporting** — record target, scope, timestamps, tool/version, test class, observed result, confidence, and reproducible evidence.
+8. **Remediation and retesting** — recommend patching, configuration changes, segmentation, key rotation, stronger authentication, and follow-up validation.
 
-## Scope and authorization model
+## Assessment scope model
 
-Every active assessment must have a scope record created by the owner. It contains exact hostnames/IPs, allowed ports, permitted test classes, start/end time, and the actions explicitly authorized for that assessment. The current policy accepts exact hosts only; CIDR expansion is not implemented. Wildcard Internet-wide targets are not valid scopes. DNS results must be checked against scope before a connection is attempted. Redirects and discovered secondary hosts do not silently expand scope.
+Each active assessment has an owner-created scope record containing exact hosts/IPs, allowed ports, permitted test classes, start/end time, and approved actions. The current policy accepts exact hosts only; CIDR expansion is not implemented. Wildcard Internet-wide targets are not supported. DNS results must be checked against scope before a connection is attempted. Redirects and newly discovered hosts do not automatically expand scope.
 
-- Passive observation can be enabled independently.
-- Active service checks require an unexpired scope and exact target match.
-- Network boundary probes and exploit validation require an explicitly authorized scope, exact target/port, synthetic test data, and explicit per-run confirmation. The first probe implementation is limited to bounded connection checks and protocol observations.
-- Tests must stop on scope expiry, target mismatch, unexpected redirect, rate-limit signal, service instability, or owner cancellation.
-- No credential theft, persistence, stealth/evasion, destructive payloads, indiscriminate password guessing, data exfiltration, or propagation to adjacent hosts.
-- Do not bypass OS permission prompts, encryption, or target authentication. A failed authorization check is a finding to document, not a cue to evade it.
+The initial execution layer should validate target, port, test class, expiry, and authorization before any adapter receives a target. A trusted worker should repeat these checks at execution time. Tests should stop on scope expiry, target mismatch, unexpected redirects, rate-limit signals, service instability, or owner cancellation.
 
-The first implementation should enforce scope locally before any network adapter receives a target. The eventual execution service must repeat the check server-side/in the trusted worker; UI-only checks are insufficient.
+## Suggested integration ecosystem
 
-## Suggested toolchain (select components only when needed)
-
-- Discovery/inspection: Android NSD and platform network APIs; desktop-side Nmap for authorized host/service inventory; Wireshark/tshark for packet analysis where capture permissions and interfaces allow.
-- Web checks: OWASP ZAP baseline/passive checks; explicit target allowlists and no active attack mode by default.
-- Vulnerability intelligence: NVD/CVE feeds and vendor advisories, with version-confidence caveats.
-- Validation targets: OWASP Juice Shop, WebGoat, intentionally vulnerable VMs, local containers, and synthetic services.
-- Protocol development: official vendor SDKs, standards, and open-source implementations with license review.
+- **Discovery and inspection:** Android NSD and platform network APIs; desktop-side Nmap for authorized inventory; Wireshark/tshark for packet analysis where capture permissions and interfaces allow.
+- **Web assessment:** OWASP ZAP passive/baseline capabilities with explicit target allowlists.
+- **Vulnerability intelligence:** NVD/CVE feeds and vendor advisories, with version-confidence caveats.
+- **Validation targets:** OWASP Juice Shop, WebGoat, intentionally vulnerable VMs, local containers, and synthetic services.
+- **Protocol development:** official vendor SDKs, standards, and open-source implementations with license review.
 
 These are integration candidates, not dependencies currently installed in Capri. Android cannot capture arbitrary traffic or perform every desktop-grade scan without platform permissions, suitable hardware, or a companion worker.
 
 ## Execution architecture
 
-1. Owner creates a time-bounded assessment scope.
-2. Discovery proposes targets; it cannot add them to scope.
-3. A policy gate validates target, port, test class, expiry, and authorization scope.
+1. Owner defines the assessment scope and permitted test classes.
+2. Discovery proposes candidate targets for owner review.
+3. The policy gate validates the target, port, test class, expiry, and authorization.
 4. A bounded worker runs the selected check with timeouts, rate limits, and resource ceilings.
 5. Results are normalized into evidence-backed findings.
-6. Owner reviews high-impact actions; remediation is separate from assessment.
-7. Audit log records the scope, tool versions, actions, and results. Revocation/cancellation stops queued work.
+6. The owner reviews proposed remediation separately from assessment.
+7. The audit record stores scope, tool versions, actions, and results.
+8. Cancellation and revocation stop queued work and invalidate the active scope.
 
-## Initial roadmap
+## Development roadmap
 
 - [x] Define capability families and test-scope requirements.
 - [x] Add a pure Kotlin scope-policy model and unit tests.
-- [x] Add bounded Android NSD/mDNS service-advertisement discovery (UI integration and on-device validation remain); [ ] add scoped host/service checks and remaining discovery adapters.
-- [x] Add a scoped network-boundary-probe authorization class; actual probe execution beyond the existing single TCP check remains future work.
+- [x] Add bounded Android NSD/mDNS service-advertisement discovery (UI integration and on-device validation remain).
+- [x] Add a scoped network-boundary-probe authorization class.
+- [ ] Add scoped host/service checks and remaining discovery adapters.
 - [ ] Add evidence/finding storage and report UI.
-- [ ] Add passive web assessment integration.
-- [ ] Add an scoped validation worker for explicitly scoped validation.
-- [ ] Add desktop companion for capabilities unavailable to Android.
-- [ ] Add tool manifest, sandboxing, signed updates, and audit export.
+- [ ] Add passive web-assessment integration.
+- [ ] Add an explicitly scoped validation worker.
+- [ ] Add a desktop companion for capabilities unavailable to Android.
+- [ ] Add tool manifests, sandboxing, signed updates, and audit export.
 
 ## Current implementation status
 
-The first code increment only models and tests target-scope authorization. It does not perform broad network scans, exploit services, bypass access controls, capture arbitrary traffic, or execute external tools. The existing single TCP probe and the new scoped boundary-probe policy are separate: policy approval does not itself implement a probe runner. Those require later adapters, permissions, and the required execution controls.
+The first code increment models and tests target-scope authorization. It does not provide broad network scanning, arbitrary traffic capture, or a general security-validation worker. The existing single TCP probe and the scoped boundary-probe policy are separate: policy approval does not itself implement a probe runner. These capabilities require later adapters, platform permissions, and execution components.
+
+## Capability reporting
+
+Capri should label each feature as specified, designed, implemented, tested, device-tested, or operational. Report exact evidence and limitations. Never present a policy model, prototype, or planned integration as a working netrunner capability.
