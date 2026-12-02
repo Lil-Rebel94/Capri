@@ -38,9 +38,11 @@ data class CapriNetrunnerReport(
 
 class CapriNetrunnerAgent(
     private val probe: CapriServiceProbe = CapriServiceProbe(),
-    private val checkPort: (CapriAssessmentScope, String, Int, Long) -> CapriPortProbeResult =
-        { scope, host, port, now -> probe.checkTcpPort(scope, host, port, now) },
-    private val sessionLifecycle: CapriSessionLifecycle = CapriSessionLifecycle()
+    private val sessionLifecycle: CapriSessionLifecycle = CapriSessionLifecycle(),
+    private val checkPort: (CapriAssessmentScope, String, Int, Long, String) -> CapriPortProbeResult =
+        { scope, host, port, now, sessionId ->
+            probe.checkTcpPort(scope, host, port, now, sessionLifecycle, sessionId)
+        }
 ) {
     fun run(request: CapriNetrunnerRequest, nowEpochMillis: Long): CapriNetrunnerReport {
         require(request.ownerConfirmed) {
@@ -80,7 +82,7 @@ class CapriNetrunnerAgent(
         val session = sessionLifecycle.open(nowEpochMillis = nowEpochMillis)
         try {
             val results = request.ports.sorted().map { port ->
-                checkPort(scope, host, port, nowEpochMillis)
+                checkPort(scope, host, port, nowEpochMillis, session.sessionId)
             }
             val open = results.count { it.state == CapriPortState.OPEN }
             val summary = "Checked ${results.size} owner-listed TCP ports; $open accepted a TCP connection."
