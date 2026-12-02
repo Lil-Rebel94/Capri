@@ -33,7 +33,8 @@ enum class CapriPairingStatus {
     EXPIRED,
     INVALID_PEER,
     INVALID_PROOF,
-    NO_VALID_CAPABILITIES
+    NO_VALID_CAPABILITIES,
+    INVALID_REQUEST
 }
 
 data class CapriPairingResult(
@@ -67,6 +68,9 @@ class CapriEndpointPairingCore(
         val id = randomToken()
         val nonce = randomToken()
         val expiry = now + challengeLifetimeMillis
+        if (pending.size >= MAX_PENDING_CHALLENGES) {
+            pending.keys.firstOrNull()?.let(pending::remove)
+        }
         pending[id] = PendingChallenge(nonce, expiry)
         return CapriPairingChallenge(id, nonce, expiry)
     }
@@ -97,6 +101,10 @@ class CapriEndpointPairingCore(
             )
         ) {
             return CapriPairingResult(CapriPairingStatus.INVALID_CHALLENGE)
+        }
+        if (requestedCapabilities.size > MAX_REQUESTED_CAPABILITIES ||
+            requestedCapabilities.any { it.isBlank() || it.length > MAX_CAPABILITY_ID_LENGTH }) {
+            return CapriPairingResult(CapriPairingStatus.INVALID_REQUEST)
         }
         if (!peerId.matches(Regex("[A-Za-z0-9._:-]{8,160}"))) {
             return CapriPairingResult(CapriPairingStatus.INVALID_PEER)
@@ -171,5 +179,8 @@ class CapriEndpointPairingCore(
         const val DEFAULT_CHALLENGE_LIFETIME_MILLIS = 120_000L
         const val DEFAULT_GRANT_LIFETIME_MILLIS = 86_400_000L
         private const val MAX_LIFETIME_MILLIS = 31_536_000_000L
+        private const val MAX_PENDING_CHALLENGES = 64
+        private const val MAX_REQUESTED_CAPABILITIES = 32
+        private const val MAX_CAPABILITY_ID_LENGTH = 96
     }
 }
