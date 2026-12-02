@@ -27,8 +27,6 @@ class CapriEndpointAgentService : Service() {
             requestedCapabilities: Set<String>
         ): ByteArray = deviceIdentity.signPairingRequest(peerId, nonce, requestedCapabilities)
 
-        fun createPairingChallenge(): CapriPairingChallenge = pairingCore.createChallenge()
-
         fun createAuthenticatedPairingChallenge(): CapriAuthenticatedPairingChallenge {
             val challenge = pairingCore.createChallenge()
             val identity = deviceIdentity.publicIdentity()
