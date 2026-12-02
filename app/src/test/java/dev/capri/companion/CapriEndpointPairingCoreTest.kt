@@ -101,7 +101,7 @@ class CapriEndpointPairingCoreTest {
 
     @Test fun supportsGrantAndPeerRevocation() {
         val core = CapriEndpointPairingCore()
-        fun pair(peer: String): CapriCapabilityGrant {
+        fun pair(peer: String): CapriPairedDeviceGrant {
             val challenge = core.createChallenge()
             val requested = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
             return core.completePairing(
@@ -144,10 +144,10 @@ class CapriEndpointPairingCoreTest {
     }
 
     @Test fun restoresPersistedGrantsWhenCoreIsRecreated() {
-        class MemoryStore : CapriCapabilityGrantStore {
-            var saved: List<CapriCapabilityGrant> = emptyList()
+        class MemoryStore : CapriEndpointGrantPersistence {
+            var saved: List<CapriPairedDeviceGrant> = emptyList()
             override fun load() = saved
-            override fun save(grants: List<CapriCapabilityGrant>) { saved = grants.toList() }
+            override fun save(grants: List<CapriPairedDeviceGrant>) { saved = grants.toList() }
         }
         val store = MemoryStore()
         val firstCore = CapriEndpointPairingCore(grantStore = store)
@@ -166,9 +166,9 @@ class CapriEndpointPairingCoreTest {
     }
 
     @Test fun failedGrantPersistenceDoesNotCreateAnInMemoryGrant() {
-        val failingStore = object : CapriCapabilityGrantStore {
-            override fun load() = emptyList<CapriCapabilityGrant>()
-            override fun save(grants: List<CapriCapabilityGrant>) {
+        val failingStore = object : CapriEndpointGrantPersistence {
+            override fun load() = emptyList<CapriPairedDeviceGrant>()
+            override fun save(grants: List<CapriPairedDeviceGrant>) {
                 throw IllegalStateException("simulated storage failure")
             }
         }
@@ -191,16 +191,16 @@ class CapriEndpointPairingCoreTest {
     }
 
     @Test fun expiredPersistedGrantsArePrunedOnStartup() {
-        class MemoryStore : CapriCapabilityGrantStore {
-            var saved: List<CapriCapabilityGrant> = listOf(
-                CapriCapabilityGrant(
+        class MemoryStore : CapriEndpointGrantPersistence {
+            var saved: List<CapriPairedDeviceGrant> = listOf(
+                CapriPairedDeviceGrant(
                     "expired-grant", "android-peer-0013",
                     setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO),
                     1_000L, 2_000L
                 )
             )
             override fun load() = saved
-            override fun save(grants: List<CapriCapabilityGrant>) { saved = grants.toList() }
+            override fun save(grants: List<CapriPairedDeviceGrant>) { saved = grants.toList() }
         }
         val clock = MutableClock(2_000L)
         val store = MemoryStore()
@@ -210,10 +210,10 @@ class CapriEndpointPairingCoreTest {
     }
 
     @Test fun revocationIsPersistedBeforeGrantIsRemoved() {
-        class MemoryStore : CapriCapabilityGrantStore {
-            var saved: List<CapriCapabilityGrant> = emptyList()
+        class MemoryStore : CapriEndpointGrantPersistence {
+            var saved: List<CapriPairedDeviceGrant> = emptyList()
             override fun load() = saved
-            override fun save(grants: List<CapriCapabilityGrant>) { saved = grants.toList() }
+            override fun save(grants: List<CapriPairedDeviceGrant>) { saved = grants.toList() }
         }
         val store = MemoryStore()
         val core = CapriEndpointPairingCore(grantStore = store)
