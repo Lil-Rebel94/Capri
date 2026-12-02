@@ -12,6 +12,24 @@ data class CapriEndpointCapability(
     val detail: String
 )
 
+data class CapriEndpointResourceInventory(
+    val cpuCoreCount: Int,
+    val totalPhysicalMemoryBytes: Long,
+    val availablePhysicalMemoryBytes: Long,
+    val totalDataStorageBytes: Long,
+    val availableDataStorageBytes: Long,
+    val capturedAtEpochMillis: Long
+) {
+    init {
+        require(cpuCoreCount > 0)
+        require(totalPhysicalMemoryBytes > 0)
+        require(availablePhysicalMemoryBytes in 0..totalPhysicalMemoryBytes)
+        require(totalDataStorageBytes > 0)
+        require(availableDataStorageBytes in 0..totalDataStorageBytes)
+        require(capturedAtEpochMillis > 0)
+    }
+}
+
 data class CapriEndpointSnapshot(
     val endpointId: String,
     val displayName: String,
@@ -20,7 +38,8 @@ data class CapriEndpointSnapshot(
     val agentVersion: String,
     val runtimeActive: Boolean,
     val capabilities: List<CapriEndpointCapability>,
-    val capturedAtEpochMillis: Long
+    val capturedAtEpochMillis: Long,
+    val resourceInventory: CapriEndpointResourceInventory? = null
 )
 
 object CapriEndpointAgentCore {
@@ -34,7 +53,8 @@ object CapriEndpointAgentCore {
         platformVersion: String,
         agentVersion: String,
         runtimeActive: Boolean,
-        capturedAtEpochMillis: Long
+        capturedAtEpochMillis: Long,
+        resourceInventory: CapriEndpointResourceInventory? = null
     ): CapriEndpointSnapshot {
         require(endpointId.matches(Regex("[A-Za-z0-9_-]{8,80}")))
         require(displayName.isNotBlank() && displayName.length <= 80)
@@ -60,9 +80,15 @@ object CapriEndpointAgentCore {
                     CAPABILITY_RUNTIME_STATUS,
                     available = true,
                     detail = "Read-only Capri runtime state."
+                ),
+                CapriEndpointCapability(
+                    CapriEndpointPairingCore.CAPABILITY_RESOURCE_INVENTORY,
+                    available = resourceInventory != null,
+                    detail = "Read-only processor, memory, and storage capacity."
                 )
             ),
-            capturedAtEpochMillis = capturedAtEpochMillis
+            capturedAtEpochMillis = capturedAtEpochMillis,
+            resourceInventory = resourceInventory
         )
     }
 }
