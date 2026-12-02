@@ -29,6 +29,17 @@ class CapriEndpointAgentService : Service() {
 
         fun createPairingChallenge(): CapriPairingChallenge = pairingCore.createChallenge()
 
+        fun createAuthenticatedPairingChallenge(): CapriAuthenticatedPairingChallenge {
+            val challenge = pairingCore.createChallenge()
+            val identity = deviceIdentity.publicIdentity()
+            val proof = deviceIdentity.signPairingRequest(
+                identity.peerId,
+                challenge.nonce,
+                emptySet()
+            )
+            return CapriAuthenticatedPairingChallenge(challenge, identity, proof)
+        }
+
         fun completePairing(
             challengeId: String,
             nonce: String,
