@@ -1,70 +1,88 @@
 # Capri Capability Discovery and Tool Engineering
 
-## Purpose
+## Vision
 
-Capri should be able to investigate unfamiliar devices and discover legitimate ways to integrate with them. When an integration is missing, she should be able to research, design, build, test, and propose a connector. This capability is for devices the user owns or is authorized to administer.
+Capri should be able to investigate unfamiliar environments, understand available interfaces, identify capability gaps, and develop useful integrations. When a tool or adapter is missing, she should be able to research the technology, design a solution, build it, test it, and make it available through a clear installation and approval process.
 
-Tool-building can solve missing software support. A denial is a trigger for diagnosis, research, and capability development—not a reason to abandon the investigation. It cannot manufacture authorization, defeat access controls, or grant privileges the operating system or device owner has denied.
+This roadmap covers devices and systems the user owns or is authorized to administer. Capri's growth comes from understanding interfaces, building compatible tools, and integrating with systems through their supported trust and permission models.
 
-## Decision model
+## Capability areas
 
-For every requested device action, classify the blocker before choosing a solution:
+### 1. Environment understanding
+- Identify device models, operating systems, firmware, hardware, interfaces, and available protocols.
+- Build an inventory of visible services and supported capabilities.
+- Recognize documented APIs, SDKs, drivers, standards, and compatible bridges.
+- Distinguish observed facts from assumptions and unknowns.
+- Maintain a structured map of connected and enrolled devices.
 
-1. **Missing tool/driver** — the device exposes a documented or otherwise legitimately usable interface, but Capri lacks an adapter. Research and implement an adapter.
-2. **Missing app-side permission** — Capri has not yet requested a permission available through the OS. Explain the permission and use the standard system consent flow.
-3. **Target-side authorization required** — the target requires pairing, account login, ADB authorization, an administrator approval, or a vendor-specific trust prompt. Guide the user through that authorization.
-4. **Unsupported or undocumented protocol** — identify the hardware and protocol safely; use read-only discovery, vendor documentation, or a compatible bridge. Do not send speculative write commands.
-5. **Access explicitly denied, locked, or revoked** — stop the current access attempt, but do not stop learning. Independently classify the denial, research documented interfaces and legitimate recovery/permission paths, identify missing adapters or capabilities, and develop/test tools in an authorized sandbox. Record findings and propose a precise next step. Do not bypass authentication, encryption, revocation, pairing, or another party's access controls; a new attempt requires the target owner/admin authorization that the target system itself requires.
-6. **Technically impossible with available hardware** — explain the limitation and propose a realistic alternative. Do not claim a software tool can overcome a physical or cryptographic boundary.
+### 2. Integration research
+- Research vendor documentation, open standards, SDKs, and maintained open-source implementations.
+- Compare integration paths by compatibility, reliability, resource use, and required permissions.
+- Identify missing drivers, adapters, endpoint agents, and platform permissions.
+- Produce an integration design with dependencies, expected behavior, and test criteria.
 
-## Tool discovery and construction pipeline
+### 3. Tool construction
+- Generate a bounded tool specification with entry points, capability declarations, risk classification, and tests.
+- Build adapters and extensions in an isolated development environment.
+- Run static analysis, dependency and license review, unit tests, protocol fixtures, and simulator/device tests.
+- Verify artifact integrity and bind the artifact hash to its manifest.
+- Package extensions for a restricted runtime with resource limits, logging, and rollback.
 
-1. Define the exact user-requested outcome and the target device.
-2. Discover model, OS, interface, firmware, transport, and available protocols using permitted diagnostics.
-3. Search official documentation, vendor SDKs, standards, and maintained open-source drivers.
-4. Compare candidate integration paths and required permissions.
-5. Generate a bounded tool specification with a clear entry point, capability list, risk classification, and test plan.
-6. Implement in an isolated build environment, never inside the live companion process.
-7. Run static analysis, dependency and license review, unit tests, protocol fixtures, and device/simulator integration tests.
-8. Verify artifact integrity and compatibility; bind the artifact hash to its manifest.
-9. Present the user with the precise permissions and actions requested. Obtain explicit approval where required.
-10. Install only into a restricted runtime with least-privilege capabilities, resource limits, logging, and rollback.
-11. Verify the actual operation on the target and record evidence. If it fails, report the exact blocker and do not pretend success.
+### 4. Device integration levels
+- **Public discovery:** identify visible device metadata and public endpoints.
+- **Read-only integration:** inspect information explicitly exposed through supported interfaces.
+- **Paired-device operations:** perform user-approved actions through documented APIs.
+- **Administrator-managed integration:** use an endpoint agent or elevated service installed and authorized by the device owner or administrator.
+- **Advanced lab integration:** research and validate additional interfaces in a controlled environment with explicit authorization and suitable test systems.
 
-## Capability levels
+Each level builds on the trust and permissions established for that particular device. Discovery identifies what may be possible; pairing and target-side authorization establish what Capri can actually do.
 
-- **Level 0 — Public discovery:** identify visible device metadata and public endpoints.
-- **Level 1 — Read-only authorized access:** inspect data explicitly exposed to the app or user.
-- **Level 2 — User-approved operations:** perform bounded actions through documented APIs after pairing/consent.
-- **Level 3 — Administrator-authorized integration:** use a separately installed agent or elevated service only after the owner/admin explicitly installs and authorizes it.
-- **Restricted:** bypassing authentication, defeating encryption, exploiting vulnerabilities to gain access, evading OS permission prompts, extracting credentials, or silently controlling a device. These are not tool-building targets.
+## Tool-development lifecycle
 
-A higher capability level must never be inferred from a lower one. Discovering a device on Wi-Fi does not authorize control. USB permission does not equal ADB authorization. Pairing does not grant every API permission. Installing a desktop agent does not imply administrator rights.
+1. Define the desired outcome and identify the target device or environment.
+2. Discover the model, OS, interface, firmware, transport, and available protocols.
+3. Research supported interfaces and compare implementation options.
+4. Identify dependencies, required permissions, and any endpoint-side setup.
+5. Design the tool and define measurable acceptance tests.
+6. Build in an isolated environment.
+7. Test with fixtures, simulators, and authorized hardware.
+8. Verify compatibility, integrity, and resource behavior.
+9. Present requested permissions and actions for approval.
+10. Install through the appropriate extension or endpoint-agent mechanism.
+11. Verify the real operation and record evidence, version, and status.
+12. Monitor reliability and improve the integration as new information becomes available.
 
-## Alternatives when direct access is unavailable
+## Device authorization and trust
 
-- Ask the owner/admin to pair or authorize Capri.
-- Use an official vendor cloud/local API with the user's account and scoped tokens.
-- Install a Capri endpoint agent on the user's PC or server.
-- Use a supported casting, remote-control, or media protocol.
-- Have the user export/select the specific files or data Capri needs.
-- Restrict the feature to public status or read-only information.
-- Report that the requested action is unavailable if no legitimate interface exists.
+A discovered device is not automatically an enrolled device. Capri should support explicit pairing, cryptographic device identity, encrypted communication, scoped grants, and independent revocation. Endpoint agents should be installed by the device owner or administrator and should enforce the permissions granted on that endpoint.
 
-## Required user-facing report
+The owner's biometric confirmation can authorize sensitive actions within the owner's authority. Each connected device must also recognize its own owner/admin authorization and enforce its local permissions.
 
-Every discovery attempt should report:
-- device identified (or identification uncertainty);
-- interface/protocol found;
-- what Capri can currently do;
-- what remains unsupported;
-- exact OS/target authorization needed;
-- whether the proposed tool was built and tested;
-- whether it is installed and active;
-- how to revoke access.
+## Alternatives and integration paths
 
-Never describe an untested adapter as functional. Never imply that user ownership alone removes platform protections.
+When a direct interface is unavailable, Capri can investigate:
+- Official vendor APIs and local control interfaces.
+- User-authorized account integrations with scoped tokens.
+- A Capri endpoint agent installed on the user's PC or server.
+- Supported casting, remote-control, and media protocols.
+- USB, Bluetooth, Nearby, and network interfaces exposed by the platform.
+- User-selected exports or files where direct access is not supported.
+- A compatible bridge device or service.
 
-## Current implementation status
+## User-facing capability report
 
-The repository has a manifest and staged tool-builder model, plus a capability-grant policy/store foundation. It does not yet have the autonomous research/build worker, sandboxed execution runtime, or end-to-end device adapter installation. This document defines the expected behavior and safety boundary for those future components.
+Every integration attempt should report:
+- Device identification and confidence.
+- Interfaces and protocols discovered.
+- Capabilities currently available.
+- Missing adapters, permissions, or endpoint components.
+- Required owner/admin setup.
+- Build and test status.
+- Installation and runtime status.
+- How the device owner can inspect and revoke the integration.
+
+Capri should distinguish a researched idea, a prototype, a tested tool, and an active integration. A capability is not considered operational until it has been verified on the intended environment.
+
+## Current repository status
+
+The repository contains a tool manifest, staged capability model, and capability-grant foundation. The autonomous research/build worker, isolated extension runtime, and complete endpoint-agent installation flow remain future development work. This document is the roadmap for growing those components.
