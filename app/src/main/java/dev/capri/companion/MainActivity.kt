@@ -131,6 +131,8 @@ class MainActivity : Activity() {
     private lateinit var endpointAgentStatus: TextView
     private lateinit var endpointPairedDevicesStatus: TextView
     private lateinit var endpointRevokePeerInput: EditText
+    private lateinit var endpointPairingPayloadInput: EditText
+    private lateinit var endpointPairingStatus: TextView
     private var endpointAgentClient: CapriEndpointAgentClient? = null
     private var bleDiscovery: CapriBleDiscovery? = null
     private lateinit var bleStatus: TextView
@@ -1122,6 +1124,30 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "Revoke all grants for peer"
             setOnClickListener { revokeEndpointPeer() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        endpointPairingStatus = TextView(this).apply {
+            text = "Pairing exchange is ready. Both devices must be running Capri."
+            textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(endpointPairingStatus)
+        content.addView(Button(this).apply {
+            text = "Create pairing invitation"
+            setOnClickListener { createEndpointPairingInvitation() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        endpointPairingPayloadInput = EditText(this).apply {
+            hint = "Paste a pairing invitation or signed pairing response"
+            minLines = 3
+            gravity = Gravity.TOP
+        }
+        content.addView(endpointPairingPayloadInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Sign invitation on this device"
+            setOnClickListener { signEndpointPairingInvitation() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Accept signed pairing response"
+            setOnClickListener { acceptEndpointPairingResponse() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         content.addView(TextView(this).apply {
@@ -3639,6 +3665,109 @@ class MainActivity : Activity() {
             usbReceiverRegistered = false
         }
         super.onDestroy()
+    }
+
+    private fun createEndpointPairingInvitation() {
+        val client = endpointAgentClient
+        if (client == null) {
+            endpointPairingStatus.text = "Connect the local endpoint agent first."
+            return
+        }
+        val invitation = runCatching { client.createAuthenticatedPairingChallenge() }.getOrNull()
+        if (invitation == null) {
+            endpointPairingStatus.text = "Could not create a signed pairing invitation. Check the endpoint agent and Keystore."
+            return
+        }
+        val payload = JSONObject().apply {
+            put("type", "capri-pairing-invitation-v1")
+            put("challengeId", invitation.challenge.challengeId)
+            put("nonce", invitation.challenge.nonce)
+            put("expiresAt", invitation.challenge.expiresAtEpochMillis)
+            put("peerId", invitation.targetIdentity.peerId)
+            put("publicKey", invitation.targetIdentity.publicKeyBase64)
+            put("proof", java.util.Base64.getEncoder().encodeToString(invitation.targetProof))
+        }.toString()
+        endpointPairingPayloadInput.setText(payload)
+        endpointPairingStatus.text = "Invitation created. Copy it to the other Capri device. It expires in two minutes."
+    }
+
+    private fun signEndpointPairingInvitation() {
+        val client = endpointAgentClient
+        if (client == null) {
+            endpointPairingStatus.text = "Connect the local endpoint agent first."
+            return
+        }
+        val result = runCatching {
+            val invitation = JSONObject(endpointPairingPayloadInput.text.toString())
+            require(invitation.getString("type") == "capri-pairing-invitation-v1")
+            val challengeId = invitation.getString("challengeId")
+            val nonce = invitation.getString("nonce")
+            val expiresAt = invitation.getLong("expiresAt")
+            require(System.currentTimeMillis() < expiresAt) { "This invitation has expired." }
+            val targetPeerId = invitation.getString("peerId")
+            val targetPublicKey = java.util.Base64.getDecoder().decode(invitation.getString("publicKey"))
+            val targetProof = java.util.Base64.getDecoder().decode(invitation.getString("proof"))
+            require(CapriPairingProof.verify(targetPublicKey, targetPeerId, nonce, emptySet(), targetProof)) {
+                "The invitation's device signature is invalid."
+            }
+            val identity = client.publicIdentity() ?: error("This device's Keystore identity is unavailable.")
+            val capabilities = setOf(
+                CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO,
+                CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS,
+                CapriEndpointPairingCore.CAPABILITY_RESOURCE_INVENTORY
+            )
+            val proof = client.signPairingRequest(identity.peerId, nonce, capabilities)
+                ?: error("This device could not sign the pairing request.")
+            JSONObject().apply {
+                put("type", "capri-pairing-response-v1")
+                put("challengeId", challengeId)
+                put("nonce", nonce)
+                put("peerId", identity.peerId)
+                put("publicKey", identity.publicKeyBase64)
+                put("capabilities", org.json.JSONArray(capabilities.sorted()))
+                put("proof", java.util.Base64.getEncoder().encodeToString(proof))
+            }.toString()
+        }
+        result.onSuccess { payload ->
+            endpointPairingPayloadInput.setText(payload)
+            endpointPairingStatus.text = "Invitation verified and signed. Return this response to the device that created the invitation."
+        }.onFailure { error ->
+            endpointPairingStatus.text = "Could not sign invitation: ${error.message ?: error.javaClass.simpleName}"
+        }
+    }
+
+    private fun acceptEndpointPairingResponse() {
+        val client = endpointAgentClient
+        if (client == null) {
+            endpointPairingStatus.text = "Connect the local endpoint agent first."
+            return
+        }
+        val result = runCatching {
+            val response = JSONObject(endpointPairingPayloadInput.text.toString())
+            require(response.getString("type") == "capri-pairing-response-v1")
+            val capabilitiesJson = response.getJSONArray("capabilities")
+            val capabilities = buildSet {
+                for (index in 0 until capabilitiesJson.length()) add(capabilitiesJson.getString(index))
+            }
+            client.completePairing(
+                response.getString("challengeId"),
+                response.getString("nonce"),
+                response.getString("peerId"),
+                response.getString("publicKey"),
+                capabilities,
+                java.util.Base64.getDecoder().decode(response.getString("proof"))
+            ) ?: error("The endpoint agent is not connected.")
+        }
+        result.onSuccess { pairing ->
+            endpointPairingStatus.text = if (pairing.status == CapriPairingStatus.PAIRED) {
+                "Device paired. Granted: ${pairing.grant?.capabilities?.sorted()?.joinToString(", ")}"
+            } else {
+                "Pairing rejected: ${pairing.status}"
+            }
+            refreshEndpointGrants()
+        }.onFailure { error ->
+            endpointPairingStatus.text = "Pairing response could not be processed: ${error.message ?: error.javaClass.simpleName}"
+        }
     }
 
     private fun refreshEndpointGrants() {
