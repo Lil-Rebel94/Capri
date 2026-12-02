@@ -6,6 +6,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import java.util.UUID
+import java.util.Base64
 
 /**
  * Android target-side endpoint agent.
@@ -25,8 +26,47 @@ class CapriEndpointAgentService : Service() {
             nonce: String,
             requestedCapabilities: Set<String>
         ): ByteArray = deviceIdentity.signPairingRequest(peerId, nonce, requestedCapabilities)
+
+        fun createPairingChallenge(): CapriPairingChallenge = pairingCore.createChallenge()
+
+        fun completePairing(
+            challengeId: String,
+            nonce: String,
+            peerId: String,
+            publicKeyBase64: String,
+            requestedCapabilities: Set<String>,
+            proof: ByteArray
+        ): CapriPairingResult {
+            val publicKey = runCatching { Base64.getDecoder().decode(publicKeyBase64) }
+                .getOrElse { return CapriPairingResult(CapriPairingStatus.INVALID_PEER) }
+            return pairingCore.completePairing(
+                challengeId = challengeId,
+                nonce = nonce,
+                peerId = peerId,
+                requestedCapabilities = requestedCapabilities,
+                proof = proof
+            ) { verifiedPeerId, verifiedNonce, capabilities, signature ->
+                CapriPairingProof.verify(
+                    publicKey,
+                    verifiedPeerId,
+                    verifiedNonce,
+                    capabilities,
+                    signature
+                )
+            }
+        }
+
+        fun isPeerAuthorized(grantId: String, peerId: String, capability: String): Boolean =
+            pairingCore.isAuthorized(grantId, peerId, capability)
+
+        fun revokeGrant(grantId: String): Boolean = pairingCore.revokeGrant(grantId)
+
+        fun revokePeer(peerId: String): Int = pairingCore.revokePeer(peerId)
     }
 
+    private val pairingCore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        CapriEndpointPairingCore()
+    }
     private val deviceIdentity by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         CapriAndroidDeviceIdentity()
     }
