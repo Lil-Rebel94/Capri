@@ -118,7 +118,8 @@ class CapriNsdDiscovery(
                         name = info.serviceName.orEmpty(),
                         serviceType = info.serviceType.orEmpty(),
                         host = info.host?.hostAddress.orEmpty(),
-                        port = info.port
+                        port = info.port,
+                        peerId = info.attributes["peer_id"]?.toString(Charsets.UTF_8)
                     )
                     val inserted = synchronized(this@CapriNsdDiscovery) {
                         pendingKeys.remove(serviceKey(info))
@@ -208,5 +209,6 @@ data class CapriDiscoveredService(
     val name: String,
     val serviceType: String,
     val host: String,
-    val port: Int
+    val port: Int,
+    val peerId: String? = null
 )
