@@ -19,14 +19,14 @@ import javax.crypto.spec.GCMParameterSpec
  * Decryption or integrity failures are surfaced to the caller; they are never
  * interpreted as an empty trusted-device database.
  */
-class CapriEncryptedGrantStore(context: Context) : CapriCapabilityGrantStore {
+class CapriEncryptedGrantStore(context: Context) : CapriEndpointGrantPersistence {
     private val preferences = context.applicationContext.getSharedPreferences(
         PREFS_NAME,
         Context.MODE_PRIVATE
     )
 
     @Synchronized
-    override fun load(): List<CapriCapabilityGrant> {
+    override fun load(): List<CapriPairedDeviceGrant> {
         val encoded = preferences.getString(KEY_GRANTS, null) ?: return emptyList()
         val packed = Base64.decode(encoded, Base64.NO_WRAP)
         require(packed.size > GCM_IV_LENGTH_BYTES) { "Encrypted grant store is truncated." }
@@ -39,7 +39,7 @@ class CapriEncryptedGrantStore(context: Context) : CapriCapabilityGrantStore {
     }
 
     @Synchronized
-    override fun save(grants: List<CapriCapabilityGrant>) {
+    override fun save(grants: List<CapriPairedDeviceGrant>) {
         require(grants.size <= MAX_GRANTS) { "Too many capability grants." }
         val plaintext = encodeGrants(grants)
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -71,7 +71,7 @@ class CapriEncryptedGrantStore(context: Context) : CapriCapabilityGrantStore {
         return generator.generateKey()
     }
 
-    private fun encodeGrants(grants: List<CapriCapabilityGrant>): ByteArray {
+    private fun encodeGrants(grants: List<CapriPairedDeviceGrant>): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { output ->
             output.writeInt(FORMAT_VERSION)
@@ -90,12 +90,12 @@ class CapriEncryptedGrantStore(context: Context) : CapriCapabilityGrantStore {
         return bytes.toByteArray()
     }
 
-    private fun decodeGrants(plaintext: ByteArray): List<CapriCapabilityGrant> {
+    private fun decodeGrants(plaintext: ByteArray): List<CapriPairedDeviceGrant> {
         DataInputStream(ByteArrayInputStream(plaintext)).use { input ->
             require(input.readInt() == FORMAT_VERSION) { "Unsupported grant-store format." }
             val count = input.readInt()
             require(count in 0..MAX_GRANTS) { "Invalid grant count." }
-            val grants = ArrayList<CapriCapabilityGrant>(count)
+            val grants = ArrayList<CapriPairedDeviceGrant>(count)
             repeat(count) {
                 val grantId = input.readUTF()
                 val peerId = input.readUTF()
@@ -109,7 +109,7 @@ class CapriEncryptedGrantStore(context: Context) : CapriCapabilityGrantStore {
                 require(grantId.isNotBlank() && peerId.isNotBlank())
                 require(capabilities.all { it in CapriEndpointPairingCore.ALLOWED_CAPABILITIES })
                 require(expiresAt > createdAt)
-                grants += CapriCapabilityGrant(grantId, peerId, capabilities, createdAt, expiresAt)
+                grants += CapriPairedDeviceGrant(grantId, peerId, capabilities, createdAt, expiresAt)
             }
             require(input.available() == 0) { "Unexpected trailing grant-store data." }
             return grants
