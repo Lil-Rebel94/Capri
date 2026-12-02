@@ -25,12 +25,12 @@ data class CapriAuthenticatedPairingChallenge(
     val targetProof: ByteArray
 )
 
-interface CapriCapabilityGrantStore {
-    fun load(): List<CapriCapabilityGrant>
-    fun save(grants: List<CapriCapabilityGrant>)
+interface CapriEndpointGrantPersistence {
+    fun load(): List<CapriPairedDeviceGrant>
+    fun save(grants: List<CapriPairedDeviceGrant>)
 }
 
-data class CapriCapabilityGrant(
+data class CapriPairedDeviceGrant(
     val grantId: String,
     val peerId: String,
     val capabilities: Set<String>,
@@ -50,7 +50,7 @@ enum class CapriPairingStatus {
 
 data class CapriPairingResult(
     val status: CapriPairingStatus,
-    val grant: CapriCapabilityGrant? = null
+    val grant: CapriPairedDeviceGrant? = null
 )
 
 class CapriEndpointPairingCore(
@@ -58,7 +58,7 @@ class CapriEndpointPairingCore(
     private val random: SecureRandom = SecureRandom(),
     private val challengeLifetimeMillis: Long = DEFAULT_CHALLENGE_LIFETIME_MILLIS,
     private val grantLifetimeMillis: Long = DEFAULT_GRANT_LIFETIME_MILLIS,
-    private val grantStore: CapriCapabilityGrantStore? = null
+    private val grantStore: CapriEndpointGrantPersistence? = null
 ) {
     private data class PendingChallenge(
         val nonce: String,
@@ -66,7 +66,7 @@ class CapriEndpointPairingCore(
     )
 
     private val pending = mutableMapOf<String, PendingChallenge>()
-    private val grants = mutableMapOf<String, CapriCapabilityGrant>()
+    private val grants = mutableMapOf<String, CapriPairedDeviceGrant>()
 
     init {
         require(challengeLifetimeMillis in 1_000L..MAX_LIFETIME_MILLIS)
@@ -144,7 +144,7 @@ class CapriEndpointPairingCore(
             return CapriPairingResult(CapriPairingStatus.NO_VALID_CAPABILITIES)
         }
 
-        val grant = CapriCapabilityGrant(
+        val grant = CapriPairedDeviceGrant(
             grantId = randomToken(),
             peerId = peerId,
             capabilities = approved,
@@ -187,7 +187,7 @@ class CapriEndpointPairingCore(
     }
 
     @Synchronized
-    fun activeGrants(): List<CapriCapabilityGrant> {
+    fun activeGrants(): List<CapriPairedDeviceGrant> {
         purgeExpired(clock())
         return grants.values.sortedBy { it.peerId }.toList()
     }
@@ -207,7 +207,7 @@ class CapriEndpointPairingCore(
         }
     }
 
-    private fun persistGrants(snapshot: List<CapriCapabilityGrant>) {
+    private fun persistGrants(snapshot: List<CapriPairedDeviceGrant>) {
         grantStore?.save(snapshot)
     }
 
