@@ -58,7 +58,8 @@ class CapriEndpointPairingCore(
     private val random: SecureRandom = SecureRandom(),
     private val challengeLifetimeMillis: Long = DEFAULT_CHALLENGE_LIFETIME_MILLIS,
     private val grantLifetimeMillis: Long = DEFAULT_GRANT_LIFETIME_MILLIS,
-    private val grantStore: CapriEndpointGrantPersistence? = null
+    private val grantStore: CapriEndpointGrantPersistence? = null,
+    private val allowedCapabilities: Set<String> = ALLOWED_CAPABILITIES
 ) {
     private data class PendingChallenge(
         val nonce: String,
@@ -76,7 +77,7 @@ class CapriEndpointPairingCore(
         require(storedGrants.size <= MAX_ACTIVE_GRANTS)
         storedGrants.forEach { grant ->
             require(grant.grantId.isNotBlank() && grant.peerId.isNotBlank())
-            require(grant.capabilities.isNotEmpty() && grant.capabilities.all { it in ALLOWED_CAPABILITIES })
+            require(grant.capabilities.isNotEmpty() && grant.capabilities.all { it in allowedCapabilities })
             require(grant.expiresAtEpochMillis > grant.createdAtEpochMillis)
             if (grant.expiresAtEpochMillis > now) {
                 require(grants.put(grant.grantId, grant) == null) { "Duplicate grant identifier." }
@@ -138,7 +139,7 @@ class CapriEndpointPairingCore(
         }
 
         val approved = requestedCapabilities
-            .filter { it in ALLOWED_CAPABILITIES }
+            .filter { it in allowedCapabilities }
             .toSet()
         if (approved.isEmpty()) {
             return CapriPairingResult(CapriPairingStatus.NO_VALID_CAPABILITIES)
