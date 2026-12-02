@@ -130,6 +130,19 @@ class CapriEndpointPairingCoreTest {
         assertEquals(0, core.activeGrantCount())
     }
 
+    @Test fun rejectsOversizedCapabilityRequestsBeforeProofVerification() {
+        val core = CapriEndpointPairingCore()
+        val challenge = core.createChallenge()
+        val peer = "android-peer-0010"
+        val oversized = (1..33).map { "capability.$it" }.toSet()
+        val result = core.completePairing(
+            challenge.challengeId, challenge.nonce, peer, oversized,
+            byteArrayOf(1), { _, _, _, _ -> fail("Verifier must not run for malformed requests"); false }
+        )
+        assertEquals(CapriPairingStatus.INVALID_REQUEST, result.status)
+        assertEquals(0, core.activeGrantCount())
+    }
+
     @Test fun pairingTranscriptIsStableAndCapabilityOrderIndependent() {
         val first = CapriEndpointPairingCore.pairingTranscript(
             "android-peer-0009", "nonce-value",
