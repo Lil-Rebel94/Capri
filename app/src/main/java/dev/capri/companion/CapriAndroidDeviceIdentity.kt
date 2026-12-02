@@ -10,6 +10,7 @@ import java.security.MessageDigest
 import java.util.Base64
 
 data class CapriDevicePublicIdentity(
+    val peerId: String,
     val keyAlias: String,
     val publicKeyBase64: String,
     val fingerprintSha256: String
@@ -24,12 +25,14 @@ class CapriAndroidDeviceIdentity(
 ) {
     fun publicIdentity(): CapriDevicePublicIdentity {
         val publicKey = loadOrCreateKeyPair().public.encoded
+        val fingerprint = MessageDigest.getInstance("SHA-256")
+            .digest(publicKey)
+            .joinToString("") { "%02X".format(it) }
         return CapriDevicePublicIdentity(
+            peerId = "sha256:$fingerprint",
             keyAlias = keyAlias,
             publicKeyBase64 = Base64.getEncoder().encodeToString(publicKey),
-            fingerprintSha256 = MessageDigest.getInstance("SHA-256")
-                .digest(publicKey)
-                .joinToString("") { "%02X".format(it) }
+            fingerprintSha256 = fingerprint
         )
     }
 
