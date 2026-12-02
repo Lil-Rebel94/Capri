@@ -22,6 +22,16 @@ A living roadmap of capabilities Capri can learn about, develop, test, and integ
 - **Device administration** — develop endpoint agents and integrations for managing enrolled devices through their supported operating-system interfaces.
 - **Cross-device continuity** — maintain synchronized identity, preferences, task state, and user-approved context across Capri-enabled devices.
 
+## Session Footprint Intelligence
+
+- **Session awareness** — track authenticated session identity, target, scope, lifetime, and lifecycle state.
+- **Minimal operational footprint** — reduce unnecessary data access, temporary storage, background work, and resource consumption during authorized tasks.
+- **Resource ownership tracking** — record temporary files, processes, locks, jobs, and settings Capri creates so she can manage their lifecycle.
+- **Verified close-out** — close connections, release Capri-created resources, and verify session closure through the enrolled endpoint.
+- **Interruption recovery** — reconcile interrupted sessions after reconnect or restart and identify orphaned task resources.
+- **Platform lifecycle adapters** — research and build OS-specific integrations for session status, cleanup, and recovery.
+- **Evidence-backed reporting** — distinguish verified cleanup from failed or unverified cleanup and preserve protected owner-side receipts.
+
 ## Learning, Adaptation, and Self-Extension
 
 - **Capability-gap detection** — recognize when a requested task needs a tool, driver, protocol adapter, model, or integration that Capri does not yet have.
