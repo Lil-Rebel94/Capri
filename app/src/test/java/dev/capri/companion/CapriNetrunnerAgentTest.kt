@@ -24,8 +24,22 @@ class CapriNetrunnerAgentTest {
         assertEquals(listOf(80, 443), report.results.map { it.port })
         assertEquals(CapriPortState.OPEN, report.results.last().state)
         assertEquals(CapriSessionState.CLOSED_CLEAN, report.sessionReceipt?.state)
-        assertEquals(2, report.sessionReceipt?.resources?.size)
-        assertTrue(report.sessionReceipt?.resources?.all { it.released } == true)
+    }
+
+    @Test fun defaultProbeTracksAndReleasesItsSocket() {
+        java.net.ServerSocket(0).use { server ->
+            val lifecycle = CapriSessionLifecycle { "netrunner-session" }
+            val report = CapriNetrunnerAgent(sessionLifecycle = lifecycle).run(
+                CapriNetrunnerRequest(
+                    "127.0.0.1", listOf(server.localPort), true, 4_000, 8_000
+                ),
+                now
+            )
+            assertEquals(CapriPortState.OPEN, report.results.single().state)
+            assertEquals(CapriSessionState.CLOSED_CLEAN, report.sessionReceipt?.state)
+            assertEquals(1, report.sessionReceipt?.resources?.size)
+            assertTrue(report.sessionReceipt?.resources?.single()?.released == true)
+        }
     }
 
     @Test fun refusesWithoutOwnerConfirmation() {
