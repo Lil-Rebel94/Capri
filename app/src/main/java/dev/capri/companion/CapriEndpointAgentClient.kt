@@ -107,6 +107,9 @@ class CapriEndpointAgentClient(context: Context) {
         )
     }.getOrNull()
 
+    fun activeGrants(): List<CapriCapabilityGrant> =
+        runCatching { binder?.activeGrants().orEmpty() }.getOrDefault(emptyList())
+
     fun isPeerAuthorized(grantId: String, peerId: String, capability: String): Boolean =
         runCatching { binder?.isPeerAuthorized(grantId, peerId, capability) == true }
             .getOrDefault(false)
