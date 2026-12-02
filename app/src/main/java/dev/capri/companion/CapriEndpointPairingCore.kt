@@ -145,8 +145,8 @@ class CapriEndpointPairingCore(
             createdAtEpochMillis = now,
             expiresAtEpochMillis = now + grantLifetimeMillis
         )
+        persistGrants(grants.values.toList() + grant)
         grants[grant.grantId] = grant
-        persistGrants()
         return CapriPairingResult(CapriPairingStatus.PAIRED, grant)
     }
 
@@ -161,16 +161,19 @@ class CapriEndpointPairingCore(
 
     @Synchronized
     fun revokeGrant(grantId: String): Boolean {
-        val removed = grants.remove(grantId) != null
-        if (removed) persistGrants()
-        return removed
+        val existing = grants[grantId] ?: return false
+        persistGrants(grants.values.filterNot { it.grantId == grantId })
+        grants.remove(existing.grantId)
+        return true
     }
 
     @Synchronized
     fun revokePeer(peerId: String): Int {
         val matching = grants.values.filter { it.peerId == peerId }.map { it.grantId }
-        matching.forEach(grants::remove)
-        if (matching.isNotEmpty()) persistGrants()
+        if (matching.isNotEmpty()) {
+            persistGrants(grants.values.filterNot { it.peerId == peerId })
+            matching.forEach(grants::remove)
+        }
         return matching.size
     }
 
@@ -182,13 +185,15 @@ class CapriEndpointPairingCore(
 
     private fun purgeExpired(now: Long) {
         pending.entries.removeAll { now >= it.value.expiresAtEpochMillis }
-        val before = grants.size
-        grants.entries.removeAll { now >= it.value.expiresAtEpochMillis }
-        if (grants.size != before) persistGrants()
+        val expiredIds = grants.values.filter { now >= it.expiresAtEpochMillis }.map { it.grantId }
+        if (expiredIds.isNotEmpty()) {
+            persistGrants(grants.values.filterNot { it.grantId in expiredIds })
+            expiredIds.forEach(grants::remove)
+        }
     }
 
-    private fun persistGrants() {
-        grantStore?.save(grants.values.toList())
+    private fun persistGrants(snapshot: List<CapriCapabilityGrant>) {
+        grantStore?.save(snapshot)
     }
 
     private fun randomToken(): String {
