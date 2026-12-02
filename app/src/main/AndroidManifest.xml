@@ -28,6 +28,10 @@
         android:resizeableActivity="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <service
+            android:name=".CapriEndpointAgentService"
+            android:enabled="true"
+            android:exported="false" />
+        <service
             android:name=".CapriRuntimeService"
             android:exported="false"
             android:stopWithTask="false"
