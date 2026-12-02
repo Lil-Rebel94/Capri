@@ -1,0 +1,216 @@
+package dev.capri.companion
+
+import java.io.Closeable
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.security.KeyStore
+import java.security.SecureRandom
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.X509TrustManager
+
+/**
+ * Mutual-TLS transport for paired Capri endpoints.
+ *
+ * The server admits only client certificates whose public-key fingerprint belongs
+ * to a currently paired peer. Each request is then authorized independently by the
+ * capability dispatcher. The client pins the expected server fingerprint.
+ */
+class CapriEndpointTlsTransport(
+    private val identity: CapriAndroidDeviceIdentity,
+    private val pairing: CapriEndpointPairingCore,
+    private val dispatcher: CapriEndpointCapabilityDispatcher
+) : Closeable {
+    @Volatile private var serverSocket: SSLServerSocket? = null
+    private var acceptExecutor: ExecutorService? = null
+    private var connectionExecutor: ExecutorService? = null
+
+    @Synchronized
+    fun startServer(port: Int = 0): Int {
+        require(port in 0..65535)
+        check(serverSocket == null) { "Endpoint transport is already running." }
+        val context = createServerContext()
+        val socket = context.serverSocketFactory.createServerSocket() as SSLServerSocket
+        socket.reuseAddress = true
+        socket.enabledProtocols = supportedTlsProtocols(socket.supportedProtocols)
+        socket.needClientAuth = true
+        socket.bind(InetSocketAddress(port), SERVER_BACKLOG)
+        serverSocket = socket
+        acceptExecutor = Executors.newSingleThreadExecutor()
+        connectionExecutor = Executors.newCachedThreadPool()
+        acceptExecutor?.execute { acceptLoop(socket) }
+        return socket.localPort
+    }
+
+    fun request(
+        host: String,
+        port: Int,
+        expectedPeerId: String,
+        request: CapriEndpointRemoteRequest
+    ): CapriEndpointRemoteResult {
+        require(host.isNotBlank() && host.length <= 253)
+        require(port in 1..65535)
+        require(expectedPeerId.matches(PEER_ID_PATTERN))
+        val context = createClientContext(expectedPeerId)
+        val socket = context.socketFactory.createSocket() as SSLSocket
+        socket.use {
+            it.soTimeout = SOCKET_TIMEOUT_MILLIS
+            it.enabledProtocols = supportedTlsProtocols(it.supportedProtocols)
+            it.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MILLIS)
+            it.startHandshake()
+            val output = DataOutputStream(it.outputStream)
+            val input = DataInputStream(it.inputStream)
+            val frame = CapriEndpointRemoteProtocol.encodeRequest(request)
+            output.writeInt(frame.size)
+            output.write(frame)
+            output.flush()
+            val responseLength = input.readInt()
+            require(responseLength in 1..CapriEndpointRemoteProtocol.MAX_FRAME_BYTES) {
+                "Remote response frame length is invalid."
+            }
+            val response = ByteArray(responseLength)
+            input.readFully(response)
+            return CapriEndpointRemoteProtocol.decodeResult(response)
+        }
+    }
+
+    private fun acceptLoop(listener: SSLServerSocket) {
+        while (!listener.isClosed) {
+            try {
+                val socket = listener.accept() as? SSLSocket ?: continue
+                connectionExecutor?.execute { handleConnection(socket) } ?: socket.close()
+            } catch (_: java.net.SocketException) {
+                if (!listener.isClosed) continue
+                return
+            } catch (_: Exception) {
+                if (listener.isClosed) return
+            }
+        }
+    }
+
+    private fun handleConnection(socket: SSLSocket) {
+        socket.use {
+            try {
+                it.soTimeout = SOCKET_TIMEOUT_MILLIS
+                it.enabledProtocols = supportedTlsProtocols(it.supportedProtocols)
+                it.startHandshake()
+                val certificate = it.session.peerCertificates.firstOrNull() as? X509Certificate
+                    ?: throw CertificateException("Client certificate is missing.")
+                val peerId = peerIdFromCertificate(certificate)
+                if (!pairing.hasActivePeerGrant(peerId)) {
+                    throw CertificateException("Client is no longer a paired peer.")
+                }
+
+                val input = DataInputStream(it.inputStream)
+                val output = DataOutputStream(it.outputStream)
+                val requestLength = input.readInt()
+                require(requestLength in 1..CapriEndpointRemoteProtocol.MAX_FRAME_BYTES) {
+                    "Remote request frame length is invalid."
+                }
+                val bytes = ByteArray(requestLength)
+                input.readFully(bytes)
+                val request = CapriEndpointRemoteProtocol.decodeRequest(bytes)
+                val result = dispatcher.dispatch(peerId, request)
+                val response = CapriEndpointRemoteProtocol.encodeResult(result)
+                output.writeInt(response.size)
+                output.write(response)
+                output.flush()
+            } catch (_: Exception) {
+                // A malformed, unauthorized, or interrupted connection is closed without a data response.
+            }
+        }
+    }
+
+    private fun createServerContext(): SSLContext {
+        val trust = pinnedTrustManager { chain ->
+            val certificate = validateLeaf(chain)
+            val peerId = peerIdFromCertificate(certificate)
+            if (!pairing.hasActivePeerGrant(peerId)) {
+                throw CertificateException("Client certificate does not belong to an active paired peer.")
+            }
+        }
+        return createContext(trust)
+    }
+
+    private fun createClientContext(expectedPeerId: String): SSLContext {
+        val trust = pinnedTrustManager { chain ->
+            val certificate = validateLeaf(chain)
+            val actualPeerId = peerIdFromCertificate(certificate)
+            if (actualPeerId != expectedPeerId) {
+                throw CertificateException("Server fingerprint does not match the selected paired device.")
+            }
+        }
+        return createContext(trust)
+    }
+
+    private fun createContext(trustManager: X509TrustManager): SSLContext {
+        identity.publicIdentity() // Ensure the Android Keystore signing identity exists.
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).run {
+            init(keyStore, null)
+            keyManagers
+        }
+        return SSLContext.getInstance("TLS").apply {
+            init(keyManagers, arrayOf(trustManager), SecureRandom())
+        }
+    }
+
+    private fun pinnedTrustManager(verify: (Array<out X509Certificate>) -> Unit): X509TrustManager =
+        object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String) {
+                verify(chain)
+            }
+
+            override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) {
+                verify(chain)
+            }
+
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+
+    private fun validateLeaf(chain: Array<out X509Certificate>): X509Certificate {
+        val leaf = chain.firstOrNull()
+            ?: throw CertificateException("Peer certificate chain is empty.")
+        leaf.checkValidity()
+        if (!leaf.publicKey.algorithm.equals("RSA", ignoreCase = true)) {
+            throw CertificateException("Peer certificate key algorithm is unsupported.")
+        }
+        return leaf
+    }
+
+    private fun peerIdFromCertificate(certificate: X509Certificate): String =
+        CapriPairingProof.peerIdForPublicKey(certificate.publicKey.encoded)
+
+    private fun supportedTlsProtocols(available: Array<String>): Array<String> {
+        val enabled = available.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+        if (enabled.isEmpty()) throw IllegalStateException("No supported TLS 1.2+ protocol is available.")
+        return enabled
+    }
+
+    @Synchronized
+    override fun close() {
+        val listener = serverSocket
+        serverSocket = null
+        runCatching { listener?.close() }
+        acceptExecutor?.shutdownNow()
+        connectionExecutor?.shutdownNow()
+        acceptExecutor = null
+        connectionExecutor = null
+    }
+
+    companion object {
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val SERVER_BACKLOG = 16
+        private const val CONNECT_TIMEOUT_MILLIS = 4_000
+        private const val SOCKET_TIMEOUT_MILLIS = 6_000
+        private val PEER_ID_PATTERN = Regex("sha256:[A-F0-9]{64}")
+    }
+}
