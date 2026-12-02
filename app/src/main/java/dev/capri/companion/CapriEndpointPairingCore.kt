@@ -3,6 +3,8 @@ package dev.capri.companion
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 
 /**
  * Target-side pairing and capability-grant authority.
@@ -71,7 +73,7 @@ class CapriEndpointPairingCore(
 
     /**
      * The challenge is consumed before proof validation, so failed attempts cannot replay it.
-     * The verifier must validate a cryptographic signature/MAC over a canonical transcript containing nonce, peerId, and the sorted requested capability IDs.
+     * The verifier must validate a cryptographic signature/MAC over pairingTranscript(peerId, nonce, requestedCapabilities).
      */
     @Synchronized
     fun completePairing(
