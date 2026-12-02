@@ -6,6 +6,8 @@ import java.io.DataOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.KeyStore
+import java.security.Principal
+import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -15,6 +17,7 @@ import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
+import javax.net.ssl.X509KeyManager
 import javax.net.ssl.X509TrustManager
 
 /**
@@ -154,12 +157,50 @@ class CapriEndpointTlsTransport(
     private fun createContext(trustManager: X509TrustManager): SSLContext {
         identity.publicIdentity() // Ensure the Android Keystore signing identity exists.
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).run {
-            init(keyStore, null)
-            keyManagers
-        }
+        val factory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+        factory.init(keyStore, null)
+        val delegate = factory.keyManagers.filterIsInstance<X509KeyManager>().firstOrNull()
+            ?: error("Android Keystore did not provide an X.509 key manager.")
+        val keyManager = AliasPinnedKeyManager(delegate, identity.keyAlias)
         return SSLContext.getInstance("TLS").apply {
-            init(keyManagers, arrayOf(trustManager), SecureRandom())
+            init(arrayOf(keyManager), arrayOf(trustManager), SecureRandom())
+        }
+    }
+
+    private class AliasPinnedKeyManager(
+        private val delegate: X509KeyManager,
+        private val alias: String
+    ) : X509KeyManager {
+        override fun getClientAliases(keyType: String, issuers: Array<out Principal>?): Array<String>? =
+            if (isCompatible(keyType)) arrayOf(alias) else null
+
+        override fun chooseClientAlias(
+            keyType: Array<out String>?,
+            issuers: Array<out Principal>?,
+            socket: Socket?
+        ): String? = keyType?.firstOrNull(::isCompatible)?.let { alias }
+
+        override fun getServerAliases(keyType: String, issuers: Array<out Principal>?): Array<String>? =
+            if (isCompatible(keyType)) arrayOf(alias) else null
+
+        override fun chooseServerAlias(
+            keyType: String,
+            issuers: Array<out Principal>?,
+            socket: Socket?
+        ): String? = if (isCompatible(keyType)) alias else null
+
+        override fun getCertificateChain(alias: String): Array<X509Certificate>? =
+            if (alias == this.alias) delegate.getCertificateChain(alias) else null
+
+        override fun getPrivateKey(alias: String): java.security.PrivateKey? =
+            if (alias == this.alias) delegate.getPrivateKey(alias) else null
+
+        private fun isCompatible(keyType: String): Boolean {
+            if (!keyType.equals("RSA", ignoreCase = true) &&
+                !keyType.startsWith("RSA", ignoreCase = true)
+            ) return false
+            return delegate.getCertificateChain(alias)?.firstOrNull()
+                ?.publicKey?.algorithm?.equals("RSA", ignoreCase = true) == true
         }
     }
 
