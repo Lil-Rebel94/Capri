@@ -3636,7 +3636,7 @@ class MainActivity : Activity() {
                     appendLine("ID: ${snapshot.endpointId}")
                     appendLine("Platform: ${snapshot.platformVersion}")
                     appendLine("Agent: ${snapshot.agentVersion}")
-                    appendLine("Agent state: ${if (snapshot.agentActive) "active" else "inactive"}")
+                    appendLine("Agent state: ${if (snapshot.runtimeActive) "active" else "inactive"}")
                     appendLine("Capabilities:")
                     append(capabilityLines)
                 }
