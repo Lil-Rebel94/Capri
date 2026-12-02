@@ -41,7 +41,7 @@ class CapriEndpointAgentService : Service() {
             platform = "Android",
             platformVersion = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             agentVersion = appVersion,
-            runtimeActive = true,
+            runtimeActive = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)\n                .getBoolean(CapriRuntimeService.KEY_ACTIVE, false),
             capturedAtEpochMillis = System.currentTimeMillis()
         )
     }
