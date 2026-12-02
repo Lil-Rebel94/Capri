@@ -7,7 +7,6 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.KeyStore
 import java.security.Principal
-import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -48,7 +47,7 @@ class CapriEndpointTlsTransport(
         socket.bind(InetSocketAddress(port), SERVER_BACKLOG)
         serverSocket = socket
         acceptExecutor = Executors.newSingleThreadExecutor()
-        connectionExecutor = Executors.newCachedThreadPool()
+        connectionExecutor = Executors.newFixedThreadPool(MAX_CONCURRENT_CONNECTIONS)
         acceptExecutor?.execute { acceptLoop(socket) }
         return socket.localPort
     }
@@ -89,7 +88,11 @@ class CapriEndpointTlsTransport(
         while (!listener.isClosed) {
             try {
                 val socket = listener.accept() as? SSLSocket ?: continue
-                connectionExecutor?.execute { handleConnection(socket) } ?: socket.close()
+                try {
+                    connectionExecutor?.execute { handleConnection(socket) } ?: socket.close()
+                } catch (_: java.util.concurrent.RejectedExecutionException) {
+                    runCatching { socket.close() }
+                }
             } catch (_: java.net.SocketException) {
                 if (!listener.isClosed) continue
                 return
@@ -250,6 +253,7 @@ class CapriEndpointTlsTransport(
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val SERVER_BACKLOG = 16
+        private const val MAX_CONCURRENT_CONNECTIONS = 4
         private const val CONNECT_TIMEOUT_MILLIS = 4_000
         private const val SOCKET_TIMEOUT_MILLIS = 6_000
         private val PEER_ID_PATTERN = Regex("sha256:[A-F0-9]{64}")
