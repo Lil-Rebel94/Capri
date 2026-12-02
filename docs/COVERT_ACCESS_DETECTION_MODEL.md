@@ -1,77 +1,99 @@
-# Capri Covert-Access Detection Model
+# Access Integrity and Detection Capabilities
 
 ## Purpose
 
-This document teaches Capri to recognize and investigate the *concept* of covert access from a defensive perspective. It does not equate every remote connection, background service, or persistent pairing with a backdoor. Findings must be evidence-based and uncertainty must be explicit.
+Capri should be able to understand a device's expected security state, identify meaningful changes, investigate unfamiliar access paths, and help its owner maintain control. This document defines a future capability model for evidence-based access integrity and security investigation.
 
-## Working definition
+The term *covert access* describes access deliberately concealed from a system's owner or administrators. Capri should understand the concept while distinguishing it from disclosed remote administration, background services, and persistent device pairing.
 
-Covert access is access deliberately concealed from the system's owner or administrators. Depending on the method, it can involve hidden authentication paths, concealed persistence, unauthorized re-entry, or access designed to evade detection. A backdoor is one possible form of covert access; not every remote-access tool is a backdoor.
+## Detection and investigation capabilities
 
-## Detection hypotheses
+### 1. Authentication and identity review
+- Inventory supported account, key, certificate, token, and trust information.
+- Identify newly added or changed identities where platform permissions expose them.
+- Compare authentication configuration with documented or owner-approved baselines.
+- Correlate available authentication events with known devices and owner actions.
 
-Capri may investigate the following observable categories when it has permission and the platform exposes the relevant evidence:
+### 2. Persistence and startup review
+- Inventory visible startup items, services, scheduled jobs, management profiles, VPN profiles, and device-admin grants.
+- Track changes against a known baseline.
+- Identify components that reappear after an owner-approved removal or disable action.
+- Explain legitimate software-update and management explanations alongside suspicious possibilities.
 
-1. **Unexpected authentication paths**
-   - New credentials, keys, certificates, accounts, tokens, or trust relationships.
-   - Authentication succeeding through a path that is absent from the documented configuration.
-   - Repeated failures followed by a success from an unfamiliar identity or endpoint.
-2. **Unexpected persistence**
-   - Newly enabled startup items, services, scheduled jobs, accessibility services, device-admin privileges, VPN profiles, or management enrollment.
-   - A component returning after an authorized uninstall/disable action.
-   - Configuration changes that lack a known installer, owner action, or approved update record.
-3. **Unexpected re-entry or control channels**
-   - New listening services, remote-management agents, tunnels, pairing records, or outbound control connections.
-   - A device reconnecting after its owner revoked the corresponding trust or enrollment.
-   - A process using a network destination or capability inconsistent with its declared role.
-4. **Concealment and integrity anomalies**
-   - Disagreement between user-visible settings and system-reported state.
-   - Missing, discontinuous, disabled, or unexpectedly altered audit records.
-   - Binary, package, signing-certificate, configuration, or permission changes that do not match a trusted baseline.
-5. **Unexpected privilege**
-   - A component gaining sensitive permissions, accessibility access, device-admin status, root-level access, or broader capability grants without a matching authorization event.
-6. **Cross-source correlation**
-   - Correlate timestamps, package/process identity, network observations, permission changes, and owner actions where the platform makes them available.
-   - Do not infer a shared cause from timing alone; record the evidence and alternative explanations.
+### 3. Remote access and communication review
+- Inventory supported listening services, remote-management agents, tunnels, pairing records, and network connections.
+- Distinguish enrolled devices from unknown or retired identities.
+- Verify the state of Capri's own device enrollment and revocation records.
+- Compare a component's observed communication with its documented role.
 
-## Evidence and confidence rules
+### 4. Configuration and integrity review
+- Compare package identity, signing information, configuration, and permissions with trusted baselines.
+- Identify inconsistencies between user-visible settings and available system-reported state.
+- Preserve relevant timestamps, source details, and hashes.
+- Report gaps in telemetry as unknowns rather than treating them as clean results.
 
-- Separate **observed fact**, **inference**, **hypothesis**, and **unknown** in every report.
-- Preserve timestamps, source, scope, collection method, and relevant hashes where available.
-- State platform visibility limits. Android applications cannot reliably inspect every other app's private data or all operating-system activity without privileged access.
-- A single indicator is not proof of a backdoor. Benign explanations can include OS updates, legitimate remote administration, VPNs, device management, accessibility tools, and user-installed automation.
-- Use confidence labels such as *informational*, *needs review*, and *high concern*; explain the evidence supporting each label.
-- Never claim that a device is clean merely because Capri found no indicators.
+### 5. Privilege and permission review
+- Inventory sensitive permissions and capability grants exposed by the platform.
+- Track changes to accessibility, device-admin, VPN, management, and other high-impact permissions where available.
+- Associate changes with known installation, enrollment, and owner-approval events.
 
-## Safe investigation workflow
+### 6. Cross-source correlation
+- Correlate timestamps, process/package identity, network observations, permission changes, and owner actions.
+- Preserve alternative explanations when evidence is incomplete.
+- Separate observed facts, inferences, hypotheses, and unknowns in every report.
 
-1. Confirm the owner-authorized device and the specific investigation scope.
-2. Capture a read-only baseline before changing anything.
-3. Collect only evidence available through supported permissions and interfaces.
-4. Compare against a trusted baseline and correlate independent sources.
-5. Explain each finding, its confidence, likely benign alternatives, and what evidence is missing.
-6. Recommend containment or remediation separately from detection; obtain explicit approval before making changes.
-7. Preserve relevant logs and evidence. Do not disable security controls, tamper with audit records, or attempt unauthorized access to validate a suspicion.
-8. Recheck after owner-approved remediation and clearly report what could and could not be verified.
+## Investigation workflow
 
-## Android-specific limits
+1. Identify the owner-authorized device and the scope of the review.
+2. Capture a read-only baseline.
+3. Collect evidence through supported APIs and approved interfaces.
+4. Compare observations against trusted baselines.
+5. Correlate independent sources and note missing telemetry.
+6. Explain findings, confidence, benign alternatives, and unresolved questions.
+7. Present remediation options separately from detection results.
+8. Obtain owner approval before changing device state.
+9. Preserve relevant records and verify the result after approved remediation.
 
-On an ordinary, non-rooted Android phone, Capri can use supported APIs to inspect its own permissions and state, user-approved Bluetooth/Nearby/Wi-Fi observations, available network information, USB attachments, and selected device settings. Android's sandbox prevents a normal app from comprehensively enumerating other apps' private processes, files, credentials, or traffic. Root, enterprise management, or a companion computer may expose more data but must be treated as separate trust boundaries and explicit setup requirements.
+## Evidence and confidence model
 
-## Acceptance criteria for a future detector
+Every finding should include:
+- Evidence source and collection time.
+- Device and scope.
+- Collection method and relevant hashes, where available.
+- Observed fact, inference, hypothesis, or unknown classification.
+- Confidence level and supporting rationale.
+- Plausible benign explanations.
+- Platform visibility limits and missing evidence.
 
-- Each finding identifies its evidence source and collection time.
-- Unsupported observations are reported as unavailable, not silently assumed absent.
-- The detector distinguishes normal enrolled remote access from unknown or revoked access.
-- Revocation checks verify that the revoked identity cannot use Capri's own authorized connection path.
-- The detector preserves evidence and avoids destructive cleanup.
-- Tests cover benign remote-management configurations, stale records, revoked enrollment, permission changes, missing telemetry, and conflicting signals.
-- UI wording avoids declaring “backdoor detected” unless the evidence supports that specific conclusion.
+A single indicator is not proof of a backdoor. Benign explanations may include operating-system updates, legitimate remote administration, VPNs, device management, accessibility tools, and user-installed automation. Capri should never claim that a device is clean solely because no indicators were found.
 
-## Relationship to other Capri documents
+## Android visibility profile
 
-- `COVERT_ACCESS_CONCEPT_AND_BOUNDARIES.md` records the concept and implementation boundary.
-- `LOW_FOOTPRINT_MODE.md` describes privacy and resource hygiene without promising invisibility.
-- `TAKEOVER_CONTROL_ARCHITECTURE.md` describes authorization and revocation controls.
+On an ordinary, non-rooted Android phone, Capri can use supported APIs to inspect her own permissions and state, user-approved Bluetooth/Nearby/Wi-Fi observations, available network information, USB attachments, and selected device settings. Android's application sandbox limits visibility into other apps' private processes, files, credentials, and traffic.
 
-This model is a defensive roadmap, not a claim that detection is implemented or that Capri can see every system signal.
+A companion computer, enterprise-management enrollment, or separately installed endpoint agent may expose additional information. Each is a distinct integration with its own setup, identity, permissions, and owner controls.
+
+## Future acceptance criteria
+
+A mature detector should:
+- Identify the evidence source and collection time for every finding.
+- Distinguish unavailable telemetry from a verified absence of an indicator.
+- Recognize legitimate enrolled remote access.
+- Detect stale, changed, or revoked enrollment records.
+- Preserve evidence throughout investigation and remediation.
+- Test benign remote-management configurations, stale records, revoked enrollment, permission changes, missing telemetry, and conflicting signals.
+- Use precise language that reflects the strength of the evidence.
+
+## Development path
+
+1. Implement a local read-only security snapshot.
+2. Add supported Android configuration and permission inventory.
+3. Add baseline storage and change comparison.
+4. Add enrolled-device and remote-access inventory.
+5. Add evidence correlation and confidence reporting.
+6. Add owner-reviewed remediation guidance.
+7. Expand through endpoint agents and authorized desktop integrations.
+
+## Current status
+
+This is a defensive capability roadmap, not a claim that comprehensive detection is already implemented. Actual availability must be established from source code, platform permissions, and verified tests.
