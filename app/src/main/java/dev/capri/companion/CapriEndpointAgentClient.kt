@@ -93,6 +93,9 @@ class CapriEndpointAgentClient(context: Context) {
     fun createPairingChallenge(): CapriPairingChallenge? =
         runCatching { binder?.createPairingChallenge() }.getOrNull()
 
+    fun createAuthenticatedPairingChallenge(): CapriAuthenticatedPairingChallenge? =
+        runCatching { binder?.createAuthenticatedPairingChallenge() }.getOrNull()
+
     fun completePairing(
         challengeId: String,
         nonce: String,
