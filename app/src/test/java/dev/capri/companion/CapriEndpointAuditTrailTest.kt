@@ -30,4 +30,25 @@ class CapriEndpointAuditTrailTest {
         assertEquals(2, trail.snapshot(2).size)
         assertEquals(3, trail.snapshot(99).size)
     }
+    @Test fun dispatcherRecordsUnauthorizedCapabilityAttempt() {
+        val trail = CapriEndpointAuditTrail()
+        val pairing = CapriEndpointPairingCore(
+            allowedCapabilities = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
+        )
+        val dispatcher = CapriEndpointCapabilityDispatcher(pairing, {
+            throw AssertionError("Unauthorized requests must not read endpoint data.")
+        }, trail)
+        val peer = "sha256:" + "C".repeat(64)
+
+        val result = dispatcher.dispatch(
+            peer,
+            CapriEndpointRemoteRequest("audit-test-01", CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
+        )
+
+        assertEquals(CapriEndpointRemoteStatus.UNAUTHORIZED, result.status)
+        val event = trail.snapshot().single()
+        assertEquals(peer, event.peerId)
+        assertEquals(CapriEndpointRemoteStatus.UNAUTHORIZED, event.status)
+    }
+
 }
