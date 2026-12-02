@@ -45,7 +45,8 @@ enum class CapriPairingStatus {
     INVALID_PEER,
     INVALID_PROOF,
     NO_VALID_CAPABILITIES,
-    INVALID_REQUEST
+    INVALID_REQUEST,
+    PERSISTENCE_ERROR
 }
 
 data class CapriPairingResult(
