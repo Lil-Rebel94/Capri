@@ -187,6 +187,12 @@ class CapriEndpointPairingCore(
     }
 
     @Synchronized
+    fun activeGrants(): List<CapriCapabilityGrant> {
+        purgeExpired(clock())
+        return grants.values.sortedBy { it.peerId }.toList()
+    }
+
+    @Synchronized
     fun activeGrantCount(): Int {
         purgeExpired(clock())
         return grants.size
