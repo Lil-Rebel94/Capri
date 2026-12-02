@@ -140,6 +140,7 @@ class MainActivity : Activity() {
     private lateinit var endpointRemotePortInput: EditText
     private lateinit var endpointRemotePeerInput: EditText
     private lateinit var endpointRemoteCapabilityInput: EditText
+    private lateinit var endpointAuditStatus: TextView
     private val endpointNetworkExecutor = Executors.newSingleThreadExecutor()
     private var endpointAgentClient: CapriEndpointAgentClient? = null
     private var bleDiscovery: CapriBleDiscovery? = null
@@ -1201,6 +1202,17 @@ class MainActivity : Activity() {
             text = "Query paired remote endpoint"
             setOnClickListener { queryRemoteEndpoint() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        content.addView(Button(this).apply {
+            text = "Refresh remote access audit"
+            setOnClickListener { refreshEndpointAudit() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        endpointAuditStatus = TextView(this).apply {
+            text = "No remote capability requests recorded in this session."
+            textSize = 13f
+            setPadding(0, padding / 2, 0, padding)
+        }
+        content.addView(endpointAuditStatus)
 
         content.addView(TextView(this).apply {
             text = "BLUETOOTH PROXIMITY"; textSize = 20f
@@ -3969,6 +3981,22 @@ class MainActivity : Activity() {
                     }
                     else -> "Remote endpoint returned an empty response."
                 }
+            }
+        }
+    }
+
+    private fun refreshEndpointAudit() {
+        val events = endpointAgentClient?.auditEvents(50)
+        if (events == null) {
+            endpointAuditStatus.text = "Endpoint audit is unavailable. Connect the local endpoint agent first."
+            return
+        }
+        endpointAuditStatus.text = if (events.isEmpty()) {
+            "No remote capability requests recorded in this session."
+        } else {
+            events.joinToString("\\n") { event ->
+                val time = DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(event.occurredAtEpochMillis))
+                "$time  ${event.status}  ${event.capabilityId}\\n${event.peerId}"
             }
         }
     }
