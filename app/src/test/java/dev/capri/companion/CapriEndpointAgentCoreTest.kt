@@ -22,12 +22,53 @@ class CapriEndpointAgentCoreTest {
         assertEquals(
             setOf(
                 CapriEndpointAgentCore.CAPABILITY_DEVICE_INFO,
-                CapriEndpointAgentCore.CAPABILITY_RUNTIME_STATUS
+                CapriEndpointAgentCore.CAPABILITY_RUNTIME_STATUS,
+                CapriEndpointPairingCore.CAPABILITY_RESOURCE_INVENTORY
             ),
             snapshot.capabilities.map { it.id }.toSet()
         )
-        assertTrue(snapshot.capabilities.all { it.available })
+        assertFalse(snapshot.capabilities.first { it.id == CapriEndpointPairingCore.CAPABILITY_RESOURCE_INVENTORY }.available)
+        assertTrue(snapshot.capabilities.filter { it.id != CapriEndpointPairingCore.CAPABILITY_RESOURCE_INVENTORY }.all { it.available })
         assertTrue(snapshot.capabilities.all { it.detail.startsWith("Read-only") })
+    }
+
+    
+    @Test fun publishesResourceInventoryOnlyWhenTelemetryIsAvailable() {
+        val inventory = CapriEndpointResourceInventory(
+            cpuCoreCount = 8,
+            totalPhysicalMemoryBytes = 8_000_000_000,
+            availablePhysicalMemoryBytes = 3_000_000_000,
+            totalDataStorageBytes = 128_000_000_000,
+            availableDataStorageBytes = 64_000_000_000,
+            capturedAtEpochMillis = 2_000
+        )
+        val snapshot = CapriEndpointAgentCore.snapshot(
+            endpointId = "endpoint_0002",
+            displayName = "Device",
+            platform = "Android",
+            platformVersion = "15",
+            agentVersion = "0.1",
+            runtimeActive = false,
+            capturedAtEpochMillis = 2_000,
+            resourceInventory = inventory
+        )
+        assertEquals(inventory, snapshot.resourceInventory)
+        assertTrue(snapshot.capabilities.first {
+            it.id == CapriEndpointPairingCore.CAPABILITY_RESOURCE_INVENTORY
+        }.available)
+    }
+
+    @Test fun rejectsImpossibleResourceInventoryValues() {
+        assertFalse(runCatching {
+            CapriEndpointResourceInventory(
+                cpuCoreCount = 0,
+                totalPhysicalMemoryBytes = 1,
+                availablePhysicalMemoryBytes = 2,
+                totalDataStorageBytes = 1,
+                availableDataStorageBytes = 0,
+                capturedAtEpochMillis = 1
+            )
+        }.isSuccess)
     }
 
     @Test fun rejectsMalformedEndpointIdentityAndMetadata() {
