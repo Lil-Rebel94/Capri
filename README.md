@@ -39,7 +39,19 @@ See [`CAPRI_ADDITIVE_CAPABILITY_EXPANSION_2026-10-31.md`](CAPRI_ADDITIVE_CAPABIL
 
 ## Persistent multi-device presence
 
-See [`docs/PRESENCE_NETWORK_ARCHITECTURE.md`](docs/PRESENCE_NETWORK_ARCHITECTURE.md) for the design of a secure Capri Presence Network: unique device pairing, persistent encrypted reconnects, independent simultaneous endpoints, synchronized live UI, and optional distributed task workers. The current code includes a bounded in-memory endpoint registry model and tests; it does **not** yet implement wireless pairing, network sessions, multi-device UI synchronization, a desktop agent, or distributed compute.
+See [`docs/PRESENCE_NETWORK_ARCHITECTURE.md`](docs/PRESENCE_NETWORK_ARCHITECTURE.md) for the broader Capri Presence Network architecture: unique device identities, persistent encrypted reconnects, independent endpoints, synchronized live UI, and optional distributed task workers.
+
+The Android endpoint implementation now includes:
+
+- Android Keystore-backed device signing identities with fingerprint-derived peer IDs.
+- Signed, expiring, single-use pairing invitations and owner-reviewed capability requests.
+- AES-256-GCM encrypted paired-device grants with Keystore-held keys, expiry, and peer-wide revocation.
+- Local-network discovery and Capri service advertisement through Android NSD/mDNS.
+- Owner-started mutual-TLS 1.2 connections with pinned device fingerprints and bounded connection handling.
+- A grant-checked remote dispatcher for read-only device identity, Capri runtime status, and available CPU/RAM/storage inventory.
+- UI controls for pairing, reviewing/revoking peers, starting the listener, discovering peers, and querying remote endpoints.
+
+This is the first connected endpoint milestone. The next integration work extends the capability adapters, reciprocal pairing experience, reconnect lifecycle, desktop endpoint, synchronized presence, and distributed task execution. JVM and Android instrumented coverage has been added for pairing, authorization, protocol framing, encrypted persistence, TLS identity pinning, and revocation; those tests still need to be executed on the appropriate build/device environments.
 
 ## Action authorization gate
 
