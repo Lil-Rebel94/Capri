@@ -23,6 +23,7 @@ class CapriNetrunnerAgentTest {
         )
         assertEquals(listOf(80, 443), report.results.map { it.port })
         assertEquals(CapriPortState.OPEN, report.results.last().state)
+        assertEquals(CapriSessionState.CLOSED_CLEAN, report.sessionReceipt?.state)
     }
 
     @Test fun refusesWithoutOwnerConfirmation() {
