@@ -21,7 +21,7 @@ data class CapriDevicePublicIdentity(
  * The private key is non-exportable; only the public identity leaves this device.
  */
 class CapriAndroidDeviceIdentity(
-    private val keyAlias: String = DEFAULT_KEY_ALIAS
+    val keyAlias: String = DEFAULT_KEY_ALIAS
 ) {
     fun publicIdentity(): CapriDevicePublicIdentity {
         val publicKey = loadOrCreateKeyPair().public.encoded
