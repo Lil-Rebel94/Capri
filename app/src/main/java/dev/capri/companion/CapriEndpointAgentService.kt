@@ -79,10 +79,14 @@ class CapriEndpointAgentService : Service() {
             val listeningPort = transport.startServer(port)
             endpointTransport = transport
             remoteTransportPort = listeningPort
+            nsdAdvertisement = CapriNsdAdvertisement(applicationContext) { }
+            nsdAdvertisement?.register(deviceIdentity.publicIdentity().peerId, listeningPort)
             listeningPort
         }
 
         fun stopRemoteTransport() = synchronized(this@CapriEndpointAgentService) {
+            nsdAdvertisement?.stop()
+            nsdAdvertisement = null
             endpointTransport?.close()
             endpointTransport = null
             remoteTransportPort = 0
@@ -127,6 +131,7 @@ class CapriEndpointAgentService : Service() {
     }
     @Volatile private var endpointTransport: CapriEndpointTlsTransport? = null
     @Volatile private var remoteTransportPort: Int = 0
+    @Volatile private var nsdAdvertisement: CapriNsdAdvertisement? = null
     private val endpointBinder = EndpointBinder()
 
     override fun onBind(intent: Intent?): IBinder = endpointBinder
