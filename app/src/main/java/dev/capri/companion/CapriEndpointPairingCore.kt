@@ -71,12 +71,18 @@ class CapriEndpointPairingCore(
     init {
         require(challengeLifetimeMillis in 1_000L..MAX_LIFETIME_MILLIS)
         require(grantLifetimeMillis in 1_000L..MAX_LIFETIME_MILLIS)
-        grantStore?.load()?.forEach { grant ->
+        val now = clock()
+        val storedGrants = grantStore?.load().orEmpty()
+        require(storedGrants.size <= MAX_ACTIVE_GRANTS)
+        storedGrants.forEach { grant ->
             require(grant.grantId.isNotBlank() && grant.peerId.isNotBlank())
             require(grant.capabilities.isNotEmpty() && grant.capabilities.all { it in ALLOWED_CAPABILITIES })
-            require(grant.expiresAtEpochMillis > clock())
-            grants[grant.grantId] = grant
+            require(grant.expiresAtEpochMillis > grant.createdAtEpochMillis)
+            if (grant.expiresAtEpochMillis > now) {
+                require(grants.put(grant.grantId, grant) == null) { "Duplicate grant identifier." }
+            }
         }
+        if (grants.size != storedGrants.size) persistGrants(grants.values.toList())
     }
 
     @Synchronized
@@ -145,6 +151,9 @@ class CapriEndpointPairingCore(
             createdAtEpochMillis = now,
             expiresAtEpochMillis = now + grantLifetimeMillis
         )
+        if (grants.size >= MAX_ACTIVE_GRANTS) {
+            return CapriPairingResult(CapriPairingStatus.INVALID_REQUEST)
+        }
         persistGrants(grants.values.toList() + grant)
         grants[grant.grantId] = grant
         return CapriPairingResult(CapriPairingStatus.PAIRED, grant)
@@ -215,6 +224,7 @@ class CapriEndpointPairingCore(
         const val DEFAULT_GRANT_LIFETIME_MILLIS = 86_400_000L
         private const val MAX_LIFETIME_MILLIS = 31_536_000_000L
         private const val MAX_PENDING_CHALLENGES = 64
+        private const val MAX_ACTIVE_GRANTS = 256
         private const val MAX_REQUESTED_CAPABILITIES = 32
         private const val MAX_CAPABILITY_ID_LENGTH = 96
     }
