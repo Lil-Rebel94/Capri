@@ -35,9 +35,9 @@ class CapriEndpointAuditTrailTest {
         val pairing = CapriEndpointPairingCore(
             allowedCapabilities = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
         )
-        val dispatcher = CapriEndpointCapabilityDispatcher(pairing, {
+        val dispatcher = CapriEndpointCapabilityDispatcher(pairing, trail) {
             throw AssertionError("Unauthorized requests must not read endpoint data.")
-        }, trail)
+        }
         val peer = "sha256:" + "C".repeat(64)
 
         val result = dispatcher.dispatch(
