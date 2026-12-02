@@ -91,7 +91,7 @@ def evaluate_action(request: ActionRequest) -> PolicyResult:
             request.thermal_power_verified,
         ))
         if not safe_preflight:
-            return PolicyResult(Decision.DENY, "Capri S10 modification lacks verified compatibility, backup, rollback, or thermal/power checks.")
+            return PolicyResult(Decision.DENY, "Capri S10 modification lacks verified preflight checks: compatibility, backup, rollback, or thermal/power.")
         if not request.owner_approval_verified:
             return PolicyResult(Decision.REQUIRE_OWNER_APPROVAL, "Capri S10 modification requires Raven's specific approval after safety preflight.")
         return PolicyResult(Decision.REQUIRE_OWNER_APPROVAL, "Approval recorded; target-side guarded execution is still required.")

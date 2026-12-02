@@ -76,7 +76,7 @@ class ImprovementProposalStore:
             canonical = ImprovementProposalStore._canonical(body)
             fingerprint = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
-            raise ProposalIntegrityError("Stored proposal content is not valid canonical JSON.") from exc
+            raise ProposalIntegrityError("Stored proposal content failed its integrity check: not valid canonical JSON.") from exc
         if canonical != raw or not hmac.compare_digest(fingerprint, row["content_hash"]):
             raise ProposalIntegrityError("Stored proposal content failed its SHA-256 integrity check.")
         return {
