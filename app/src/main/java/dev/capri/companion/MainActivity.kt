@@ -3839,6 +3839,15 @@ class MainActivity : Activity() {
                     }
                     appendLine("Capabilities:")
                     append(capabilityLines)
+                    snapshot.resourceInventory?.let { resources ->
+                        appendLine()
+                        appendLine("Resource inventory:")
+                        appendLine("CPU cores: ${resources.cpuCoreCount}")
+                        appendLine("Physical RAM: ${android.text.format.Formatter.formatFileSize(this@MainActivity, resources.totalPhysicalMemoryBytes)}")
+                        appendLine("Available RAM: ${android.text.format.Formatter.formatFileSize(this@MainActivity, resources.availablePhysicalMemoryBytes)}")
+                        appendLine("Data storage: ${android.text.format.Formatter.formatFileSize(this@MainActivity, resources.totalDataStorageBytes)}")
+                        appendLine("Available storage: ${android.text.format.Formatter.formatFileSize(this@MainActivity, resources.availableDataStorageBytes)}")
+                    }
                 }
                 refreshEndpointGrants()
             }
