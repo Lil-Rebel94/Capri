@@ -1477,13 +1477,17 @@ class MainActivity : Activity() {
                     )
                     nsdResults.text = if (current.startsWith("No services") ||
                         current.startsWith("Listening")) entry else current + "\n\n" + entry
+                    val expectedPeerId = endpointRemotePeerInput.text.toString().trim()
                     if (service.serviceType == CapriNsdAdvertisement.SERVICE_TYPE &&
                         service.peerId?.matches(Regex("sha256:[A-F0-9]{64}")) == true
                     ) {
-                        endpointRemoteHostInput.setText(service.host)
-                        endpointRemotePortInput.setText(service.port.toString())
-                        endpointRemotePeerInput.setText(service.peerId)
-                        endpointTransportStatus.text = "Found Capri listener ${service.name}. Address and certificate fingerprint are filled in; connect to verify the TLS identity."
+                        if (expectedPeerId == service.peerId) {
+                            endpointRemoteHostInput.setText(service.host)
+                            endpointRemotePortInput.setText(service.port.toString())
+                            endpointTransportStatus.text = "Found the expected Capri peer ${service.name}. Address filled in; mutual TLS will verify its certificate."
+                        } else {
+                            endpointTransportStatus.text = "Found Capri service ${service.name}, but its fingerprint does not match the peer pinned by the pairing exchange."
+                        }
                     }
                 }
             },
@@ -3784,6 +3788,7 @@ class MainActivity : Activity() {
                 put("type", "capri-pairing-response-v1")
                 put("challengeId", challengeId)
                 put("nonce", nonce)
+                put("targetPeerId", targetPeerId)
                 put("peerId", identity.peerId)
                 put("publicKey", identity.publicKeyBase64)
                 put("capabilities", org.json.JSONArray(capabilities.sorted()))
@@ -3792,7 +3797,8 @@ class MainActivity : Activity() {
         }
         result.onSuccess { payload ->
             endpointPairingPayloadInput.setText(payload)
-            endpointPairingStatus.text = "Invitation verified and signed. Return this response to the device that created the invitation."
+            endpointRemotePeerInput.setText(JSONObject(payload).getString("targetPeerId"))
+            endpointPairingStatus.text = "Invitation verified and signed. The target fingerprint is pinned in the remote connection field. Return this response to the device that created the invitation."
         }.onFailure { error ->
             endpointPairingStatus.text = "Could not sign invitation: ${error.message ?: error.javaClass.simpleName}"
         }
