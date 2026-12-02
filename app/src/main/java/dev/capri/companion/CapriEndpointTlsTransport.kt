@@ -46,6 +46,7 @@ class CapriEndpointTlsTransport(
         val socket = context.serverSocketFactory.createServerSocket() as SSLServerSocket
         socket.reuseAddress = true
         socket.enabledProtocols = supportedTlsProtocols(socket.supportedProtocols)
+        socket.enabledCipherSuites = supportedCipherSuites(socket.supportedCipherSuites)
         socket.needClientAuth = true
         socket.bind(InetSocketAddress(port), SERVER_BACKLOG)
         serverSocket = socket
@@ -76,6 +77,7 @@ class CapriEndpointTlsTransport(
         socket.use {
             it.soTimeout = SOCKET_TIMEOUT_MILLIS
             it.enabledProtocols = supportedTlsProtocols(it.supportedProtocols)
+            it.enabledCipherSuites = supportedCipherSuites(it.supportedCipherSuites)
             it.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MILLIS)
             it.startHandshake()
             val output = DataOutputStream(it.outputStream)
@@ -121,6 +123,7 @@ class CapriEndpointTlsTransport(
             try {
                 it.soTimeout = SOCKET_TIMEOUT_MILLIS
                 it.enabledProtocols = supportedTlsProtocols(it.supportedProtocols)
+                it.enabledCipherSuites = supportedCipherSuites(it.supportedCipherSuites)
                 it.startHandshake()
                 val certificate = it.session.peerCertificates.firstOrNull() as? X509Certificate
                     ?: throw CertificateException("Client certificate is missing.")
@@ -250,6 +253,17 @@ class CapriEndpointTlsTransport(
     private fun supportedTlsProtocols(available: Array<String>): Array<String> {
         val enabled = available.filter { it == "TLSv1.2" }.toTypedArray()
         if (enabled.isEmpty()) throw IllegalStateException("TLS 1.2 is unavailable on this device.")
+        return enabled
+    }
+
+    private fun supportedCipherSuites(available: Array<String>): Array<String> {
+        val enabled = available.filter {
+            it.contains("ECDHE_RSA") &&
+                (it.contains("AES_128_GCM") || it.contains("AES_256_GCM"))
+        }.toTypedArray()
+        if (enabled.isEmpty()) {
+            throw IllegalStateException("No supported ECDHE-RSA AES-GCM TLS cipher suite is available.")
+        }
         return enabled
     }
 
