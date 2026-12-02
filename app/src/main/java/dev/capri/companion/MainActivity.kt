@@ -3631,12 +3631,20 @@ class MainActivity : Activity() {
                 val capabilityLines = snapshot.capabilities.joinToString("\n") {
                     "${it.id}: ${if (it.available) "available" else "unavailable"}"
                 }
+                val identity = client.publicIdentity()
                 endpointAgentStatus.text = buildString {
                     appendLine("Endpoint: ${snapshot.displayName}")
                     appendLine("ID: ${snapshot.endpointId}")
                     appendLine("Platform: ${snapshot.platformVersion}")
                     appendLine("Agent: ${snapshot.agentVersion}")
                     appendLine("Agent state: ${if (snapshot.runtimeActive) "active" else "inactive"}")
+                    if (identity != null) {
+                        appendLine("Authenticated identity: ready")
+                        appendLine("Peer ID: ${identity.peerId}")
+                        appendLine("SHA-256 fingerprint: ${identity.fingerprintSha256}")
+                    } else {
+                        appendLine("Authenticated identity: unavailable")
+                    }
                     appendLine("Capabilities:")
                     append(capabilityLines)
                 }
