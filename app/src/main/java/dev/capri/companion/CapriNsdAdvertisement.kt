@@ -43,6 +43,7 @@ class CapriNsdAdvertisement(
                 this.serviceName = serviceName
                 this.serviceType = SERVICE_TYPE
                 this.port = port
+                setAttribute("peer_id", peerId)
             }
             manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration)
             true
