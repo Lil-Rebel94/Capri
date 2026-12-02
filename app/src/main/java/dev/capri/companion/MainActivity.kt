@@ -70,6 +70,7 @@ class MainActivity : Activity() {
     private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
     private val voicePackImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-voice-pack-import").apply { isDaemon = true } }
     private val vocalPerformanceExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-vocal-performance").apply { isDaemon = true } }
+    private val netrunnerExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-netrunner").apply { isDaemon = true } }
     @Volatile private var voicePackImportInProgress = false
     @Volatile private var voicePackTemporaryImport = false
     @Volatile private var activeDevelopmentRequestId: String? = null
@@ -1183,6 +1184,7 @@ class MainActivity : Activity() {
         homeScreen.onManageConnections = { showConnectionsDialog() }
         homeScreen.onManageVoice = { showVoicePackManagerDialog() }
         homeScreen.onManageContinuity = { showInternalStateDialog() }
+        homeScreen.onManageNetrunner = { showNetrunnerDialog() }
         homeScreen.onVoiceInput = { startVoiceInput() }
         homeScreen.onStatusRequested = { refreshHomeStatus() }
         setContentView(homeScreen)
@@ -1645,6 +1647,83 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         startActivityForResult(picker, REQUEST_IMPORT_GGUF)
+    }
+
+    private fun showNetrunnerDialog() {
+        val hostInput = EditText(this).apply {
+            hint = "Exact private IP (for example 192.168.1.20)"
+            setSingleLine(true)
+        }
+        val portsInput = EditText(this).apply {
+            hint = "Exact TCP ports, comma-separated (no ranges)"
+            setSingleLine(true)
+            setText("22,80,443,5555,5556,5557,5558,5559,8000,8080,8443")
+        }
+        val confirmation = CheckBox(this).apply {
+            text = "I own this device/network or have explicit permission to assess this exact target."
+            isChecked = false
+        }
+        val explanation = TextView(this).apply {
+            text = "LOCAL NETRUNNER\nChecks only the exact private/loopback IP and ports entered below (maximum 16). No public targets, credential attempts, exploits, stealth, persistence, or access-control bypass. Android and target-device permissions remain in force."
+            textSize = 14f
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        val status = TextView(this).apply {
+            text = "Ready. Nothing runs until you confirm and press Run."
+            textSize = 13f
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            addView(explanation)
+            addView(hostInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(portsInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(confirmation, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(status, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("NETRUNNER // LOCAL")
+            .setView(panel)
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Run bounded check") { _, _ ->
+                val host = hostInput.text.toString().trim()
+                val ports = portsInput.text.toString().split(",").mapNotNull { it.trim().toIntOrNull() }
+                if (!confirmation.isChecked) {
+                    status.text = "Blocked: explicit owner authorization is required."
+                    homeScreen.setConversationText(status.text.toString())
+                    return@setPositiveButton
+                }
+                if (ports.isEmpty() || ports.size != portsInput.text.toString().split(",").size) {
+                    status.text = "Enter exact comma-separated port numbers. Port ranges are not accepted."
+                    homeScreen.setConversationText(status.text.toString())
+                    return@setPositiveButton
+                }
+                status.text = "Assessing the owner-listed local target…"
+                val started = System.currentTimeMillis()
+                val request = CapriNetrunnerRequest(
+                    host = host,
+                    ports = ports,
+                    ownerConfirmed = true,
+                    startedAtEpochMillis = started,
+                    expiresAtEpochMillis = started + 120_000L
+                )
+                netrunnerExecutor.execute {
+                    val result = runCatching { CapriNetrunnerAgent().run(request, System.currentTimeMillis()) }
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        val report = result.fold(
+                            { it.toText() },
+                            { "NETRUNNER BLOCKED\n${it.message ?: "Assessment could not run."}" }
+                        )
+                        homeScreen.setConversationText(report)
+                        homeScreen.setStatusItems(listOf(
+                            "Netrunner" to if (result.isSuccess) "Assessment complete" else "Blocked",
+                            "Target" to host
+                        ))
+                    }
+                }
+            }
+            .show()
     }
 
     private fun showConnectionsDialog() {
