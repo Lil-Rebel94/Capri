@@ -144,6 +144,12 @@ object CapriToolbox {
             "USB connection alone does not grant unrestricted access. The target must expose a supported protocol; Android-device ADB requires USB debugging and the target's authorization prompt."
         ),
         CapriTool(
+            "session_footprint_intelligence", "Device control", "Session footprint intelligence",
+            "Track authorized sessions, minimize unnecessary task data and temporary state, release Capri-created resources, recover interrupted sessions, and verify close-out on enrolled endpoints.",
+            CapriToolStatus.PLANNED,
+            "Requires an authenticated endpoint agent, session registry, resource ownership tracking, typed cleanup/status APIs, and endpoint integration tests. This is privacy and resource hygiene; endpoint security records remain intact. No live remote cleanup engine exists yet."
+        ),
+        CapriTool(
             "takeover_session_policy", "Device control", "Consent-bound takeover sessions",
             "Create persistent, device-specific control grants after explicit user approval and endpoint authentication; reconnect until revoked and gate each operation by approved capability and risk level.",
             CapriToolStatus.AVAILABLE,
