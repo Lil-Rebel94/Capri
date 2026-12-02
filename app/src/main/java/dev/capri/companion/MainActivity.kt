@@ -1087,7 +1087,7 @@ class MainActivity : Activity() {
             setPadding(0, padding, 0, padding / 2)
         })
         content.addView(TextView(this).apply {
-            text = "Inspect this Capri installation as an enrolled Android endpoint. The first agent exposes read-only device identity and local agent status; remote pairing and authenticated transport are the next integration layer."
+            text = "Inspect this Android endpoint, exchange signed pairing invitations between Capri devices, review capability grants, and revoke paired peers. Encrypted cross-device transport is still under development."
             textSize = 14f
         })
         endpointAgentStatus = TextView(this).apply {
@@ -3840,6 +3840,7 @@ class MainActivity : Activity() {
                     appendLine("Capabilities:")
                     append(capabilityLines)
                 }
+                refreshEndpointGrants()
             }
 
             override fun onDisconnected() {
