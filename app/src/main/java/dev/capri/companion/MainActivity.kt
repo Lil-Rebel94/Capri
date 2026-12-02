@@ -3628,7 +3628,7 @@ class MainActivity : Activity() {
         endpointAgentStatus.text = "Connecting to the local Android endpoint agent…"
         val accepted = client.bind(object : CapriEndpointAgentClient.Listener {
             override fun onConnected(snapshot: CapriEndpointSnapshot) {
-                val capabilityLines = snapshot.capabilities.joinToString("\\n") {
+                val capabilityLines = snapshot.capabilities.joinToString("\n") {
                     "${it.id}: ${if (it.available) "available" else "unavailable"}"
                 }
                 endpointAgentStatus.text = buildString {
