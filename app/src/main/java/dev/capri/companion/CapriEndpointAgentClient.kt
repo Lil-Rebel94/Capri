@@ -79,6 +79,17 @@ class CapriEndpointAgentClient(context: Context) {
     fun snapshot(): CapriEndpointSnapshot? =
         runCatching { binder?.snapshot() }.getOrNull()
 
+    fun publicIdentity(): CapriDevicePublicIdentity? =
+        runCatching { binder?.publicIdentity() }.getOrNull()
+
+    fun signPairingRequest(
+        peerId: String,
+        nonce: String,
+        requestedCapabilities: Set<String>
+    ): ByteArray? = runCatching {
+        binder?.signPairingRequest(peerId, nonce, requestedCapabilities)
+    }.getOrNull()
+
     @Synchronized
     fun unbind() {
         if (bound) {
