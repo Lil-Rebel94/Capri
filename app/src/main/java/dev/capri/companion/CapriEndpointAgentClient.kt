@@ -107,8 +107,8 @@ class CapriEndpointAgentClient(context: Context) {
         )
     }.getOrNull()
 
-    fun activeGrants(): List<CapriPairedDeviceGrant> =
-        runCatching { binder?.activeGrants().orEmpty() }.getOrDefault(emptyList())
+    fun activeGrants(): List<CapriPairedDeviceGrant>? =
+        runCatching { binder?.activeGrants() }.getOrNull()
 
     fun isPeerAuthorized(grantId: String, peerId: String, capability: String): Boolean =
         runCatching { binder?.isPeerAuthorized(grantId, peerId, capability) == true }
@@ -117,8 +117,8 @@ class CapriEndpointAgentClient(context: Context) {
     fun revokeGrant(grantId: String): Boolean =
         runCatching { binder?.revokeGrant(grantId) == true }.getOrDefault(false)
 
-    fun revokePeer(peerId: String): Int =
-        runCatching { binder?.revokePeer(peerId) ?: 0 }.getOrDefault(0)
+    fun revokePeer(peerId: String): Int? =
+        runCatching { binder?.revokePeer(peerId) }.getOrNull()
 
     @Synchronized
     fun unbind() {
