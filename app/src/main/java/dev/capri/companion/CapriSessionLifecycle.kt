@@ -4,6 +4,7 @@ import java.util.UUID
 
 enum class CapriSessionState {
     OPEN,
+    CLOSING,
     CLOSED_CLEAN,
     CLEANUP_INCOMPLETE,
     CLOSURE_UNVERIFIED
@@ -100,6 +101,7 @@ class CapriSessionLifecycle(
             if (session.state != CapriSessionState.OPEN) return session.toReceipt()
             require(nowEpochMillis >= session.openedAt) { "Close time cannot precede session start." }
             session.interrupted = interrupted
+            session.state = CapriSessionState.CLOSING
             pending = session.cleanups.asReversed()
             session.cleanups.clear()
         }
