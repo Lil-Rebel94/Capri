@@ -162,10 +162,10 @@ object CapriToolbox {
             "This build can perform a single bounded TCP connection check only for an exact host/port in an active scope. It does not enumerate ports or exploit services. Lab validation requires a lab-only scope and per-run confirmation."
         ),
         CapriTool(
-            "network_discovery", "Security research", "Network and service discovery",
-            "Future bounded discovery of local hosts, exposed services, protocol fingerprints, and lab-only Wi-Fi boundary probes.",
-            CapriToolStatus.PLANNED,
-            "Active probes require an exact, unexpired owner-defined scope. Discovery never expands the authorized target list."
+            "network_discovery", "Security research", "Local netrunner assessment",
+            "Run owner-confirmed TCP reachability checks against an exact private-network IP and up to 16 explicitly listed ports.",
+            CapriToolStatus.AVAILABLE,
+            "The current agent accepts private, loopback, or link-local IP literals only; requires explicit owner confirmation; and never expands targets or ports. It does not authenticate, exploit, evade detection, persist, or bypass access controls."
         ),
         CapriTool(
             "vulnerability_assessment", "Security research", "Configuration and vulnerability assessment",
