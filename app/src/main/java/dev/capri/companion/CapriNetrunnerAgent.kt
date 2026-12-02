@@ -42,8 +42,9 @@ class CapriNetrunnerAgent(
             "Owner confirmation is required before Capri can assess a target."
         }
         require(request.startedAtEpochMillis >= 0 &&
-            request.expiresAtEpochMillis > request.startedAtEpochMillis) {
-            "Assessment time window is invalid."
+            request.expiresAtEpochMillis > request.startedAtEpochMillis &&
+            request.expiresAtEpochMillis - request.startedAtEpochMillis <= MAX_WINDOW_MILLIS) {
+            "Assessment time window must be positive and no longer than ten minutes."
         }
         require(nowEpochMillis in request.startedAtEpochMillis until request.expiresAtEpochMillis) {
             "Assessment authorization is not currently active."
