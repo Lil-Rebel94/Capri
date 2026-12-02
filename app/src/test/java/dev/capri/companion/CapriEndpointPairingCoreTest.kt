@@ -143,6 +143,53 @@ class CapriEndpointPairingCoreTest {
         assertEquals(0, core.activeGrantCount())
     }
 
+    @Test fun restoresPersistedGrantsWhenCoreIsRecreated() {
+        class MemoryStore : CapriCapabilityGrantStore {
+            var saved: List<CapriCapabilityGrant> = emptyList()
+            override fun load() = saved
+            override fun save(grants: List<CapriCapabilityGrant>) { saved = grants.toList() }
+        }
+        val store = MemoryStore()
+        val firstCore = CapriEndpointPairingCore(grantStore = store)
+        val challenge = firstCore.createChallenge()
+        val peer = "android-peer-0011"
+        val requested = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
+        val grant = firstCore.completePairing(
+            challenge.challengeId, challenge.nonce, peer, requested,
+            CapriEndpointPairingCore.pairingTranscript(peer, challenge.nonce, requested),
+            { id, nonce, capabilities, proof ->
+                proof.contentEquals(CapriEndpointPairingCore.pairingTranscript(id, nonce, capabilities))
+            }
+        ).grant!!
+        val recreatedCore = CapriEndpointPairingCore(grantStore = store)
+        assertTrue(recreatedCore.isAuthorized(grant.grantId, peer, CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO))
+    }
+
+    @Test fun failedGrantPersistenceDoesNotCreateAnInMemoryGrant() {
+        val failingStore = object : CapriCapabilityGrantStore {
+            override fun load() = emptyList<CapriCapabilityGrant>()
+            override fun save(grants: List<CapriCapabilityGrant>) {
+                throw IllegalStateException("simulated storage failure")
+            }
+        }
+        val core = CapriEndpointPairingCore(grantStore = failingStore)
+        val challenge = core.createChallenge()
+        val peer = "android-peer-0012"
+        val requested = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
+        try {
+            core.completePairing(
+                challenge.challengeId, challenge.nonce, peer, requested,
+                CapriEndpointPairingCore.pairingTranscript(peer, challenge.nonce, requested),
+                { id, nonce, capabilities, proof ->
+                    proof.contentEquals(CapriEndpointPairingCore.pairingTranscript(id, nonce, capabilities))
+                }
+            )
+            fail("Pairing must fail when grant persistence fails")
+        } catch (_: IllegalStateException) {
+            assertEquals(0, core.activeGrantCount())
+        }
+    }
+
     @Test fun pairingTranscriptIsStableAndCapabilityOrderIndependent() {
         val first = CapriEndpointPairingCore.pairingTranscript(
             "android-peer-0009", "nonce-value",
