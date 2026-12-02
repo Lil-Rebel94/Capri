@@ -107,6 +107,13 @@ class CapriEndpointAgentClient(context: Context) {
         )
     }.getOrNull()
 
+    fun dispatchRemoteRequest(
+        peerId: String,
+        request: CapriEndpointRemoteRequest
+    ): CapriEndpointRemoteResult? = runCatching {
+        binder?.dispatchRemoteRequest(peerId, request)
+    }.getOrNull()
+
     fun activeGrants(): List<CapriPairedDeviceGrant>? =
         runCatching { binder?.activeGrants() }.getOrNull()
 
