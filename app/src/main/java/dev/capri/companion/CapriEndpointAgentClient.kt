@@ -79,6 +79,9 @@ class CapriEndpointAgentClient(context: Context) {
     fun snapshot(): CapriEndpointSnapshot? =
         runCatching { binder?.snapshot() }.getOrNull()
 
+    fun auditEvents(limit: Int = 50): List<CapriEndpointAuditEvent>? =
+        runCatching { binder?.auditEvents(limit) }.getOrNull()
+
     fun publicIdentity(): CapriDevicePublicIdentity? =
         runCatching { binder?.publicIdentity() }.getOrNull()
 
