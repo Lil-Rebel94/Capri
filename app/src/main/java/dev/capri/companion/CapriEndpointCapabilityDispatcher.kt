@@ -34,8 +34,8 @@ data class CapriEndpointRemoteResult(
 
 class CapriEndpointCapabilityDispatcher(
     private val pairing: CapriEndpointPairingCore,
-    private val snapshotProvider: () -> CapriEndpointSnapshot,
-    private val auditTrail: CapriEndpointAuditTrail? = null
+    private val auditTrail: CapriEndpointAuditTrail? = null,
+    private val snapshotProvider: () -> CapriEndpointSnapshot
 ) {
     fun dispatch(peerId: String, request: CapriEndpointRemoteRequest): CapriEndpointRemoteResult {
         if (!peerId.matches(PEER_ID_PATTERN) ||
