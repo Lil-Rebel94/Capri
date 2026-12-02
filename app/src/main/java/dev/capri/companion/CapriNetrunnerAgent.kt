@@ -77,7 +77,7 @@ class CapriNetrunnerAgent(
         }
         val open = results.count { it.state == CapriPortState.OPEN }
         val summary = "Checked ${results.size} owner-listed TCP ports; $open accepted a TCP connection."
-        return CapriNetrunnerReport(host, results, nowEpochMillis, summary)
+        return CapriNetrunnerReport(host, results, System.currentTimeMillis(), summary)
     }
 
     private fun isLiteralIpAddress(host: String): Boolean {
