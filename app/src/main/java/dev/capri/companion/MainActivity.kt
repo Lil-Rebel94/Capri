@@ -3777,6 +3777,10 @@ class MainActivity : Activity() {
             return
         }
         val grants = client.activeGrants()
+        if (grants == null) {
+            endpointPairedDevicesStatus.text = "Paired-device records could not be read. Check the secure store and reconnect the endpoint agent."
+            return
+        }
         endpointPairedDevicesStatus.text = if (grants.isEmpty()) {
             "No active paired-device grants."
         } else {
@@ -3803,10 +3807,10 @@ class MainActivity : Activity() {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Revoke") { _, _ ->
                 val count = client.revokePeer(peerId)
-                endpointPairedDevicesStatus.text = if (count > 0) {
-                    "Revoked $count grant(s) for $peerId."
-                } else {
-                    "No active grants were found for $peerId."
+                endpointPairedDevicesStatus.text = when {
+                    count == null -> "Revocation could not be confirmed. The secure grant store may be unavailable."
+                    count > 0 -> "Revoked $count grant(s) for $peerId."
+                    else -> "No active grants were found for $peerId."
                 }
                 refreshEndpointGrants()
             }
