@@ -1477,6 +1477,14 @@ class MainActivity : Activity() {
                     )
                     nsdResults.text = if (current.startsWith("No services") ||
                         current.startsWith("Listening")) entry else current + "\n\n" + entry
+                    if (service.serviceType == CapriNsdAdvertisement.SERVICE_TYPE &&
+                        service.peerId?.matches(Regex("sha256:[A-F0-9]{64}")) == true
+                    ) {
+                        endpointRemoteHostInput.setText(service.host)
+                        endpointRemotePortInput.setText(service.port.toString())
+                        endpointRemotePeerInput.setText(service.peerId)
+                        endpointTransportStatus.text = "Found Capri listener ${service.name}. Address and certificate fingerprint are filled in; connect to verify the TLS identity."
+                    }
                 }
             },
             onServiceLost = { service ->
