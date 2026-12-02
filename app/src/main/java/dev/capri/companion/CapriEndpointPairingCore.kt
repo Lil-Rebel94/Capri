@@ -71,7 +71,7 @@ class CapriEndpointPairingCore(
 
     /**
      * The challenge is consumed before proof validation, so failed attempts cannot replay it.
-     * The verifier must validate a cryptographic signature/MAC that binds nonce + peerId.
+     * The verifier must validate a cryptographic signature/MAC over a canonical transcript containing nonce, peerId, and the sorted requested capability IDs.
      */
     @Synchronized
     fun completePairing(
@@ -80,7 +80,7 @@ class CapriEndpointPairingCore(
         peerId: String,
         requestedCapabilities: Set<String>,
         proof: ByteArray,
-        verifyProof: (peerId: String, nonce: String, proof: ByteArray) -> Boolean
+        verifyProof: (peerId: String, nonce: String, requestedCapabilities: Set<String>, proof: ByteArray) -> Boolean
     ): CapriPairingResult {
         val challenge = pending.remove(challengeId)
             ?: return CapriPairingResult(CapriPairingStatus.INVALID_CHALLENGE)
@@ -99,7 +99,7 @@ class CapriEndpointPairingCore(
         if (!peerId.matches(Regex("[A-Za-z0-9._:-]{8,160}"))) {
             return CapriPairingResult(CapriPairingStatus.INVALID_PEER)
         }
-        if (proof.isEmpty() || !runCatching { verifyProof(peerId, nonce, proof.copyOf()) }.getOrDefault(false)) {
+        if (proof.isEmpty() || !runCatching { verifyProof(peerId, nonce, requestedCapabilities.toSet(), proof.copyOf()) }.getOrDefault(false)) {
             return CapriPairingResult(CapriPairingStatus.INVALID_PROOF)
         }
 
