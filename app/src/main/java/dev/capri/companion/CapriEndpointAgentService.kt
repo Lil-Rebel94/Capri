@@ -1,10 +1,13 @@
 package dev.capri.companion
 
+import android.app.ActivityManager
 import android.app.Service
 import android.content.Intent
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.Environment
+import android.os.StatFs
 import java.util.UUID
 import java.util.Base64
 
@@ -85,6 +88,21 @@ class CapriEndpointAgentService : Service() {
 
     override fun onBind(intent: Intent?): IBinder = endpointBinder
 
+    private fun readResourceInventory(): CapriEndpointResourceInventory? = runCatching {
+        val memoryManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo().also(memoryManager::getMemoryInfo)
+        val storage = StatFs(Environment.getDataDirectory().absolutePath)
+        val blockSize = storage.blockSizeLong
+        CapriEndpointResourceInventory(
+            cpuCoreCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1),
+            totalPhysicalMemoryBytes = memory.totalMem,
+            availablePhysicalMemoryBytes = memory.availMem.coerceIn(0L, memory.totalMem),
+            totalDataStorageBytes = storage.blockCountLong * blockSize,
+            availableDataStorageBytes = storage.availableBlocksLong * blockSize,
+            capturedAtEpochMillis = System.currentTimeMillis()
+        )
+    }.getOrNull()
+
     private fun buildSnapshot(): CapriEndpointSnapshot {
         val preferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val endpointId = preferences.getString(KEY_ENDPOINT_ID, null) ?: UUID.randomUUID()
@@ -105,7 +123,8 @@ class CapriEndpointAgentService : Service() {
             agentVersion = appVersion,
             runtimeActive = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
                 .getBoolean(CapriRuntimeService.KEY_ACTIVE, false),
-            capturedAtEpochMillis = System.currentTimeMillis()
+            capturedAtEpochMillis = System.currentTimeMillis(),
+            resourceInventory = readResourceInventory()
         )
     }
 
