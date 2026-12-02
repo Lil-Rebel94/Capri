@@ -19,7 +19,8 @@ data class CapriNetrunnerReport(
     val host: String,
     val results: List<CapriPortProbeResult>,
     val completedAtEpochMillis: Long,
-    val summary: String
+    val summary: String,
+    val sessionReceipt: CapriSessionReceipt? = null
 ) {
     fun toText(): String = buildString {
         appendLine("CAPRI NETRUNNER — LOCAL AUTHORIZED ASSESSMENT")
@@ -28,6 +29,9 @@ data class CapriNetrunnerReport(
         results.forEach { result ->
             appendLine("${result.port}/tcp  ${result.state} — ${result.detail}")
         }
+        sessionReceipt?.let { receipt ->
+            appendLine("Session close-out: ${receipt.state} (${receipt.sessionId})")
+        }
         appendLine("No login, exploit, or bypass attempts were made.")
     }
 }
@@ -35,7 +39,8 @@ data class CapriNetrunnerReport(
 class CapriNetrunnerAgent(
     private val probe: CapriServiceProbe = CapriServiceProbe(),
     private val checkPort: (CapriAssessmentScope, String, Int, Long) -> CapriPortProbeResult =
-        { scope, host, port, now -> probe.checkTcpPort(scope, host, port, now) }
+        { scope, host, port, now -> probe.checkTcpPort(scope, host, port, now) },
+    private val sessionLifecycle: CapriSessionLifecycle = CapriSessionLifecycle()
 ) {
     fun run(request: CapriNetrunnerRequest, nowEpochMillis: Long): CapriNetrunnerReport {
         require(request.ownerConfirmed) {
@@ -72,12 +77,20 @@ class CapriNetrunnerAgent(
             startsAtEpochMillis = request.startedAtEpochMillis,
             expiresAtEpochMillis = request.expiresAtEpochMillis
         )
-        val results = request.ports.sorted().map { port ->
-            checkPort(scope, host, port, nowEpochMillis)
+        val session = sessionLifecycle.open(nowEpochMillis = nowEpochMillis)
+        try {
+            val results = request.ports.sorted().map { port ->
+                checkPort(scope, host, port, nowEpochMillis)
+            }
+            val open = results.count { it.state == CapriPortState.OPEN }
+            val summary = "Checked ${results.size} owner-listed TCP ports; $open accepted a TCP connection."
+            val completedAt = maxOf(nowEpochMillis, System.currentTimeMillis())
+            val receipt = sessionLifecycle.close(session.sessionId, completedAt)
+            return CapriNetrunnerReport(host, results, completedAt, summary, receipt)
+        } catch (error: Exception) {
+            sessionLifecycle.close(session.sessionId, maxOf(nowEpochMillis, System.currentTimeMillis()))
+            throw error
         }
-        val open = results.count { it.state == CapriPortState.OPEN }
-        val summary = "Checked ${results.size} owner-listed TCP ports; $open accepted a TCP connection."
-        return CapriNetrunnerReport(host, results, System.currentTimeMillis(), summary)
     }
 
     private fun isLiteralIpAddress(host: String): Boolean {
