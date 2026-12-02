@@ -70,11 +70,52 @@ Each adapter reports its actual capabilities and privileges. Capri's UI should n
 - Sandboxed tool execution and signed extension updates.
 - Backups, rollback plans, recovery, and honest failure reporting.
 
-## Footprint hygiene and session close-out
+## Low-footprint session lifecycle
 
-After an authorized session ends, Capri should release resources she created and is permitted to remove, then verify and report the result. This may include closing sockets, stopping temporary helper processes, removing temporary test files, releasing locks, and restoring changes when restoration was requested and the prior state was recorded.
+### Objective
 
-Target security logs, audit trails, ownership records, and relevant evidence remain intact. Each cleanup item is reported as complete, failed, or unverifiable. The owner can choose whether to retain or revoke an approved pairing; Capri should make that state visible.
+Capri should complete authorized work while minimizing unnecessary changes, persistent state, resource consumption, and exposure of private data on the enrolled endpoint. A session should be as temporary as the task allows. This is operational hygiene and privacy protection—not a promise of invisibility. The endpoint and its security controls may record connections and actions, and those records must remain trustworthy.
+
+### Session sequence
+
+1. **Establish:** authenticate the enrolled endpoint, validate its identity, confirm the active capability grant, and create a unique session identifier with a bounded lifetime.
+2. **Prepare:** identify the exact resources the task needs. Prefer read-only access, in-memory handling, and existing supported interfaces. Create temporary files or helper processes only when necessary, in a session-specific workspace.
+3. **Execute:** keep operations within the approved target and capability scope. Avoid unrelated enumeration or collecting unrelated user data. Track every resource and state change Capri creates.
+4. **Close:** stop Capri-started helper processes, close sockets and streams, release locks, cancel outstanding jobs, clear session-only secrets from memory where the runtime permits, and remove only temporary artifacts Capri created and is authorized to remove.
+5. **Restore:** when the task changed configuration or files, restore the recorded prior state only if restoration was part of the approved task and can be done safely. Otherwise report the change and leave it for owner review.
+6. **Verify:** check that Capri's session is disconnected, leases are expired or revoked as requested, temporary resources are released, and cleanup results are known. A failed or unverifiable check must be reported as such.
+7. **Report:** provide the owner a concise session receipt with target identity, session times, approved actions, changed resources, cleanup results, remaining state, and any uncertainty.
+
+### Footprint controls
+
+- Use short-lived session credentials and task-scoped tokens; never persist reusable secrets in logs or temporary files.
+- Keep working data in memory when practical and avoid copying more data than the task requires.
+- Use session-specific temporary directories and uniquely identify every file, process, lock, and job Capri creates.
+- Apply explicit timeouts, cancellation, bounded retries, and resource limits.
+- Do not leave background workers, scheduled jobs, startup entries, services, or persistent agents unless separately approved as an enduring installation.
+- On interruption or crash, run a recovery check at the next authenticated connection and report orphaned resources before attempting cleanup.
+- Preserve target security logs, audit trails, endpoint telemetry, ownership records, and evidence. Never alter, suppress, or delete them to conceal activity.
+- Do not claim a session was invisible or undetected. Report only what the endpoint's available checks can establish.
+
+### Session receipt and states
+
+Each session should end in one of these explicit states:
+
+- **CLOSED_CLEAN:** disconnected; Capri-created temporary resources were verified released; no known cleanup failures.
+- **CLOSED_WITH_REMAINDERS:** disconnected, but identified resources or approved changes remain.
+- **CLEANUP_INCOMPLETE:** one or more cleanup actions failed.
+- **CLOSURE_UNVERIFIED:** Capri could not verify disconnection or cleanup.
+- **REVOKED:** the owner or endpoint revoked the session or pairing.
+
+The protected owner-side audit record should contain the session identifier, endpoint identity, approval reference, timestamps, requested capability scope, action outcomes, cleanup outcomes, and errors. It should exclude credentials, secret values, and unnecessary private content. The endpoint's own security records remain under endpoint-owner control.
+
+### Recovery behavior
+
+If the connection drops, Capri must not assume that remote work stopped. She should mark the session INTERRUPTED, stop local work, and reconcile the endpoint's session state after authenticated reconnection. If the endpoint cannot be reached, report CLOSURE_UNVERIFIED rather than claiming a clean exit. A recovery routine may release only resources tied to Capri's recorded session identity and only through the endpoint's authorized cleanup interface.
+
+### Implementation status
+
+The architecture describes the required behavior; it is not yet an implemented cleanup engine. Current repository policy models do not establish a live remote session or prove cleanup. Implementation requires an authenticated endpoint agent, session registry, resource ownership tracking, cleanup API, protected owner-side receipt, crash recovery, and integration tests that verify both normal closure and interrupted-session handling.
 
 ## Current implementation status
 
