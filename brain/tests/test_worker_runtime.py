@@ -71,12 +71,13 @@ def test_worker_renews_lease_during_long_async_handler(tmp_path):
     task = store.enqueue('Long async operation', {'kind': 'test.slow', 'input': {}})
 
     async def slow_handler(_data):
-        await asyncio.sleep(0.25)
+        await asyncio.sleep(0.9)
         return {'finished': True}
 
+    # Generous lease so loaded CI runners cannot delay a heartbeat past expiry.
     worker = CapriWorker(
         store, worker_id='worker-heartbeat',
-        handlers={'test.slow': slow_handler}, lease_seconds=0.09,
+        handlers={'test.slow': slow_handler}, lease_seconds=0.3,
     )
     result = asyncio.run(worker.run_once())
     assert result.task_id == task.task_id

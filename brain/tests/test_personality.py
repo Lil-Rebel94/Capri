@@ -132,7 +132,7 @@ def test_capri_is_a_digital_construct_with_natural_humanlike_conversation():
     assert "a generic AI companion" in prompt
     assert '"mhm"' in prompt
     assert '"heh"' in prompt
-    assert "never mechanically prepend a filler" in prompt
+    assert "never mechanically prepend a filler" in " ".join(prompt.split())
     assert "Never claim literal biological feelings" in prompt
 
 
