@@ -65,6 +65,8 @@ class CapriEndpointAgentService : Service() {
             }
         }
 
+        fun activeGrants(): List<CapriCapabilityGrant> = pairingCore.activeGrants()
+
         fun isPeerAuthorized(grantId: String, peerId: String, capability: String): Boolean =
             pairingCore.isAuthorized(grantId, peerId, capability)
 
