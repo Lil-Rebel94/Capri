@@ -198,7 +198,8 @@ class CapriNsdDiscovery(
 
         val DEFAULT_SERVICE_TYPES = listOf(
             "_http._tcp.", "_https._tcp.", "_googlecast._tcp.", "_airplay._tcp.",
-            "_smb._tcp.", "_ssh._tcp.", "_ipp._tcp.", "_printer._tcp."
+            "_smb._tcp.", "_ssh._tcp.", "_ipp._tcp.", "_printer._tcp.",
+            CapriNsdAdvertisement.SERVICE_TYPE
         )
     }
 }
