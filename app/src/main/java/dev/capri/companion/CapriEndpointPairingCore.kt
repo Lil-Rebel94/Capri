@@ -228,6 +228,31 @@ class CapriEndpointPairingCore(
             CAPABILITY_RUNTIME_STATUS,
             CAPABILITY_RESOURCE_INVENTORY
         )
+
+        /**
+         * Canonical, length-prefixed transcript shared by both devices.
+         * Sorting capability IDs makes signatures independent of collection order.
+         */
+        fun pairingTranscript(
+            peerId: String,
+            nonce: String,
+            requestedCapabilities: Set<String>
+        ): ByteArray {
+            require(peerId.isNotBlank() && peerId.length <= 160)
+            require(nonce.isNotBlank() && nonce.length <= 128)
+            require(requestedCapabilities.size <= MAX_REQUESTED_CAPABILITIES)
+            require(requestedCapabilities.all { it.isNotBlank() && it.length <= MAX_CAPABILITY_ID_LENGTH })
+            val bytes = ByteArrayOutputStream()
+            DataOutputStream(bytes).use { output ->
+                output.writeUTF("CAPRI-PAIRING-V1")
+                output.writeUTF(peerId)
+                output.writeUTF(nonce)
+                val capabilities = requestedCapabilities.sorted()
+                output.writeInt(capabilities.size)
+                capabilities.forEach(output::writeUTF)
+            }
+            return bytes.toByteArray()
+        }
         const val DEFAULT_CHALLENGE_LIFETIME_MILLIS = 120_000L
         const val DEFAULT_GRANT_LIFETIME_MILLIS = 86_400_000L
         private const val MAX_LIFETIME_MILLIS = 31_536_000_000L
