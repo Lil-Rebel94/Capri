@@ -3815,6 +3815,12 @@ class MainActivity : Activity() {
             require(response.getString("type") == "capri-pairing-response-v1")
             val challengeId = response.getString("challengeId")
             val nonce = response.getString("nonce")
+            val targetPeerId = response.getString("targetPeerId")
+            val localPeerId = client.publicIdentity()?.peerId
+                ?: error("This device's authenticated identity is unavailable.")
+            require(targetPeerId == localPeerId) {
+                "This signed response was created for a different Capri device."
+            }
             val peerId = response.getString("peerId")
             val publicKeyBase64 = response.getString("publicKey")
             val publicKey = java.util.Base64.getDecoder().decode(publicKeyBase64)
