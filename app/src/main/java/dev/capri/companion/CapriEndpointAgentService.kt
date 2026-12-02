@@ -79,7 +79,16 @@ class CapriEndpointAgentService : Service() {
     }
 
     private val pairingCore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        CapriEndpointPairingCore(grantStore = CapriEncryptedGrantStore(applicationContext))
+        CapriEndpointPairingCore(
+            grantStore = CapriEncryptedGrantStore(applicationContext),
+            allowedCapabilities = buildSet {
+                add(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
+                add(CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS)
+                if (readResourceInventory() != null) {
+                    add(CapriEndpointPairingCore.CAPABILITY_RESOURCE_INVENTORY)
+                }
+            }
+        )
     }
     private val deviceIdentity by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         CapriAndroidDeviceIdentity()
