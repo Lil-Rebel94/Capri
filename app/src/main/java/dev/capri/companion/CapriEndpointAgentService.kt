@@ -129,7 +129,7 @@ class CapriEndpointAgentService : Service() {
     }
     private val auditTrail by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { CapriEndpointAuditTrail() }
     private val capabilityDispatcher by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        CapriEndpointCapabilityDispatcher(pairingCore, ::buildSnapshot, auditTrail)
+        CapriEndpointCapabilityDispatcher(pairingCore, auditTrail, ::buildSnapshot)
     }
     private val deviceIdentity by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         CapriAndroidDeviceIdentity()
