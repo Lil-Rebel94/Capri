@@ -14,9 +14,8 @@ import java.util.Base64
 /**
  * Android target-side endpoint agent.
  *
- * Binding is private to this application in this first milestone. The service exposes
- * a read-only inventory through a local Binder; authenticated cross-device transport
- * is a separate next layer and is not implied by this local interface.
+ * The local Binder controls the endpoint agent. An owner-started mutual-TLS listener
+ * exposes only paired, individually granted read-only capabilities to remote peers.
  */
 class CapriEndpointAgentService : Service() {
     inner class EndpointBinder : Binder() {
