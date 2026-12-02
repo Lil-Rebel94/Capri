@@ -128,6 +128,8 @@ class MainActivity : Activity() {
     private var nsdDiscovery: CapriNsdDiscovery? = null
     private lateinit var nsdStatus: TextView
     private lateinit var nsdResults: TextView
+    private lateinit var endpointAgentStatus: TextView
+    private var endpointAgentClient: CapriEndpointAgentClient? = null
     private var bleDiscovery: CapriBleDiscovery? = null
     private lateinit var bleStatus: TextView
     private lateinit var bleResults: TextView
@@ -1075,6 +1077,32 @@ class MainActivity : Activity() {
             setPadding(0, padding / 2, 0, padding / 2)
         }
         content.addView(nsdResults)
+
+        content.addView(TextView(this).apply {
+            text = "ANDROID ENDPOINT AGENT"; textSize = 20f
+            setPadding(0, padding, 0, padding / 2)
+        })
+        content.addView(TextView(this).apply {
+            text = "Inspect this Capri installation as an enrolled Android endpoint. The first agent exposes read-only device identity and local agent status; remote pairing and authenticated transport are the next integration layer."
+            textSize = 14f
+        })
+        endpointAgentStatus = TextView(this).apply {
+            text = "Endpoint agent is not connected."; textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(endpointAgentStatus)
+        content.addView(Button(this).apply {
+            text = "Inspect this Android endpoint"
+            setOnClickListener { bindEndpointAgent() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Disconnect endpoint agent"
+            setOnClickListener {
+                endpointAgentClient?.unbind()
+                endpointAgentClient = null
+                endpointAgentStatus.text = "Endpoint agent disconnected."
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         content.addView(TextView(this).apply {
             text = "BLUETOOTH PROXIMITY"; textSize = 20f
@@ -3579,6 +3607,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         // The Activity does not own Capri's persistent runtime.
+        endpointAgentClient?.unbind()
+        endpointAgentClient = null
         bleDiscovery?.stop()
         bleDiscovery = null
         nsdDiscovery?.stop()
@@ -3589,6 +3619,41 @@ class MainActivity : Activity() {
             usbReceiverRegistered = false
         }
         super.onDestroy()
+    }
+
+    private fun bindEndpointAgent() {
+        endpointAgentClient?.unbind()
+        val client = CapriEndpointAgentClient(applicationContext)
+        endpointAgentClient = client
+        endpointAgentStatus.text = "Connecting to the local Android endpoint agent…"
+        val accepted = client.bind(object : CapriEndpointAgentClient.Listener {
+            override fun onConnected(snapshot: CapriEndpointSnapshot) {
+                val capabilityLines = snapshot.capabilities.joinToString("\\n") {
+                    "${it.id}: ${if (it.available) "available" else "unavailable"}"
+                }
+                endpointAgentStatus.text = buildString {
+                    appendLine("Endpoint: ${snapshot.displayName}")
+                    appendLine("ID: ${snapshot.endpointId}")
+                    appendLine("Platform: ${snapshot.platformVersion}")
+                    appendLine("Agent: ${snapshot.agentVersion}")
+                    appendLine("Agent state: ${if (snapshot.agentActive) "active" else "inactive"}")
+                    appendLine("Capabilities:")
+                    append(capabilityLines)
+                }
+            }
+
+            override fun onDisconnected() {
+                endpointAgentStatus.text = "Android endpoint agent disconnected."
+            }
+
+            override fun onError(message: String) {
+                endpointAgentStatus.text = "Endpoint agent: $message"
+            }
+        })
+        if (!accepted) {
+            endpointAgentStatus.text = "Endpoint agent binding could not be started."
+            endpointAgentClient = null
+        }
     }
 
     /**
