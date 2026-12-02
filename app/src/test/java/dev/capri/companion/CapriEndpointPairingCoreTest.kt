@@ -9,20 +9,21 @@ class CapriEndpointPairingCoreTest {
     }
 
     private val validProof: (String, String, Set<String>, ByteArray) -> Boolean =
-        { peer, nonce, capabilities, proof -> proof.contentEquals("$peer:$nonce:${capabilities.sorted().joinToString(",")}".toByteArray()) }
+        { peer, nonce, capabilities, proof ->
+            proof.contentEquals(CapriEndpointPairingCore.pairingTranscript(peer, nonce, capabilities))
+        }
+
+    private fun proof(peer: String, nonce: String, capabilities: Set<String>) =
+        CapriEndpointPairingCore.pairingTranscript(peer, nonce, capabilities)
 
     @Test fun pairsPeerWithOnlyRecognizedRequestedCapabilities() {
-        val clock = MutableClock()
-        val core = CapriEndpointPairingCore(clock = clock::read)
+        val core = CapriEndpointPairingCore()
         val challenge = core.createChallenge()
         val peer = "android-peer-0001"
-        val requested = setOf(
-            CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO,
-            "device.shell.execute"
-        )
+        val requested = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO, "device.shell.execute")
         val result = core.completePairing(
             challenge.challengeId, challenge.nonce, peer, requested,
-            "$peer:${challenge.nonce}:${requested.sorted().joinToString(",")}".toByteArray(), validProof
+            proof(peer, challenge.nonce, requested), validProof
         )
         assertEquals(CapriPairingStatus.PAIRED, result.status)
         val grant = result.grant!!
@@ -36,20 +37,15 @@ class CapriEndpointPairingCoreTest {
         val core = CapriEndpointPairingCore()
         val challenge = core.createChallenge()
         val peer = "android-peer-0002"
-        val proof = "$peer:${challenge.nonce}:${setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO).sorted().joinToString(",")}".toByteArray()
+        val requested = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
+        val signed = proof(peer, challenge.nonce, requested)
         assertEquals(
             CapriPairingStatus.PAIRED,
-            core.completePairing(
-                challenge.challengeId, challenge.nonce, peer,
-                setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO), proof, validProof
-            ).status
+            core.completePairing(challenge.challengeId, challenge.nonce, peer, requested, signed, validProof).status
         )
         assertEquals(
             CapriPairingStatus.INVALID_CHALLENGE,
-            core.completePairing(
-                challenge.challengeId, challenge.nonce, peer,
-                setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO), proof, validProof
-            ).status
+            core.completePairing(challenge.challengeId, challenge.nonce, peer, requested, signed, validProof).status
         )
     }
 
@@ -57,18 +53,17 @@ class CapriEndpointPairingCoreTest {
         val core = CapriEndpointPairingCore()
         val challenge = core.createChallenge()
         val peer = "android-peer-0003"
+        val requested = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
         val failed = core.completePairing(
-            challenge.challengeId, challenge.nonce, peer,
-            setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO),
+            challenge.challengeId, challenge.nonce, peer, requested,
             byteArrayOf(1), { _, _, _, _ -> false }
         )
         assertEquals(CapriPairingStatus.INVALID_PROOF, failed.status)
         assertEquals(
             CapriPairingStatus.INVALID_CHALLENGE,
             core.completePairing(
-                challenge.challengeId, challenge.nonce, peer,
-                setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO),
-                "$peer:${challenge.nonce}:${setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO).sorted().joinToString(",")}".toByteArray(), validProof
+                challenge.challengeId, challenge.nonce, peer, requested,
+                proof(peer, challenge.nonce, requested), validProof
             ).status
         )
         assertEquals(0, core.activeGrantCount())
@@ -83,21 +78,21 @@ class CapriEndpointPairingCoreTest {
         )
         val expiredChallenge = core.createChallenge()
         clock.now += 1_000
+        val deviceInfo = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
         assertEquals(
             CapriPairingStatus.EXPIRED,
             core.completePairing(
                 expiredChallenge.challengeId, expiredChallenge.nonce, "android-peer-0004",
-                setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO),
-                byteArrayOf(1), { _, _, _, _ -> true }
+                deviceInfo, byteArrayOf(1), { _, _, _, _ -> true }
             ).status
         )
 
         val liveChallenge = core.createChallenge()
         val peer = "android-peer-0005"
+        val runtime = setOf(CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS)
         val paired = core.completePairing(
-            liveChallenge.challengeId, liveChallenge.nonce, peer,
-            setOf(CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS),
-            "$peer:${liveChallenge.nonce}:${setOf(CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS).sorted().joinToString(",")}".toByteArray(), validProof
+            liveChallenge.challengeId, liveChallenge.nonce, peer, runtime,
+            proof(peer, liveChallenge.nonce, runtime), validProof
         ).grant!!
         clock.now += 2_000
         assertFalse(core.isAuthorized(paired.grantId, peer, CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS))
@@ -108,10 +103,10 @@ class CapriEndpointPairingCoreTest {
         val core = CapriEndpointPairingCore()
         fun pair(peer: String): CapriCapabilityGrant {
             val challenge = core.createChallenge()
+            val requested = setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
             return core.completePairing(
-                challenge.challengeId, challenge.nonce, peer,
-                setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO),
-                "$peer:${challenge.nonce}:${setOf(CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO).sorted().joinToString(",")}".toByteArray(), validProof
+                challenge.challengeId, challenge.nonce, peer, requested,
+                proof(peer, challenge.nonce, requested), validProof
             ).grant!!
         }
         val first = pair("android-peer-0006")
@@ -126,11 +121,28 @@ class CapriEndpointPairingCoreTest {
         val core = CapriEndpointPairingCore()
         val challenge = core.createChallenge()
         val peer = "android-peer-0008"
+        val requested = setOf("device.shell.execute")
         val result = core.completePairing(
-            challenge.challengeId, challenge.nonce, peer, setOf("device.shell.execute"),
-            "$peer:${challenge.nonce}:device.shell.execute".toByteArray(), validProof
+            challenge.challengeId, challenge.nonce, peer, requested,
+            proof(peer, challenge.nonce, requested), validProof
         )
         assertEquals(CapriPairingStatus.NO_VALID_CAPABILITIES, result.status)
         assertEquals(0, core.activeGrantCount())
+    }
+
+    @Test fun pairingTranscriptIsStableAndCapabilityOrderIndependent() {
+        val first = CapriEndpointPairingCore.pairingTranscript(
+            "android-peer-0009", "nonce-value",
+            setOf("runtime.status.read", "device.info.read")
+        )
+        val second = CapriEndpointPairingCore.pairingTranscript(
+            "android-peer-0009", "nonce-value",
+            linkedSetOf("device.info.read", "runtime.status.read")
+        )
+        assertArrayEquals(first, second)
+        assertFalse(first.contentEquals(CapriEndpointPairingCore.pairingTranscript(
+            "android-peer-0009", "different-nonce",
+            setOf("runtime.status.read", "device.info.read")
+        )))
     }
 }
