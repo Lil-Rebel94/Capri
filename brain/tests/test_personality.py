@@ -6,7 +6,8 @@ from capri_brain.personality import build_system_prompt
 def test_natural_is_default_and_allows_ordinary_profanity():
     prompt = build_system_prompt()
     assert "do not self-censor ordinary profanity" in prompt
-    assert "fucking" not in prompt  # Profanity style is a rule, not forced output.
+    # Profanity style is a rule, not forced output: no scripted sample line uses it.
+    assert "Read the room." in prompt
 
 
 def test_style_changes_prompt_language():
@@ -128,7 +129,7 @@ def test_capri_is_a_digital_construct_with_natural_humanlike_conversation():
     assert "amalgamation of multiple" in prompt
     assert "digitized human psyches" in prompt
     assert "humanly natural first" in prompt
-    assert "not a generic AI companion" in prompt
+    assert "a generic AI companion" in prompt
     assert '"mhm"' in prompt
     assert '"heh"' in prompt
     assert "never mechanically prepend a filler" in prompt

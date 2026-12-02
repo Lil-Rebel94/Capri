@@ -3,6 +3,11 @@
   <configuration>
     <verify-metadata>false</verify-metadata>
     <verify-signatures>false</verify-signatures>
+    <!-- Only the pinned sherpa-onnx AAR (com.k2fsa) is checksum-verified; the
+         standard Google/Maven Central build toolchain is trusted by repository. -->
+    <trusted-artifacts>
+      <trust group="^(?!com\.k2fsa$).*" regex="true"/>
+    </trusted-artifacts>
   </configuration>
   <components>
     <component group="com.k2fsa" name="sherpa-onnx" version="2.0.1">

@@ -746,7 +746,7 @@ async def _brain_respond(task_input: dict[str, Any]) -> dict[str, Any]:
 
 
 def _research_candidate_scope_decision(agenda: dict[str, Any], candidate: dict[str, str]) -> tuple[str, str]:
-    combined = " ".join((candidate["topic"], candidate["query"]).casefold().split())
+    combined = " ".join(f'{candidate["topic"]} {candidate["query"]}'.casefold().split())
     candidate_tokens = set(re.findall(r"[a-z0-9][a-z0-9+#.-]{1,}", combined))
     stop_words = {
         "about", "after", "also", "and", "are", "for", "from", "into", "learn",
