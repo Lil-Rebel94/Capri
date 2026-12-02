@@ -3704,8 +3704,10 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         // The Activity does not own Capri's persistent runtime.
+        endpointAgentClient?.stopRemoteTransport()
         endpointAgentClient?.unbind()
         endpointAgentClient = null
+        endpointNetworkExecutor.shutdownNow()
         bleDiscovery?.stop()
         bleDiscovery = null
         nsdDiscovery?.stop()
@@ -3855,6 +3857,98 @@ class MainActivity : Activity() {
                     }
                 }
                 .show()
+        }
+    }
+
+    private fun startEndpointTransport() {
+        val client = endpointAgentClient
+        if (client == null) {
+            endpointTransportStatus.text = "Connect the local endpoint agent first."
+            return
+        }
+        endpointTransportStatus.text = "Starting mutual-TLS listener…"
+        endpointNetworkExecutor.execute {
+            val port = client.startRemoteTransport()
+            val addresses = localEndpointIpv4Addresses()
+            runOnUiThread {
+                endpointTransportStatus.text = if (port == null) {
+                    "Secure listener could not start. Check the Android Keystore and endpoint agent."
+                } else {
+                    "Mutual-TLS listener active on port $port.\nLocal network addresses: ${addresses.ifEmpty { listOf("not detected") }.joinToString(", ")}\nKeep Capri open on this device while the other device connects."
+                }
+            }
+        }
+    }
+
+    private fun stopEndpointTransport() {
+        val stopped = endpointAgentClient?.stopRemoteTransport() == true
+        endpointTransportStatus.text = if (stopped) {
+            "Secure endpoint listener stopped."
+        } else {
+            "No active listener was confirmed."
+        }
+    }
+
+    private fun localEndpointIpv4Addresses(): List<String> = runCatching {
+        java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { java.util.Collections.list(it.inetAddresses) }
+            .filterIsInstance<java.net.Inet4Address>()
+            .filterNot { it.isLoopbackAddress || it.isLinkLocalAddress }
+            .mapNotNull { it.hostAddress }
+            .distinct()
+    }.getOrDefault(emptyList())
+
+    private fun queryRemoteEndpoint() {
+        val client = endpointAgentClient
+        if (client == null) {
+            endpointTransportStatus.text = "Connect the local endpoint agent first."
+            return
+        }
+        val host = endpointRemoteHostInput.text.toString().trim()
+        val port = endpointRemotePortInput.text.toString().trim().toIntOrNull()
+        val peerId = endpointRemotePeerInput.text.toString().trim()
+        val capability = endpointRemoteCapabilityInput.text.toString().trim()
+            .ifBlank { CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO }
+        if (host.isBlank() || port == null || port !in 1..65535 || peerId.isBlank()) {
+            endpointTransportStatus.text = "Enter the remote host, listener port, and exact paired peer ID."
+            return
+        }
+        endpointTransportStatus.text = "Establishing pinned mutual-TLS connection…"
+        endpointNetworkExecutor.execute {
+            val response = client.requestRemoteEndpoint(
+                host,
+                port,
+                peerId,
+                CapriEndpointRemoteRequest(
+                    "capri-${UUID.randomUUID()}",
+                    capability
+                )
+            )
+            runOnUiThread {
+                endpointTransportStatus.text = when {
+                    response == null -> "Remote connection failed. Check the host, port, peer fingerprint, network, and paired-device state."
+                    response.status != CapriEndpointRemoteStatus.OK -> "Remote request: ${response.status}"
+                    response.deviceInfo != null -> buildString {
+                        appendLine("Authenticated remote endpoint")
+                        appendLine("Device: ${response.deviceInfo.displayName}")
+                        appendLine("Platform: ${response.deviceInfo.platformVersion}")
+                        appendLine("Agent: ${response.deviceInfo.agentVersion}")
+                        appendLine("Endpoint ID: ${response.deviceInfo.endpointId}")
+                    }
+                    response.runtimeActive != null -> "Remote Capri runtime: ${if (response.runtimeActive) "active" else "inactive"}"
+                    response.resourceInventory != null -> buildString {
+                        val resources = response.resourceInventory
+                        appendLine("Authenticated remote resource inventory")
+                        appendLine("CPU cores: ${resources.cpuCoreCount}")
+                        appendLine("Physical RAM: ${android.text.format.Formatter.formatFileSize(this@MainActivity, resources.totalPhysicalMemoryBytes)}")
+                        appendLine("Available RAM: ${android.text.format.Formatter.formatFileSize(this@MainActivity, resources.availablePhysicalMemoryBytes)}")
+                        appendLine("Data storage: ${android.text.format.Formatter.formatFileSize(this@MainActivity, resources.totalDataStorageBytes)}")
+                        appendLine("Available storage: ${android.text.format.Formatter.formatFileSize(this@MainActivity, resources.availableDataStorageBytes)}")
+                    }
+                    else -> "Remote endpoint returned an empty response."
+                }
+            }
         }
     }
 
