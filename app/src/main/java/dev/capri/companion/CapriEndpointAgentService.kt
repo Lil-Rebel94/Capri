@@ -48,10 +48,10 @@ class CapriEndpointAgentService : Service() {
             publicKeyBase64: String,
             requestedCapabilities: Set<String>,
             proof: ByteArray
-        ): CapriPairingResult {
+        ): CapriPairingResult = try {
             val publicKey = runCatching { Base64.getDecoder().decode(publicKeyBase64) }
                 .getOrElse { return CapriPairingResult(CapriPairingStatus.INVALID_PEER) }
-            return pairingCore.completePairing(
+            pairingCore.completePairing(
                 challengeId = challengeId,
                 nonce = nonce,
                 peerId = peerId,
@@ -66,6 +66,8 @@ class CapriEndpointAgentService : Service() {
                     signature
                 )
             }
+        } catch (_: Exception) {
+            CapriPairingResult(CapriPairingStatus.PERSISTENCE_ERROR)
         }
 
         fun dispatchRemoteRequest(peerId: String, request: CapriEndpointRemoteRequest): CapriEndpointRemoteResult =
