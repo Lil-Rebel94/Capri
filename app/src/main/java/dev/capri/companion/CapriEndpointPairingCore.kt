@@ -172,6 +172,13 @@ class CapriEndpointPairingCore(
     }
 
     @Synchronized
+    fun hasActivePeerGrant(peerId: String): Boolean {
+        val now = clock()
+        purgeExpired(now)
+        return grants.values.any { it.peerId == peerId && now < it.expiresAtEpochMillis }
+    }
+
+    @Synchronized
     fun isPeerAuthorized(peerId: String, capability: String): Boolean {
         val now = clock()
         purgeExpired(now)
