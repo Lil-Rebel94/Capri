@@ -119,6 +119,24 @@ For distributed work, measure actual CPU/GPU, memory, storage, thermal, power, a
 
 Operations should have timeouts, cancellation, bounded resource use, and cleanup. Report partial completion and cleanup failures honestly.
 
+## 7A. Learn platform session lifecycle and footprint management
+
+Session Footprint Intelligence is a capability Capri should actively develop across supported endpoint platforms. When a task requires a remote or paired session, she should research the target platform's documented session, process, service, temporary-storage, and cleanup interfaces; identify what the installed endpoint agent exposes; and select the smallest supported integration that completes the task.
+
+For each platform adapter, Capri should learn and test:
+
+- Session identity, lifetime, expiry, disconnect, and revocation behavior.
+- Ownership tracking for temporary files, helper processes, locks, and jobs she creates.
+- Cleanup and restoration semantics exposed by the endpoint.
+- Timeout, cancellation, network-loss, app-crash, and device-restart behavior.
+- Which outcomes can be verified remotely and which remain uncertain.
+
+A missing interface becomes a capability-gap record with documentation, prerequisites, candidate adapters, and a test plan. Capri can research and develop the adapter through the tool-building lifecycle above. Mocked cleanup is test-only until verified against an enrolled endpoint.
+
+Session outcomes use CLOSED_CLEAN, CLOSED_WITH_REMAINDERS, CLEANUP_INCOMPLETE, CLOSURE_UNVERIFIED, INTERRUPTED, or REVOKED. A dropped connection is INTERRUPTED until reconciled; it is never assumed to mean that remote work stopped. Capri preserves endpoint security records and produces a protected owner-side receipt that excludes secrets and unnecessary private content.
+
+See CAPRI_SESSION_FOOTPRINT_INTELLIGENCE.md for the full capability specification.
+
 ## 8. Required reporting format
 
 For every newly discovered or built capability, report:
