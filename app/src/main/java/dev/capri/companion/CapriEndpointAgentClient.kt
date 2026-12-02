@@ -90,6 +90,33 @@ class CapriEndpointAgentClient(context: Context) {
         binder?.signPairingRequest(peerId, nonce, requestedCapabilities)
     }.getOrNull()
 
+    fun createPairingChallenge(): CapriPairingChallenge? =
+        runCatching { binder?.createPairingChallenge() }.getOrNull()
+
+    fun completePairing(
+        challengeId: String,
+        nonce: String,
+        peerId: String,
+        publicKeyBase64: String,
+        requestedCapabilities: Set<String>,
+        proof: ByteArray
+    ): CapriPairingResult? = runCatching {
+        binder?.completePairing(
+            challengeId, nonce, peerId, publicKeyBase64,
+            requestedCapabilities, proof
+        )
+    }.getOrNull()
+
+    fun isPeerAuthorized(grantId: String, peerId: String, capability: String): Boolean =
+        runCatching { binder?.isPeerAuthorized(grantId, peerId, capability) == true }
+            .getOrDefault(false)
+
+    fun revokeGrant(grantId: String): Boolean =
+        runCatching { binder?.revokeGrant(grantId) == true }.getOrDefault(false)
+
+    fun revokePeer(peerId: String): Int =
+        runCatching { binder?.revokePeer(peerId) ?: 0 }.getOrDefault(0)
+
     @Synchronized
     fun unbind() {
         if (bound) {
