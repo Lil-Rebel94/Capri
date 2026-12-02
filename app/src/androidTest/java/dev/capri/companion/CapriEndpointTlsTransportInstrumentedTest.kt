@@ -56,6 +56,22 @@ class CapriEndpointTlsTransportInstrumentedTest : AndroidTestCase() {
             assertEquals(CapriEndpointRemoteStatus.OK, response.status)
             assertEquals("Loopback Capri", response.deviceInfo?.displayName)
             assertNull(response.runtimeActive)
+
+            val wrongFingerprint = "sha256:" + "0".repeat(64)
+            assertFalse(runCatching {
+                transport.request(
+                    "127.0.0.1", port, wrongFingerprint,
+                    CapriEndpointRemoteRequest("tls-test-0002", CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
+                )
+            }.isSuccess)
+
+            pairing.revokePeer(publicIdentity.peerId)
+            assertFalse(runCatching {
+                transport.request(
+                    "127.0.0.1", port, publicIdentity.peerId,
+                    CapriEndpointRemoteRequest("tls-test-0003", CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO)
+                )
+            }.isSuccess)
         } finally {
             transport.close()
             identity.deleteIdentity()
