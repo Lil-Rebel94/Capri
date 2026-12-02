@@ -129,6 +129,8 @@ class MainActivity : Activity() {
     private lateinit var nsdStatus: TextView
     private lateinit var nsdResults: TextView
     private lateinit var endpointAgentStatus: TextView
+    private lateinit var endpointPairedDevicesStatus: TextView
+    private lateinit var endpointRevokePeerInput: EditText
     private var endpointAgentClient: CapriEndpointAgentClient? = null
     private var bleDiscovery: CapriBleDiscovery? = null
     private lateinit var bleStatus: TextView
@@ -1102,6 +1104,24 @@ class MainActivity : Activity() {
                 endpointAgentClient = null
                 endpointAgentStatus.text = "Endpoint agent disconnected."
             }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        endpointPairedDevicesStatus = TextView(this).apply {
+            text = "No paired-device inventory loaded."; textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
+        content.addView(endpointPairedDevicesStatus)
+        content.addView(Button(this).apply {
+            text = "Refresh paired devices"
+            setOnClickListener { refreshEndpointGrants() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        endpointRevokePeerInput = EditText(this).apply {
+            hint = "Exact peer ID to revoke"
+            singleLine = true
+        }
+        content.addView(endpointRevokePeerInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Revoke all grants for peer"
+            setOnClickListener { revokeEndpointPeer() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         content.addView(TextView(this).apply {
@@ -3619,6 +3639,49 @@ class MainActivity : Activity() {
             usbReceiverRegistered = false
         }
         super.onDestroy()
+    }
+
+    private fun refreshEndpointGrants() {
+        val client = endpointAgentClient
+        if (client == null) {
+            endpointPairedDevicesStatus.text = "Connect the local endpoint agent first."
+            return
+        }
+        val grants = client.activeGrants()
+        endpointPairedDevicesStatus.text = if (grants.isEmpty()) {
+            "No active paired-device grants."
+        } else {
+            grants.joinToString("\n\n") { grant ->
+                "Peer: ${grant.peerId}\nGrant: ${grant.grantId}\nCapabilities: ${grant.capabilities.sorted().joinToString(", ")}\nExpires: ${DateFormat.getDateTimeInstance().format(Date(grant.expiresAtEpochMillis))}"
+            }
+        }
+    }
+
+    private fun revokeEndpointPeer() {
+        val peerId = endpointRevokePeerInput.text.toString().trim()
+        if (peerId.isBlank()) {
+            endpointPairedDevicesStatus.text = "Enter the exact peer ID to revoke."
+            return
+        }
+        val client = endpointAgentClient
+        if (client == null) {
+            endpointPairedDevicesStatus.text = "Connect the local endpoint agent first."
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Revoke paired device?")
+            .setMessage("Remove every capability grant belonging to this peer?\n\n$peerId")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Revoke") { _, _ ->
+                val count = client.revokePeer(peerId)
+                endpointPairedDevicesStatus.text = if (count > 0) {
+                    "Revoked $count grant(s) for $peerId."
+                } else {
+                    "No active grants were found for $peerId."
+                }
+                refreshEndpointGrants()
+            }
+            .show()
     }
 
     private fun bindEndpointAgent() {
