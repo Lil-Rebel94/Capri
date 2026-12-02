@@ -1,0 +1,173 @@
+package dev.capri.companion
+
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+
+/**
+ * Target-side pairing and capability-grant authority.
+ *
+ * A challenge is single-use. Proof verification is injected so the Android integration
+ * can use a Keystore-backed signing identity without coupling this policy core to Android.
+ * A transport must authenticate the proof over the challenge nonce and peer identity.
+ */
+data class CapriPairingChallenge(
+    val challengeId: String,
+    val nonce: String,
+    val expiresAtEpochMillis: Long
+)
+
+data class CapriCapabilityGrant(
+    val grantId: String,
+    val peerId: String,
+    val capabilities: Set<String>,
+    val createdAtEpochMillis: Long,
+    val expiresAtEpochMillis: Long
+)
+
+enum class CapriPairingStatus {
+    PAIRED,
+    INVALID_CHALLENGE,
+    EXPIRED,
+    INVALID_PEER,
+    INVALID_PROOF,
+    NO_VALID_CAPABILITIES
+}
+
+data class CapriPairingResult(
+    val status: CapriPairingStatus,
+    val grant: CapriCapabilityGrant? = null
+)
+
+class CapriEndpointPairingCore(
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val random: SecureRandom = SecureRandom(),
+    private val challengeLifetimeMillis: Long = DEFAULT_CHALLENGE_LIFETIME_MILLIS,
+    private val grantLifetimeMillis: Long = DEFAULT_GRANT_LIFETIME_MILLIS
+) {
+    private data class PendingChallenge(
+        val nonce: String,
+        val expiresAtEpochMillis: Long
+    )
+
+    private val pending = mutableMapOf<String, PendingChallenge>()
+    private val grants = mutableMapOf<String, CapriCapabilityGrant>()
+
+    init {
+        require(challengeLifetimeMillis in 1_000L..MAX_LIFETIME_MILLIS)
+        require(grantLifetimeMillis in 1_000L..MAX_LIFETIME_MILLIS)
+    }
+
+    @Synchronized
+    fun createChallenge(): CapriPairingChallenge {
+        val now = clock()
+        purgeExpired(now)
+        val id = randomToken()
+        val nonce = randomToken()
+        val expiry = now + challengeLifetimeMillis
+        pending[id] = PendingChallenge(nonce, expiry)
+        return CapriPairingChallenge(id, nonce, expiry)
+    }
+
+    /**
+     * The challenge is consumed before proof validation, so failed attempts cannot replay it.
+     * The verifier must validate a cryptographic signature/MAC that binds nonce + peerId.
+     */
+    @Synchronized
+    fun completePairing(
+        challengeId: String,
+        nonce: String,
+        peerId: String,
+        requestedCapabilities: Set<String>,
+        proof: ByteArray,
+        verifyProof: (peerId: String, nonce: String, proof: ByteArray) -> Boolean
+    ): CapriPairingResult {
+        val challenge = pending.remove(challengeId)
+            ?: return CapriPairingResult(CapriPairingStatus.INVALID_CHALLENGE)
+
+        val now = clock()
+        if (now >= challenge.expiresAtEpochMillis) {
+            return CapriPairingResult(CapriPairingStatus.EXPIRED)
+        }
+        if (!MessageDigest.isEqual(
+                challenge.nonce.toByteArray(Charsets.UTF_8),
+                nonce.toByteArray(Charsets.UTF_8)
+            )
+        ) {
+            return CapriPairingResult(CapriPairingStatus.INVALID_CHALLENGE)
+        }
+        if (!peerId.matches(Regex("[A-Za-z0-9._:-]{8,160}"))) {
+            return CapriPairingResult(CapriPairingStatus.INVALID_PEER)
+        }
+        if (proof.isEmpty() || !runCatching { verifyProof(peerId, nonce, proof.copyOf()) }.getOrDefault(false)) {
+            return CapriPairingResult(CapriPairingStatus.INVALID_PROOF)
+        }
+
+        val approved = requestedCapabilities
+            .filter { it in ALLOWED_CAPABILITIES }
+            .toSet()
+        if (approved.isEmpty()) {
+            return CapriPairingResult(CapriPairingStatus.NO_VALID_CAPABILITIES)
+        }
+
+        val grant = CapriCapabilityGrant(
+            grantId = randomToken(),
+            peerId = peerId,
+            capabilities = approved,
+            createdAtEpochMillis = now,
+            expiresAtEpochMillis = now + grantLifetimeMillis
+        )
+        grants[grant.grantId] = grant
+        return CapriPairingResult(CapriPairingStatus.PAIRED, grant)
+    }
+
+    @Synchronized
+    fun isAuthorized(grantId: String, peerId: String, capability: String): Boolean {
+        val now = clock()
+        purgeExpired(now)
+        val grant = grants[grantId] ?: return false
+        return grant.peerId == peerId && capability in grant.capabilities &&
+            now < grant.expiresAtEpochMillis
+    }
+
+    @Synchronized
+    fun revokeGrant(grantId: String): Boolean = grants.remove(grantId) != null
+
+    @Synchronized
+    fun revokePeer(peerId: String): Int {
+        val matching = grants.values.filter { it.peerId == peerId }.map { it.grantId }
+        matching.forEach(grants::remove)
+        return matching.size
+    }
+
+    @Synchronized
+    fun activeGrantCount(): Int {
+        purgeExpired(clock())
+        return grants.size
+    }
+
+    private fun purgeExpired(now: Long) {
+        pending.entries.removeAll { now >= it.value.expiresAtEpochMillis }
+        grants.entries.removeAll { now >= it.value.expiresAtEpochMillis }
+    }
+
+    private fun randomToken(): String {
+        val bytes = ByteArray(32)
+        random.nextBytes(bytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    }
+
+    companion object {
+        const val CAPABILITY_DEVICE_INFO = "device.info.read"
+        const val CAPABILITY_RUNTIME_STATUS = "runtime.status.read"
+        const val CAPABILITY_RESOURCE_INVENTORY = "resource.inventory.read"
+        val ALLOWED_CAPABILITIES = setOf(
+            CAPABILITY_DEVICE_INFO,
+            CAPABILITY_RUNTIME_STATUS,
+            CAPABILITY_RESOURCE_INVENTORY
+        )
+        const val DEFAULT_CHALLENGE_LIFETIME_MILLIS = 120_000L
+        const val DEFAULT_GRANT_LIFETIME_MILLIS = 86_400_000L
+        private const val MAX_LIFETIME_MILLIS = 31_536_000_000L
+    }
+}
