@@ -32,11 +32,22 @@ data class CapriEndpointRemoteResult(
     val resourceInventory: CapriEndpointResourceInventory? = null
 )
 
-class CapriEndpointCapabilityDispatcher(
+class CapriEndpointCapabilityDispatcher private constructor(
     private val pairing: CapriEndpointPairingCore,
-    private val auditTrail: CapriEndpointAuditTrail? = null,
-    private val snapshotProvider: () -> CapriEndpointSnapshot
+    private val snapshotProvider: () -> CapriEndpointSnapshot,
+    private val auditTrail: CapriEndpointAuditTrail?
 ) {
+    constructor(
+        pairing: CapriEndpointPairingCore,
+        snapshotProvider: () -> CapriEndpointSnapshot
+    ) : this(pairing, snapshotProvider, null)
+
+    constructor(
+        pairing: CapriEndpointPairingCore,
+        auditTrail: CapriEndpointAuditTrail,
+        snapshotProvider: () -> CapriEndpointSnapshot
+    ) : this(pairing, snapshotProvider, auditTrail)
+
     fun dispatch(peerId: String, request: CapriEndpointRemoteRequest): CapriEndpointRemoteResult {
         if (!peerId.matches(PEER_ID_PATTERN) ||
             !request.requestId.matches(REQUEST_ID_PATTERN) ||
