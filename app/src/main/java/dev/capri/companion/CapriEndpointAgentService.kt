@@ -17,8 +17,19 @@ import java.util.UUID
 class CapriEndpointAgentService : Service() {
     inner class EndpointBinder : Binder() {
         fun snapshot(): CapriEndpointSnapshot = buildSnapshot()
+
+        fun publicIdentity(): CapriDevicePublicIdentity = deviceIdentity.publicIdentity()
+
+        fun signPairingRequest(
+            peerId: String,
+            nonce: String,
+            requestedCapabilities: Set<String>
+        ): ByteArray = deviceIdentity.signPairingRequest(peerId, nonce, requestedCapabilities)
     }
 
+    private val deviceIdentity by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        CapriAndroidDeviceIdentity()
+    }
     private val endpointBinder = EndpointBinder()
 
     override fun onBind(intent: Intent?): IBinder = endpointBinder
