@@ -34,7 +34,8 @@ data class CapriEndpointRemoteResult(
 
 class CapriEndpointCapabilityDispatcher(
     private val pairing: CapriEndpointPairingCore,
-    private val snapshotProvider: () -> CapriEndpointSnapshot
+    private val snapshotProvider: () -> CapriEndpointSnapshot,
+    private val auditTrail: CapriEndpointAuditTrail? = null
 ) {
     fun dispatch(peerId: String, request: CapriEndpointRemoteRequest): CapriEndpointRemoteResult {
         if (!peerId.matches(PEER_ID_PATTERN) ||
@@ -45,42 +46,48 @@ class CapriEndpointCapabilityDispatcher(
             return CapriEndpointRemoteResult(request.requestId.take(MAX_REQUEST_ID_LENGTH), CapriEndpointRemoteStatus.INVALID_REQUEST)
         }
 
-        if (request.capabilityId !in CapriEndpointPairingCore.ALLOWED_CAPABILITIES) {
-            return CapriEndpointRemoteResult(request.requestId, CapriEndpointRemoteStatus.UNSUPPORTED)
-        }
-        if (!pairing.isPeerAuthorized(peerId, request.capabilityId)) {
-            return CapriEndpointRemoteResult(request.requestId, CapriEndpointRemoteStatus.UNAUTHORIZED)
-        }
-
-        val snapshot = snapshotProvider()
-        return when (request.capabilityId) {
-            CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO -> CapriEndpointRemoteResult(
-                requestId = request.requestId,
-                status = CapriEndpointRemoteStatus.OK,
-                deviceInfo = CapriEndpointDeviceInfo(
-                    snapshot.endpointId,
-                    snapshot.displayName,
-                    snapshot.platform,
-                    snapshot.platformVersion,
-                    snapshot.agentVersion
-                )
-            )
-            CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS -> CapriEndpointRemoteResult(
-                requestId = request.requestId,
-                status = CapriEndpointRemoteStatus.OK,
-                runtimeActive = snapshot.runtimeActive
-            )
-            CapriEndpointPairingCore.CAPABILITY_RESOURCE_INVENTORY -> {
-                val inventory = snapshot.resourceInventory
-                    ?: return CapriEndpointRemoteResult(request.requestId, CapriEndpointRemoteStatus.UNSUPPORTED)
-                CapriEndpointRemoteResult(
-                    requestId = request.requestId,
-                    status = CapriEndpointRemoteStatus.OK,
-                    resourceInventory = inventory
-                )
+        val result = when {
+            request.capabilityId !in CapriEndpointPairingCore.ALLOWED_CAPABILITIES ->
+                CapriEndpointRemoteResult(request.requestId, CapriEndpointRemoteStatus.UNSUPPORTED)
+            !pairing.isPeerAuthorized(peerId, request.capabilityId) ->
+                CapriEndpointRemoteResult(request.requestId, CapriEndpointRemoteStatus.UNAUTHORIZED)
+            else -> {
+                val snapshot = snapshotProvider()
+                when (request.capabilityId) {
+                    CapriEndpointPairingCore.CAPABILITY_DEVICE_INFO -> CapriEndpointRemoteResult(
+                        requestId = request.requestId,
+                        status = CapriEndpointRemoteStatus.OK,
+                        deviceInfo = CapriEndpointDeviceInfo(
+                            snapshot.endpointId,
+                            snapshot.displayName,
+                            snapshot.platform,
+                            snapshot.platformVersion,
+                            snapshot.agentVersion
+                        )
+                    )
+                    CapriEndpointPairingCore.CAPABILITY_RUNTIME_STATUS -> CapriEndpointRemoteResult(
+                        requestId = request.requestId,
+                        status = CapriEndpointRemoteStatus.OK,
+                        runtimeActive = snapshot.runtimeActive
+                    )
+                    CapriEndpointPairingCore.CAPABILITY_RESOURCE_INVENTORY -> {
+                        val inventory = snapshot.resourceInventory
+                        if (inventory == null) {
+                            CapriEndpointRemoteResult(request.requestId, CapriEndpointRemoteStatus.UNSUPPORTED)
+                        } else {
+                            CapriEndpointRemoteResult(
+                                requestId = request.requestId,
+                                status = CapriEndpointRemoteStatus.OK,
+                                resourceInventory = inventory
+                            )
+                        }
+                    }
+                    else -> CapriEndpointRemoteResult(request.requestId, CapriEndpointRemoteStatus.UNSUPPORTED)
+                }
             }
-            else -> CapriEndpointRemoteResult(request.requestId, CapriEndpointRemoteStatus.UNSUPPORTED)
         }
+        auditTrail?.record(peerId, request.capabilityId, result.status)
+        return result
     }
 
     companion object {
