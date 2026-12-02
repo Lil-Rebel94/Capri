@@ -38,8 +38,13 @@ class CapriServiceProbe(
         scope: CapriAssessmentScope,
         host: String,
         port: Int,
-        nowEpochMillis: Long
+        nowEpochMillis: Long,
+        sessionLifecycle: CapriSessionLifecycle? = null,
+        sessionId: String? = null
     ): CapriPortProbeResult {
+        require((sessionLifecycle == null) == (sessionId == null)) {
+            "A session lifecycle and session ID must be supplied together."
+        }
         val decision = CapriAssessmentScopePolicy.authorize(
             scope = scope,
             host = host,
@@ -52,8 +57,27 @@ class CapriServiceProbe(
         }
 
         return try {
-            Socket().use { socket ->
+            if (sessionLifecycle != null && sessionId != null) {
+                val socket = Socket()
+                val registered = sessionLifecycle.registerCleanup(
+                    sessionId,
+                    "tcp-$port"
+                ) {
+                    if (!socket.isClosed) socket.close()
+                    socket.isClosed
+                }
+                if (!registered) {
+                    socket.close()
+                    return CapriPortProbeResult(
+                        host, port, CapriPortState.BLOCKED_BY_SCOPE,
+                        "The session could not register ownership of this socket."
+                    )
+                }
                 socket.connect(InetSocketAddress(host, port), connectTimeoutMillis)
+            } else {
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress(host, port), connectTimeoutMillis)
+                }
             }
             CapriPortProbeResult(
                 host, port, CapriPortState.OPEN,
