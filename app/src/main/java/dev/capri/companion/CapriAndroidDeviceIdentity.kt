@@ -41,6 +41,9 @@ class CapriAndroidDeviceIdentity(
         nonce: String,
         requestedCapabilities: Set<String>
     ): ByteArray {
+        require(peerId == publicIdentity().peerId) {
+            "Pairing proof peer ID must match this device's public-key fingerprint."
+        }
         val privateKey = loadOrCreateKeyPair().private
         return Signature.getInstance(CapriPairingProof.SIGNATURE_ALGORITHM).run {
             initSign(privateKey)
