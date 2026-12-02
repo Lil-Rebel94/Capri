@@ -19,6 +19,12 @@ data class CapriPairingChallenge(
     val expiresAtEpochMillis: Long
 )
 
+data class CapriAuthenticatedPairingChallenge(
+    val challenge: CapriPairingChallenge,
+    val targetIdentity: CapriDevicePublicIdentity,
+    val targetProof: ByteArray
+)
+
 data class CapriCapabilityGrant(
     val grantId: String,
     val peerId: String,
