@@ -3994,9 +3994,9 @@ class MainActivity : Activity() {
         endpointAuditStatus.text = if (events.isEmpty()) {
             "No remote capability requests recorded in this session."
         } else {
-            events.joinToString("\\n") { event ->
+            events.joinToString("\n") { event ->
                 val time = DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(event.occurredAtEpochMillis))
-                "$time  ${event.status}  ${event.capabilityId}\\n${event.peerId}"
+                "$time  ${event.status}  ${event.capabilityId}\n${event.peerId}"
             }
         }
     }
