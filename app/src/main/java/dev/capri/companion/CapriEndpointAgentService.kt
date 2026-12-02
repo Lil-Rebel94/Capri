@@ -73,6 +73,30 @@ class CapriEndpointAgentService : Service() {
         fun dispatchRemoteRequest(peerId: String, request: CapriEndpointRemoteRequest): CapriEndpointRemoteResult =
             capabilityDispatcher.dispatch(peerId, request)
 
+        fun startRemoteTransport(port: Int = 0): Int = synchronized(this@CapriEndpointAgentService) {
+            endpointTransport?.let { return@synchronized remoteTransportPort }
+            val transport = CapriEndpointTlsTransport(deviceIdentity, pairingCore, capabilityDispatcher)
+            val listeningPort = transport.startServer(port)
+            endpointTransport = transport
+            remoteTransportPort = listeningPort
+            listeningPort
+        }
+
+        fun stopRemoteTransport() = synchronized(this@CapriEndpointAgentService) {
+            endpointTransport?.close()
+            endpointTransport = null
+            remoteTransportPort = 0
+        }
+
+        fun requestRemoteEndpoint(
+            host: String,
+            port: Int,
+            expectedPeerId: String,
+            request: CapriEndpointRemoteRequest
+        ): CapriEndpointRemoteResult = CapriEndpointTlsTransport(
+            deviceIdentity, pairingCore, capabilityDispatcher
+        ).use { it.request(host, port, expectedPeerId, request) }
+
         fun activeGrants(): List<CapriPairedDeviceGrant> = pairingCore.activeGrants()
 
         fun isPeerAuthorized(grantId: String, peerId: String, capability: String): Boolean =
@@ -101,9 +125,16 @@ class CapriEndpointAgentService : Service() {
     private val deviceIdentity by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         CapriAndroidDeviceIdentity()
     }
+    @Volatile private var endpointTransport: CapriEndpointTlsTransport? = null
+    @Volatile private var remoteTransportPort: Int = 0
     private val endpointBinder = EndpointBinder()
 
     override fun onBind(intent: Intent?): IBinder = endpointBinder
+
+    override fun onDestroy() {
+        endpointBinder.stopRemoteTransport()
+        super.onDestroy()
+    }
 
     private fun readResourceInventory(): CapriEndpointResourceInventory? = runCatching {
         val memoryManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
