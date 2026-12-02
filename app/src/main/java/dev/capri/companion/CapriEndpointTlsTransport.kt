@@ -231,8 +231,8 @@ class CapriEndpointTlsTransport(
         CapriPairingProof.peerIdForPublicKey(certificate.publicKey.encoded)
 
     private fun supportedTlsProtocols(available: Array<String>): Array<String> {
-        val enabled = available.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
-        if (enabled.isEmpty()) throw IllegalStateException("No supported TLS 1.2+ protocol is available.")
+        val enabled = available.filter { it == "TLSv1.2" }.toTypedArray()
+        if (enabled.isEmpty()) throw IllegalStateException("TLS 1.2 is unavailable on this device.")
         return enabled
     }
 
