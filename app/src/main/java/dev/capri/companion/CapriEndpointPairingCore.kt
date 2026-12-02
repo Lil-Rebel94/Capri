@@ -25,6 +25,11 @@ data class CapriAuthenticatedPairingChallenge(
     val targetProof: ByteArray
 )
 
+interface CapriCapabilityGrantStore {
+    fun load(): List<CapriCapabilityGrant>
+    fun save(grants: List<CapriCapabilityGrant>)
+}
+
 data class CapriCapabilityGrant(
     val grantId: String,
     val peerId: String,
@@ -52,7 +57,8 @@ class CapriEndpointPairingCore(
     private val clock: () -> Long = System::currentTimeMillis,
     private val random: SecureRandom = SecureRandom(),
     private val challengeLifetimeMillis: Long = DEFAULT_CHALLENGE_LIFETIME_MILLIS,
-    private val grantLifetimeMillis: Long = DEFAULT_GRANT_LIFETIME_MILLIS
+    private val grantLifetimeMillis: Long = DEFAULT_GRANT_LIFETIME_MILLIS,
+    private val grantStore: CapriCapabilityGrantStore? = null
 ) {
     private data class PendingChallenge(
         val nonce: String,
@@ -65,6 +71,12 @@ class CapriEndpointPairingCore(
     init {
         require(challengeLifetimeMillis in 1_000L..MAX_LIFETIME_MILLIS)
         require(grantLifetimeMillis in 1_000L..MAX_LIFETIME_MILLIS)
+        grantStore?.load()?.forEach { grant ->
+            require(grant.grantId.isNotBlank() && grant.peerId.isNotBlank())
+            require(grant.capabilities.isNotEmpty() && grant.capabilities.all { it in ALLOWED_CAPABILITIES })
+            require(grant.expiresAtEpochMillis > clock())
+            grants[grant.grantId] = grant
+        }
     }
 
     @Synchronized
@@ -134,6 +146,7 @@ class CapriEndpointPairingCore(
             expiresAtEpochMillis = now + grantLifetimeMillis
         )
         grants[grant.grantId] = grant
+        persistGrants()
         return CapriPairingResult(CapriPairingStatus.PAIRED, grant)
     }
 
@@ -147,12 +160,17 @@ class CapriEndpointPairingCore(
     }
 
     @Synchronized
-    fun revokeGrant(grantId: String): Boolean = grants.remove(grantId) != null
+    fun revokeGrant(grantId: String): Boolean {
+        val removed = grants.remove(grantId) != null
+        if (removed) persistGrants()
+        return removed
+    }
 
     @Synchronized
     fun revokePeer(peerId: String): Int {
         val matching = grants.values.filter { it.peerId == peerId }.map { it.grantId }
         matching.forEach(grants::remove)
+        if (matching.isNotEmpty()) persistGrants()
         return matching.size
     }
 
@@ -164,7 +182,13 @@ class CapriEndpointPairingCore(
 
     private fun purgeExpired(now: Long) {
         pending.entries.removeAll { now >= it.value.expiresAtEpochMillis }
+        val before = grants.size
         grants.entries.removeAll { now >= it.value.expiresAtEpochMillis }
+        if (grants.size != before) persistGrants()
+    }
+
+    private fun persistGrants() {
+        grantStore?.save(grants.values.toList())
     }
 
     private fun randomToken(): String {
