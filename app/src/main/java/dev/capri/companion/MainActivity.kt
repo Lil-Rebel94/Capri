@@ -3868,7 +3868,7 @@ class MainActivity : Activity() {
                     }
                     result.onSuccess { pairing ->
                         endpointPairingStatus.text = if (pairing.status == CapriPairingStatus.PAIRED) {
-                            "Device paired. Granted: ${pairing.grant?.capabilities?.sorted()?.joinToString(", ")}"
+                            "Device paired. Granted: ${pairing.grant?.capabilities?.sorted()?.joinToString(", ")}. For reverse access, create an invitation on the other device, sign it here, and have that device approve."
                         } else {
                             "Pairing rejected: ${pairing.status}"
                         }
