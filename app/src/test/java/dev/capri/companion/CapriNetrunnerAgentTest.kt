@@ -6,8 +6,8 @@ import org.junit.Test
 
 class CapriNetrunnerAgentTest {
     private val now = 5_000L
-    private val fakeProbe: (CapriAssessmentScope, String, Int, Long) -> CapriPortProbeResult =
-        { _, host, port, _ ->
+    private val fakeProbe: (CapriAssessmentScope, String, Int, Long, String) -> CapriPortProbeResult =
+        { _, host, port, _, _ ->
             CapriPortProbeResult(
                 host, port,
                 if (port == 443) CapriPortState.OPEN else CapriPortState.CLOSED_OR_REJECTED,
@@ -24,6 +24,8 @@ class CapriNetrunnerAgentTest {
         assertEquals(listOf(80, 443), report.results.map { it.port })
         assertEquals(CapriPortState.OPEN, report.results.last().state)
         assertEquals(CapriSessionState.CLOSED_CLEAN, report.sessionReceipt?.state)
+        assertEquals(2, report.sessionReceipt?.resources?.size)
+        assertTrue(report.sessionReceipt?.resources?.all { it.released } == true)
     }
 
     @Test fun refusesWithoutOwnerConfirmation() {
