@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Capri</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;font-family:Arial,sans-serif}
+#stage{position:absolute;inset:0;width:100vw;height:100vh;overflow:hidden;background:#020504}
+@supports(height:100dvh){#stage{height:100dvh}}
+#art{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;object-position:center}
+/* Relic 1 is a pure digital-core presentation: never show the portrait beneath it. */
+#stage.core-mode{background:#000}
+#stage.core-mode #art{display:none!important;visibility:hidden!important}
+button,input{font:inherit}
+.hit{position:absolute;border:0;padding:0;margin:0;background:transparent;color:transparent;outline:none;cursor:pointer}
+#status{left:5.2%;top:4.1%;width:89.5%;height:4.0%;z-index:1}
+#power{left:78.5%;top:5.1%;width:14.5%;height:2.2%;z-index:4}
+#statusState{position:absolute;top:5.75%;right:8.5%;width:22%;height:1.8%;display:flex;align-items:center;justify-content:flex-end;pointer-events:none;background:transparent;color:#ff7189;font:700 0.78vh/1 monospace;letter-spacing:.12em;text-shadow:0 0 4px #9d183e;white-space:nowrap;z-index:3}
+#modeToggle{left:7.8%;top:79.7%;width:84%;height:3.1%;z-index:3}
+#conversation{display:none}
+#draft{display:none}
+
+#send{display:none}
+#mic{display:none}
+button:focus-visible,input:focus-visible{outline:1px solid #9affb5;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="stage">
+<img id="art" src="capri-home-preview-2160.svg" alt="Capri's owner-approved 2160p cyberpunk HUD">
+<button id="status" class="hit" aria-label="Open Capri system controls" onclick="bridge('openStatus')"></button>
+<button id="power" class="hit" aria-label="Power Capri on or off" onclick="bridge('togglePower')"></button>
+<div id="statusState" aria-live="polite">DEACTIVATED</div>
+<button id="modeToggle" class="hit" aria-label="Switch between local and remote chat" onclick="toggleMode()"></button>
+
+<div id="conversation" aria-live="polite" style="display:none"></div>
+</div>
+<script>
+let remoteMode=false;
+function bridge(name,...args){try{if(window.CapriBridge&&typeof window.CapriBridge[name]==='function')window.CapriBridge[name](...args)}catch(e){}}
+function draftChanged(value){try{window.CapriBridge&&window.CapriBridge.draftChanged(value)}catch(e){}}
+function openChat(){bridge('openChat')}
+function sendMessage(){
+ const input=document.getElementById('draft'),value=input.value.trim();
+ if(!value)return;
+ try{window.CapriBridge&&window.CapriBridge.send(value,remoteMode)}catch(e){}
+ input.value='';
+ draftChanged('');
+}
+function toggleMode(){
+ remoteMode=!remoteMode;
+ bridge('modeChanged',remoteMode);
+ document.getElementById('modeToggle').setAttribute('aria-label',remoteMode?'Remote chat selected. Switch to local chat':'Local chat selected. Switch to remote chat');
+}
+const AVATAR_ARTWORK={
+ NORMAL:'file:///android_asset/capri/ui/capri-home-preview-2160.svg',
+ MAID:'file:///android_asset/capri/ui/capri-home-preview-2160-maid.svg',
+ CAT:'file:///android_asset/capri/ui/capri-home-preview-2160-cat.svg',
+ NSFW:'file:///android_asset/capri/ui/capri-home-preview-2160-nsfw.svg'
+};
+const avatarArtworkPreload={};
+Object.keys(AVATAR_ARTWORK).forEach(function(style){
+ const image=new Image();
+ image.src=AVATAR_ARTWORK[style];
+ avatarArtworkPreload[style]=image;
+});
+function setRelicLevel(level,mode){
+ const selected=Math.max(1,Math.min(5,Number(level)||1));
+ const styles={1:'CORE',2:'NORMAL',3:'MAID',4:'CAT',5:'NSFW'};
+ // The selected Relic level is authoritative; never let a stale mode argument
+ // silently keep the normal portrait selected.
+ const avatarStyle=styles[selected];
+ const stage=document.getElementById('stage');
+ const art=document.getElementById('art');
+ stage.classList.toggle('core-mode',avatarStyle==='CORE');
+ if(avatarStyle==='CORE'){
+   art.onerror=null;
+   art.style.display='block';
+   art.dataset.avatarStyle='CORE';
+   art.src='capri-home-preview-2160-core.svg';
+   return;
+ }
+ art.style.display='block';
+ const target=AVATAR_ARTWORK[avatarStyle];
+ if(art.dataset.avatarStyle!==avatarStyle){
+   art.dataset.avatarStyle=avatarStyle;
+   art.onerror=function(){
+     art.dataset.avatarLoadError=avatarStyle;
+     art.src=AVATAR_ARTWORK.NORMAL;
+   };
+   art.src=target;
+ }
+}
+let powerOn=false;
+function setRemoteMode(isRemote){
+ remoteMode=!!isRemote;
+ document.getElementById('modeToggle').setAttribute('aria-label',remoteMode?'Remote chat selected. Switch to local chat':'Local chat selected. Switch to remote chat');
+}
+function setPowerState(isOn){
+ powerOn=!!isOn;
+ document.getElementById('statusState').textContent=powerOn?'ACTIVE':'DEACTIVATED';
+ const state=document.getElementById('statusState');
+ state.style.color=powerOn?'#24e879':'#ff7189';
+ state.style.textShadow=powerOn?'0 0 5px #087c49':'0 0 5px #9d183e';
+}
+function setConversationText(value){
+ const el=document.getElementById('conversation');
+ el.textContent=value||'';
+ el.style.display=value?'block':'none';
+}
+function setDraft(value){const input=document.getElementById('draft');input.value=value||'';input.setSelectionRange(input.value.length,input.value.length);}
+function setAvatarPresence(value){
+ const states={IDLE:'ACTIVE',LISTENING:'LISTENING',THINKING:'PROCESSING',SPEAKING:'SPEAKING',REACTING:'ACTIVE'};
+ const el=document.getElementById('statusState');
+ el.textContent=powerOn?'ACTIVE':'DEACTIVATED';
+ el.style.color=powerOn?'#24e879':'#ff7189';
+ el.style.textShadow=powerOn?'0 0 5px #087c49':'0 0 5px #9d183e';
+}
+</script>
+</body>
+</html>

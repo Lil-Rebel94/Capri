@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2160" height="3840" viewBox="0 0 2160 3840" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="blackFade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#020504" stop-opacity=".20"/><stop offset=".48" stop-color="#020504" stop-opacity=".05"/><stop offset=".76" stop-color="#020504" stop-opacity=".58"/><stop offset="1" stop-color="#010302" stop-opacity=".97"/></linearGradient>
+ <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07120f" stop-opacity=".97"/><stop offset=".58" stop-color="#050b09" stop-opacity=".96"/><stop offset="1" stop-color="#100609" stop-opacity=".98"/></linearGradient>
+ <linearGradient id="green" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#9affb5"/><stop offset=".48" stop-color="#24e879"/><stop offset="1" stop-color="#087c49"/></linearGradient>
+ <linearGradient id="red" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff7189"/><stop offset="1" stop-color="#9d183e"/></linearGradient>
+ <radialGradient id="vignette"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient>
+ <filter id="glowG"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="glowR"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="shadow"><feGaussianBlur stdDeviation="18"/></filter>
+ <pattern id="microgrid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#42ff9a" stroke-opacity=".075" stroke-width="1"/></pattern>
+ <clipPath id="screen"><rect width="1080" height="1920" rx="0"/></clipPath>
+ <clipPath id="profile"><rect x="722" y="352" width="258" height="292" rx="5"/></clipPath>
+</defs>
+<g clip-path="url(#screen)" transform="scale(2)">
+ <rect width="1080" height="1920" fill="#000"/>
+ <!-- Full-screen temporary wallpaper image; all UI floats above it -->
+ 
+ <rect width="1080" height="1920" fill="url(#blackFade)"/>
+ <rect width="1080" height="1920" fill="url(#vignette)"/>
+ <rect width="1080" height="1920" fill="url(#microgrid)" opacity=".45"/>
+ <!-- Edge frame and restrained HUD ticks -->
+ <path d="M28 80V28H80M1000 28H1052V80M28 1840V1892H80M1000 1892H1052V1840" fill="none" stroke="#3bff91" stroke-width="3" opacity=".82"/>
+ <path d="M28 245H45M28 264H38M1035 245H1052M1042 264H1052M28 1655H45M1035 1655H1052" stroke="#ff456b" stroke-width="3" opacity=".9"/>
+ <!-- Top identity / soul chip -->
+ <rect x="58" y="82" width="964" height="69" fill="#020806" fill-opacity=".82" stroke="#1e7046" stroke-width="1.5"/>
+ <path d="M58 82H270" stroke="url(#green)" stroke-width="4"/>
+ 
+ <text x="86" y="125" fill="#d5ffe4" font-family="monospace" font-size="20" font-weight="bold" letter-spacing="3">BIOCHIP</text>
+ <!-- Profile and Relic controls now live in the retractable native drawer. -->
+ <!-- Main wallpaper caption / focus marker -->
+ <path d="M58 1430H350L374 1406H58Z" fill="#030806" fill-opacity=".72"/>
+ 
+ <!-- Footer line intentionally removed for the minimalist layout. -->
+</g>
+</svg>

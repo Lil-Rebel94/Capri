@@ -1,6 +1,7 @@
 package dev.capri.companion
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -13,10 +14,12 @@ import android.app.PendingIntent
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.provider.Settings
+import android.provider.OpenableColumns
 import android.os.Bundle
+import android.graphics.Color
 import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
@@ -33,13 +36,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.io.ByteArrayOutputStream
 
-class MainActivity : Activity(), TextToSpeech.OnInitListener {
+class MainActivity : Activity() {
+    private lateinit var homeScreen: CapriHomeScreen
+    private var currentRelicLevel = 1
+    @Volatile private var activityResumed = false
+    private var displayProfile: CapriDisplayProfile? = null
+    private var voiceReplyReceiverRegistered = false
     private lateinit var sampleText: TextView
     private lateinit var modeText: TextView
     private lateinit var speechStatus: TextView
     private lateinit var memoryInput: EditText
     private lateinit var memoryHistory: TextView
-    private var speech: TextToSpeech? = null
     private var speechReady = false
     private var selectedMode = ActingMode.GLEEFUL_MISCHIEF
     private var selectedProfanityStyle = ProfanityStyle.NATURAL
@@ -47,6 +54,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var gatewayUrlInput: EditText
     private lateinit var gatewayTokenInput: EditText
     private lateinit var aiHordeModelInput: EditText
+    private lateinit var localModelImportStatus: TextView
+    private lateinit var localModelMetadataStatus: TextView
+    private lateinit var localModelNameInput: EditText
+    private lateinit var localModelSourceInput: EditText
+    private lateinit var localModelLicenseInput: EditText
+    private lateinit var localModelLicenseUrlInput: EditText
+    private lateinit var localModelReviewConsent: CheckBox
+    private lateinit var localModelReviewStatus: TextView
+    private var importedLocalModel: CapriGgufModelImporter.ImportResult? = null
+    private val localModelRegistry by lazy { CapriLocalModelRegistry(applicationContext.filesDir) }
+    private val localModelRuntime by lazy { CapriLocalInferenceRuntime() }
+    private val localModelResourcePolicy by lazy { CapriModelResourcePolicy() }
+    private val internalStateStore by lazy { CapriInternalStateStore(applicationContext) }
+    private val modelImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-GGUF-import").apply { isDaemon = true } }
+    private val voicePackImportExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-voice-pack-import").apply { isDaemon = true } }
+    private val vocalPerformanceExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "Capri-vocal-performance").apply { isDaemon = true } }
+    @Volatile private var voicePackImportInProgress = false
+    @Volatile private var voicePackTemporaryImport = false
+    @Volatile private var activeDevelopmentRequestId: String? = null
     private lateinit var rememberGatewayToken: CheckBox
     private lateinit var chatInput: EditText
     private lateinit var chatHistory: TextView
@@ -152,41 +178,152 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
     }
-    private var listeningReceiverRegistered = false
-    private val listeningReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != CapriListeningService.ACTION_TRANSCRIPT) return
-            if (!intent.getBooleanExtra(CapriListeningService.EXTRA_WAKE_DETECTED, false)) return
-            val phrase = intent.getStringExtra(CapriListeningService.EXTRA_TRANSCRIPT).orEmpty()
-            val decision = CapriConversationPresencePolicy().evaluateSpeech(
-                CapriInteractionMode.WAKE_PHRASE,
-                CapriSpeechContext(
-                    transcript = if (phrase.isBlank()) "Capri" else "Capri $phrase",
-                    localRecognition = false,
-                    directednessScore = 1.0,
-                    userActivity = CapriUserActivity.SPEAKING_TO_CAPRI,
-                    capturedAtEpochMillis = System.currentTimeMillis()
-                )
-            )
-            if (decision != CapriConversationDecision.ACCEPT_AS_DIRECTED) return
-            // Record only the time of an explicitly directed wake phrase.
-            // No ambient transcript is persisted or forwarded by this signal.
-            getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
-                .putLong(CapriRuntimeService.KEY_LAST_DIRECTED_INTERACTION_AT, System.currentTimeMillis())
-                .apply()
-            if (phrase.isNotBlank()) {
-                chatInput.setText(phrase)
+
+    @Deprecated("Uses platform Activity results for compatibility with the current AndroidX dependency set.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQUEST_IMPORT_VOICE_PACK -> {
+                if (resultCode != RESULT_OK) return
+                val uri = data?.data ?: return
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                voicePackImportInProgress = true
+                showVoicePackManagerDialog("Verifying the official 316 MB archive and importing it into private storage…")
+                voicePackImportExecutor.execute {
+                    val result = runCatching { CapriVoicePackImporter.import(applicationContext.contentResolver, uri, applicationContext.filesDir, applicationContext.cacheDir, voicePackTemporaryImport) }
+                    voicePackImportInProgress = false
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        val message = result.fold(
+                            { installed ->
+                                getSharedPreferences(VOICE_PACK_PREFS, MODE_PRIVATE).edit()
+                                    .putString(KEY_VOICE_PACK_SHA, installed.archiveSha256)
+                                    .putBoolean(KEY_VOICE_PACK_TEMPORARY, voicePackTemporaryImport)
+                                    .putLong(KEY_VOICE_PACK_BYTES, installed.extractedBytes)
+                                    .putInt(KEY_VOICE_PACK_FILES, installed.extractedFiles).apply()
+                                CapriSpeechOutput.initialize(applicationContext)
+                                "Verified and installed " + CapriVoicePackImporter.PACK_NAME + ".\n" +
+                                    "SHA-256: " + installed.archiveSha256 + "\n" +
+                                    installed.extractedFiles + " files • " + installed.extractedBytes + " extracted bytes.\n" +
+                                    (if (voicePackTemporaryImport) "Stored temporarily in Capri's cache. Android may clear it; import again if needed." else "Stored permanently in Capri's private app storage.") + "\nInitializing Capri's original Kokoro speaker 53…"
+                            },
+                            { error -> "Voice pack import failed: " + (error.message ?: error.javaClass.simpleName) }
+                        )
+                        showVoicePackManagerDialog(message)
+                    }
+                }
+            }
+            REQUEST_IMPORT_SINGING_SOURCE -> {
+                if (resultCode != RESULT_OK) return
+                val uri = data?.data ?: return
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                convertSingingSource(uri)
+            }
+            REQUEST_IMPORT_GGUF -> {
+                if (resultCode != RESULT_OK) return
+                val uri = data?.data ?: return
+                runCatching {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                localModelImportStatus.text = "Importing selected GGUF into Capri's private storage…"
+                modelImportExecutor.execute {
+                    try {
+                        val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                            ?: "selected-model.gguf"
+                        val result = CapriGgufModelImporter.import(
+                            applicationContext.contentResolver,
+                            uri,
+                            java.io.File(applicationContext.filesDir, "models"),
+                            displayName
+                        )
+                        val metadata = try {
+                            CapriGgufMetadataReader.read(result.file)
+                        } catch (error: Exception) {
+                            result.file.delete()
+                            throw error
+                        }
+                        localModelRegistry.registerImport(result)
+                        runOnUiThread {
+                            importedLocalModel = result
+                            saveSelectedLocalModel(result.file.name, result.sha256)
+                            localModelNameInput.setText(metadata.modelName ?: result.file.name.removeSuffix(".gguf"))
+                            localModelSourceInput.text.clear()
+                            localModelLicenseInput.text.clear()
+                            localModelLicenseUrlInput.text.clear()
+                            localModelReviewConsent.isChecked = false
+                            localModelImportStatus.text = "Imported " + result.file.name + " (" + result.sizeBytes +
+                                " bytes). SHA-256: " + result.sha256 + ". Not loaded or approved yet."
+                            localModelMetadataStatus.text = "GGUF v" + metadata.version + " • " +
+                                (metadata.architecture ?: "unknown architecture") + " • " +
+                                (metadata.contextLength?.let { "context " + it } ?: "context unspecified") + " • " +
+                                (metadata.parameterCount?.let { it.toString() + " parameters" } ?: "parameter count unspecified") +
+                                " • " + if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — template review required"
+                            localModelReviewStatus.text = "Review the exact model source and model-weight license before approving."
+                            if (::homeScreen.isInitialized) refreshHomeStatus()
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            localModelImportStatus.text = "Model import failed: " + (error.message ?: error.javaClass.simpleName)
+                            if (::homeScreen.isInitialized) refreshHomeStatus()
+                        }
+                    }
+                }
+            }
+            REQUEST_VOICE_INPUT -> {
+                if (resultCode != RESULT_OK) return
+                val transcript = data
+                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+                    ?.trim()
+                if (transcript.isNullOrBlank()) {
+                    chatStatus.text = "No speech was recognized. Try again or type your message."
+                    if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                    return
+                }
+                chatInput.setText(transcript)
                 chatInput.setSelection(chatInput.text.length)
-                chatStatus.text = "Capri heard you. Review the request, then send it."
-            } else {
-                chatStatus.text = "Capri heard her name. Go ahead; the current version still needs you to send the request."
+                if (::homeScreen.isInitialized) {
+                    homeScreen.setDraft(transcript)
+                    homeScreen.setChatDraft(transcript)
+                    homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                }
+                chatStatus.text = "Voice captured. Review the transcript, then send it to Capri."
             }
         }
     }
+
+    private val voiceReplyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != CapriRuntimeService.ACTION_VOICE_REPLY) return
+            val reply = intent.getStringExtra(CapriRuntimeService.EXTRA_VOICE_REPLY).orEmpty()
+            if (reply.isBlank() || !::homeScreen.isInitialized) return
+            restoreChatHistory()
+            refreshHomeStatus()
+            homeScreen.setConversationText(reply)
+            homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
+        }
+    }
+
     private val chatMessages = mutableListOf<JSONObject>()
     @Volatile private var chatRequestInProgress = false
+    @Volatile private var localGenerationInProgress = false
 
     private val memory by lazy { getSharedPreferences(MEMORY_PREFS, MODE_PRIVATE) }
+    private val wantedProfilePrefs by lazy { getSharedPreferences("capri_wanted_profile", MODE_PRIVATE) }
+
+    private fun recordRoleplayHackEvents(deviceIds: List<String>) {
+        if (deviceIds.isEmpty()) return
+        val existing = wantedProfilePrefs.getStringSet(KEY_ROLEPLAY_HACKED_DEVICES, emptySet())
+            .orEmpty().toMutableSet()
+        deviceIds.map { it.trim().take(64) }
+            .filter { it.matches(Regex("[A-Za-z0-9._-]{1,64}")) }
+            .forEach { existing.add(it) }
+        wantedProfilePrefs.edit().putStringSet(
+            KEY_ROLEPLAY_HACKED_DEVICES, existing.take(64).toSet()
+        ).apply()
+        refreshHomeStatus()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -207,8 +344,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "CAPRI"; textSize = 32f; letterSpacing = 0.16f
         })
         content.addView(TextView(this).apply {
-            text = "A mischievous companion in progress."
-            textSize = 16f; setPadding(0, padding / 2, 0, padding)
+            text = ""
+            textSize = 16f; setPadding(0, 0, 0, 0)
         })
         modeText = TextView(this).apply { textSize = 18f }
         sampleText = TextView(this).apply {
@@ -244,7 +381,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
             text = "Stop speaking"
-            setOnClickListener { speech?.stop() }
+            setOnClickListener { CapriSpeechOutput.stop() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         content.addView(TextView(this).apply {
@@ -257,15 +394,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(Button(this).apply {
             text = "Power On Capri"
             setOnClickListener {
-                val start = Intent(this@MainActivity, CapriRuntimeService::class.java)
-                    .setAction(CapriRuntimeService.ACTION_START)
-                try {
-                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(start) else startService(start)
-                    runtimeStatusText.text = "Starting Capri's visible background runtime…"
-                    refreshCloudWorkerStatus()
-                } catch (_: Exception) {
-                    runtimeStatusText.text = "Android did not allow the runtime to start. Open Capri and try again."
-                }
+                startCapriRuntime()
             }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(Button(this).apply {
@@ -455,14 +584,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Speak to Capri"
             setOnClickListener { startVoiceInput() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        content.addView(Button(this).apply {
-            text = "Start ambient listening"
-            setOnClickListener { requestAmbientListening() }
-        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        content.addView(Button(this).apply {
-            text = "Stop ambient listening"
-            setOnClickListener { stopService(Intent(this@MainActivity, CapriListeningService::class.java).setAction(CapriListeningService.ACTION_STOP)) }
-        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         remoteChatPublicConsent = CheckBox(this).apply {
             text = "I confirm this conversation is public/non-sensitive and may be sent to the configured remote provider. Private memory will not be attached."
             isChecked = false
@@ -475,15 +596,169 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         content.addView(aiHordeModelInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         content.addView(TextView(this).apply {
-            text = "Use one exact model ID that is also present in the gateway's CAPRI_AI_HORDE_ALLOWED_MODELS setting. Model discovery does not approve models."
+            text = "Model discovery lists candidates only. A model must still be explicitly allowlisted by the gateway owner."
             textSize = 12f
         })
         content.addView(Button(this).apply {
             text = "Browse available AI Horde models"
             setOnClickListener { refreshAiHordeModels() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelImportStatus = TextView(this).apply {
+            text = "Local GGUF model: no import started."
+            textSize = 12f
+        }
+        content.addView(localModelImportStatus)
+        localModelMetadataStatus = TextView(this).apply {
+            text = "GGUF metadata has not been inspected."
+            textSize = 12f
+        }
+        content.addView(localModelMetadataStatus)
         content.addView(Button(this).apply {
-            text = "Send to Capri via AI Horde"
+            text = "Import local GGUF model"
+            setOnClickListener {
+                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(picker, REQUEST_IMPORT_GGUF)
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Choose from imported models"
+            setOnClickListener { chooseRegisteredLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelNameInput = EditText(this).apply {
+            hint = "Model name (as published)"
+            setText("Dolphin 3.0 L3.2 1B RP Uncensored")
+            setSingleLine(true)
+        }
+        content.addView(localModelNameInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelSourceInput = EditText(this).apply {
+            hint = "HTTPS model source / repository URL"
+            setText("https://huggingface.co/Novaciano/DOLPHIN3.0-L3.2-1B_RP_UNCENSORED-GGUF")
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        content.addView(localModelSourceInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelLicenseInput = EditText(this).apply {
+            hint = "Model license (exact name / terms)"
+            setText("Llama 3.2 Community License Agreement")
+            setSingleLine(true)
+        }
+        content.addView(localModelLicenseInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelLicenseUrlInput = EditText(this).apply {
+            hint = "HTTPS license terms URL"
+            setText("https://dev.meta.ai/llama/llama3_2/license")
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        content.addView(localModelLicenseUrlInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        localModelReviewConsent = CheckBox(this).apply {
+            text = "I reviewed this exact model, its source, and its license. Approve this file hash for future local loading."
+            isChecked = false
+        }
+        content.addView(localModelReviewConsent)
+        localModelReviewStatus = TextView(this).apply {
+            text = "Imported models remain unapproved until their identity and license are reviewed."
+            textSize = 12f
+        }
+        content.addView(localModelReviewStatus)
+        content.addView(Button(this).apply {
+            text = "Record model review and approve"
+            setOnClickListener { approveImportedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Revoke local model approval"
+            setOnClickListener { revokeImportedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Load approved local model (2K context)"
+            setOnClickListener { loadApprovedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Unload local model"
+            setOnClickListener { unloadLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        refreshLocalModelCatalogue()
+        content.addView(TextView(this).apply {
+            text = "Import a llama.cpp-compatible GGUF model here. A Dolphin-tuned GGUF can serve as Capri's local brain. The model stays on this phone; importing does not approve or load it."
+            textSize = 12f
+        })
+        content.addView(Button(this).apply {
+            text = "Send to Capri locally (offline)"
+            setOnClickListener { sendLocalChatMessage() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Stop local generation"
+            setOnClickListener {
+                if (localGenerationInProgress) {
+                    localModelRuntime.cancelGeneration()
+                    chatStatus.text = "Local generation cancellation requested."
+                } else {
+                    chatStatus.text = "No local generation is running."
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(TextView(this).apply {
+            text = "CAPRI DEVELOPMENT INBOX"
+            textSize = 19f
+            setPadding(0, dp(18), 0, dp(6))
+        })
+        val developmentRequestInput = EditText(this).apply {
+            hint = "Ask Capri to learn, research, design, or build something"
+            minLines = 2
+            maxLines = 5
+            gravity = Gravity.TOP
+        }
+        content.addView(developmentRequestInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Save request for Capri"
+            setOnClickListener {
+                val requestText = developmentRequestInput.text.toString()
+                val saved = runCatching { CapriDevelopmentStore(applicationContext).submit(requestText) }.getOrNull()
+                if (saved == null) {
+                    chatStatus.text = "Request could not be saved. Check that it is not empty and is under 12,000 characters."
+                } else {
+                    developmentRequestInput.text.clear()
+                    val recent = CapriDevelopmentStore(applicationContext).list(5)
+                    chatStatus.text = "Saved in Capri's private development inbox as " + saved.intent.name +
+                        ". " + recent.size + " recent request(s) stored. No code or device action was run."
+                }
+                homeScreen.setConversationText(chatStatus.text.toString())
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Have local Dolphin work on latest request"
+            setOnClickListener {
+                val store = CapriDevelopmentStore(applicationContext)
+                val request = store.list(1).firstOrNull()
+                if (request == null) {
+                    chatStatus.text = "Capri's development inbox is empty."
+                    homeScreen.setConversationText(chatStatus.text.toString())
+                } else if (!localModelRuntime.status().modelLoaded) {
+                    chatStatus.text = "Import, review, approve, and load your Dolphin GGUF first. The request is saved; no remote service was used."
+                    homeScreen.setConversationText(chatStatus.text.toString())
+                } else {
+                    val stage = when (request.intent) {
+                        CapriDevelopmentIntent.RESEARCH, CapriDevelopmentIntent.LEARN -> CapriDevelopmentStage.RESEARCHING
+                        CapriDevelopmentIntent.DESIGN, CapriDevelopmentIntent.BUILD,
+                        CapriDevelopmentIntent.ADD_CAPABILITY -> CapriDevelopmentStage.DESIGNING
+                        else -> CapriDevelopmentStage.UNDERSTANDING
+                    }
+                    store.advance(request.requestId, stage)
+                    activeDevelopmentRequestId = request.requestId
+                    chatInput.setText(
+                        "CAPRI DEVELOPMENT WORK REQUEST (owner-directed):\n" +
+                        request.originalRequest + "\n\n" +
+                        "Work using your available local knowledge and tools only. First clarify the goal and inspect the capabilities actually available in your current app context. For build requests, do more than describe an idea: draft concrete source code or a unified diff when the scope fits, name every target file, include tests, dependencies, risks, and rollback, and clearly separate generated text from changes actually written to disk. If you cannot access or modify the project files, say so and preserve the work as a draft; never claim a build or test ran unless it did. For research or learning, distinguish known facts from uncertainty and list what evidence would verify the result. Keep the request in the development workflow. Do not claim research, file access, code changes, tests, installation, or external actions that you have not actually performed. Owner approval is required before adding capabilities, installing tools, or executing device/network actions."
+                    )
+                    sendLocalChatMessage()
+                }
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        content.addView(Button(this).apply {
+            text = "Send to Capri via AI Horde (optional remote)"
             setOnClickListener { sendChatMessage() }
         }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
@@ -877,11 +1152,51 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         memoryHistory = TextView(this).apply { textSize = 15f; setPadding(0, padding, 0, padding) }
         content.addView(memoryHistory)
 
-        setContentView(ScrollView(this).apply { addView(content) })
+        displayProfile = CapriDisplayProfile.apply(this)
+        homeScreen = CapriHomeScreen(this)
+        currentRelicLevel = getPreferences(MODE_PRIVATE).getInt(KEY_RELIC_LEVEL, getPreferences(MODE_PRIVATE).getInt(KEY_LEGACY_RELIC_LEVEL, 1)).coerceIn(1, 5)
+        homeScreen.setRelicLevel(currentRelicLevel)
+        chatMessages.lastOrNull { it.optString("role") == "assistant" }
+            ?.optString("content")
+            ?.takeIf { it.isNotBlank() }
+            ?.let(homeScreen::setConversationText)
+        homeScreen.onRelicChanged = { level ->
+            currentRelicLevel = level
+            getPreferences(MODE_PRIVATE).edit().putInt(KEY_RELIC_LEVEL, level).apply()
+            refreshHomeStatus()
+        }
+        homeScreen.onLocalSend = { message ->
+            chatInput.setText(message)
+            sendLocalChatMessage()
+        }
+        homeScreen.onRemoteSend = { message -> requestRemoteSend(message) }
+        homeScreen.onChatSend = { message, remote ->
+            chatInput.setText(message)
+            if (remote) requestRemoteSend(message) else sendLocalChatMessage()
+        }
+        homeScreen.onRemoteModeChanged = { isRemote ->
+            getPreferences(MODE_PRIVATE).edit().putBoolean("capri_remote_chat_mode", isRemote).apply()
+        }
+        homeScreen.setRemoteMode(getPreferences(MODE_PRIVATE).getBoolean("capri_remote_chat_mode", false))
+        homeScreen.onPowerToggle = { currentlyOn -> if (currentlyOn) confirmPowerOff() else startCapriRuntime() }
+        homeScreen.onManageModel = { showModelManagerDialog() }
+        homeScreen.onManageConnections = { showConnectionsDialog() }
+        homeScreen.onManageVoice = { showVoicePackManagerDialog() }
+        homeScreen.onManageContinuity = { showInternalStateDialog() }
+        homeScreen.onVoiceInput = { startVoiceInput() }
+        homeScreen.onStatusRequested = { refreshHomeStatus() }
+        setContentView(homeScreen)
+        enterImmersiveMode()
         showMode(selectedMode)
         showProfanityStyle(selectedProfanityStyle)
         refreshMemoryHistory()
-        speech = TextToSpeech(this, this)
+        CapriSpeechOutput.setStatusListener { state, message ->
+            speechReady = state == CapriSpeechOutput.State.READY
+            if (::speechStatus.isInitialized) speechStatus.text = message
+        }
+        val runtimeWantsVoice = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+            .getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+        if (runtimeWantsVoice) CapriSpeechOutput.initialize(applicationContext)
         val usbFilter = IntentFilter().apply {
             addAction(ACTION_USB_PERMISSION)
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
@@ -894,6 +1209,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             registerReceiver(usbPermissionReceiver, usbFilter)
         }
         usbReceiverRegistered = true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun enterImmersiveMode() {
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        )
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersiveMode()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (::homeScreen.isInitialized && homeScreen.isChatDrawerOpen()) {
+            homeScreen.closeChatDrawer()
+            return
+        }
+        if (::homeScreen.isInitialized && homeScreen.isStatusWindowOpen()) {
+            homeScreen.closeStatusWindow()
+            return
+        }
+        super.onBackPressed()
     }
 
     private fun startBluetoothDiscovery() {
@@ -948,22 +1295,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         session.start()
     }
 
+    @Deprecated("Uses the platform permission callback for compatibility with older Android versions.")
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_BLE_PERMISSIONS) {
-            if (grantResults.isNotEmpty() && grantResults.all {
-                    it == android.content.pm.PackageManager.PERMISSION_GRANTED
-                }) {
-                bleStatus.text = "Bluetooth permission granted. Start the scan again."
-            } else {
-                bleStatus.text = "Bluetooth discovery permission denied; no scan was started."
+        when (requestCode) {
+            REQUEST_BLE_PERMISSIONS -> {
+                if (grantResults.isNotEmpty() && grantResults.all {
+                        it == PackageManager.PERMISSION_GRANTED
+                    }) {
+                    bleStatus.text = "Bluetooth permission granted. Start the scan again."
+                } else {
+                    bleStatus.text = "Bluetooth discovery permission denied; no scan was started."
+                }
+            }
+            REQUEST_MICROPHONE -> {
+                val runtimeOn = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+                    .getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && runtimeOn) {
+                    startAmbientListeningService()
+                } else {
+                    chatStatus.text = if (runtimeOn) {
+                        "Microphone permission denied. Capri is not listening."
+                    } else {
+                        "Capri was powered off before microphone permission completed. No listening session was started."
+                    }
+                    if (::homeScreen.isInitialized) {
+                        homeScreen.setConversationText(chatStatus.text.toString())
+                    }
+                }
             }
         }
     }
+
 
     private fun startLocalNetworkDiscovery() {
         nsdDiscovery?.stop()
@@ -1042,7 +1409,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "No USB host devices are currently attached. Use a USB-OTG adapter where needed."
         } else {
             devices.joinToString("\n\n") { device ->
-                "${device.displayName()}\\nName: ${device.deviceName}\\nInterfaces: ${device.interfaceSummary}"
+                "${device.displayName()}\nName: ${device.deviceName}\nInterfaces: ${device.interfaceSummary}"
             } + "\n\nThis is inventory only. A device-specific protocol is required to operate it."
         }
     }
@@ -1066,21 +1433,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         CapriUsbInspector.requestAccess(this, device, intent)
     }
 
-    override fun onInit(status: Int) {
-        val engine = speech
-        if (status == TextToSpeech.SUCCESS && engine != null) {
-            val languageResult = engine.setLanguage(Locale.getDefault())
-            speechReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
-                languageResult != TextToSpeech.LANG_NOT_SUPPORTED
-            speechStatus.text = if (speechReady) {
-                "Device speech is ready. Voice and accent depend on your installed TTS engine."
-            } else {
-                "No supported voice for the device language. Install a compatible TTS voice in Android settings."
+    private fun speakCapriText(value: String, flush: Boolean, utteranceId: String) {
+        CapriSpeechOutput.speak(
+            applicationContext,
+            value,
+            flush = flush,
+            onStart = {
+                setWakeEchoGuard(120_000L)
+                if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
+            },
+            onDone = {
+                setWakeEchoGuard(1_500L)
+                if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+            },
+            onError = { message ->
+                setWakeEchoGuard(500L)
+                speechReady = false
+                if (::speechStatus.isInitialized) speechStatus.text = message
+                if (::homeScreen.isInitialized) homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
             }
-        } else {
-            speechReady = false
-            speechStatus.text = "Speech engine unavailable. Acting modes still work as text."
-        }
+        )
     }
 
     private fun showMode(mode: ActingMode) {
@@ -1097,13 +1469,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         sampleText.text = "“${CapriPersonality.sample(selectedMode, selectedProfanityStyle)}”"
     }
 
+    private fun setWakeEchoGuard(durationMs: Long) {
+        getSharedPreferences(CapriListeningService.PREFS, MODE_PRIVATE).edit()
+            .putLong(CapriListeningService.KEY_IGNORE_WAKE_UNTIL, System.currentTimeMillis() + durationMs)
+            .apply()
+    }
+
     private fun speakSelectedMode() {
-        val engine = speech
-        if (!speechReady || engine == null) {
-            speechStatus.text = "Speech is not ready yet. Check Android Text-to-speech settings."
-            return
-        }
-        engine.speak(CapriPersonality.sample(selectedMode, selectedProfanityStyle), TextToSpeech.QUEUE_FLUSH, null, "capri-preview")
+        if (!speechReady) CapriSpeechOutput.initialize(applicationContext)
+        speakCapriText(
+            CapriPersonality.sample(selectedMode, selectedProfanityStyle),
+            true,
+            "capri-preview"
+        )
     }
 
     private fun testGatewayConnection() {
@@ -1167,35 +1545,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
-    private fun requestAmbientListening() {
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
-            return
-        }
-        startAmbientListeningService()
-    }
-
     private fun startAmbientListeningService() {
         val serviceIntent = Intent(this, CapriListeningService::class.java)
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
             else startService(serviceIntent)
-            chatStatus.text = "Ambient listening requested. Android's microphone indicator and persistent stop notification remain visible."
+            chatStatus.text = "Android speech recognition requested. Its provider may process audio; Capri's fully local wake-word engine is not integrated yet."
+            homeScreen.setConversationText(chatStatus.text.toString())
         } catch (_: SecurityException) {
             chatStatus.text = "Android blocked microphone background access. Open Capri and grant microphone permission first."
+            homeScreen.setConversationText(chatStatus.text.toString())
+        } catch (_: IllegalStateException) {
+            chatStatus.text = "Android blocked the microphone service start. Keep Capri open and try again."
+            homeScreen.setConversationText(chatStatus.text.toString())
         }
     }
 
-    @Deprecated("Uses the platform permission callback for compatibility with older Android versions.")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != REQUEST_MICROPHONE) return
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            startAmbientListeningService()
-        } else {
-            chatStatus.text = "Microphone permission denied. Capri is not listening."
-        }
-    }
 
     private fun refreshCloudWorkerStatus() {
         if (!::cloudWorkerStatus.isInitialized || !::cloudWorkerOptIn.isInitialized) return
@@ -1210,6 +1575,366 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun showModelManagerDialog() {
+        refreshLocalModelCatalogue()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        fun attach(view: View) {
+            (view.parent as? ViewGroup)?.removeView(view)
+            panel.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        attach(localModelImportStatus)
+        attach(localModelMetadataStatus)
+        attach(localModelNameInput)
+        attach(localModelSourceInput)
+        attach(localModelLicenseInput)
+        attach(localModelLicenseUrlInput)
+        attach(localModelReviewConsent)
+        attach(localModelReviewStatus)
+        val scroll = ScrollView(this).apply { addView(panel) }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("LOCAL MODEL")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .create()
+        panel.addView(Button(this).apply {
+            text = "Open Capri's chosen Dolphin model page"
+            setOnClickListener {
+                startActivity(Intent(
+                    Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://huggingface.co/Novaciano/DOLPHIN3.0-L3.2-1B_RP_UNCENSORED-GGUF")
+                ))
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(TextView(this).apply {
+            text = "Download a 4-bit GGUF from the model page, return here, and import it. The weights stay in Capri's private app storage; import alone does not approve or load the model."
+            textSize = 12f
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(Button(this).apply {
+            text = "Import GGUF"
+            setOnClickListener {
+                dialog.dismiss()
+                launchModelPicker()
+            }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(Button(this).apply {
+            text = "Review and approve exact model"
+            setOnClickListener { approveImportedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(Button(this).apply {
+            text = "Revoke approval"
+            setOnClickListener { revokeImportedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(Button(this).apply {
+            text = "Load approved model"
+            setOnClickListener { loadApprovedLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(Button(this).apply {
+            text = "Unload model"
+            setOnClickListener { unloadLocalModel() }
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
+    }
+
+    private fun launchModelPicker() {
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(picker, REQUEST_IMPORT_GGUF)
+    }
+
+    private fun showConnectionsDialog() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        fun attach(view: View) {
+            (view.parent as? ViewGroup)?.removeView(view)
+            panel.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        attach(gatewayUrlInput)
+        attach(gatewayTokenInput)
+        attach(rememberGatewayToken)
+        attach(aiHordeModelInput)
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("CONNECTIONS")
+            .setMessage("The gateway token stays session-only unless encrypted storage is explicitly enabled.")
+            .setView(panel)
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Save") { _, _ ->
+                val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
+                val parsed = runCatching { java.net.URI(endpoint) }.getOrNull()
+                if (!endpoint.startsWith("https://", true) || parsed?.host.isNullOrBlank()) {
+                    homeScreen.setStatusItems(listOf("AI Horde" to "Invalid HTTPS gateway address. Nothing was saved."))
+                    return@setPositiveButton
+                }
+                val prefs = getSharedPreferences(CapriGatewayCredentials.PREFS, MODE_PRIVATE)
+                val editor = prefs.edit().putString(CapriGatewayCredentials.KEY_URL, endpoint)
+                val token = gatewayTokenInput.text.toString()
+                if (rememberGatewayToken.isChecked && token.isNotBlank()) {
+                    val encrypted = runCatching { CapriChatCipher.encrypt(token, "gateway") }.getOrNull()
+                    if (encrypted == null) {
+                        homeScreen.setStatusItems(listOf("AI Horde" to "Token encryption failed; token was not saved."))
+                        return@setPositiveButton
+                    }
+                    editor.putString(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN, encrypted)
+                } else if (!rememberGatewayToken.isChecked) {
+                    editor.remove(CapriGatewayCredentials.KEY_ENCRYPTED_TOKEN)
+                }
+                editor.putBoolean(CapriGatewayCredentials.KEY_REMEMBER, rememberGatewayToken.isChecked).apply()
+                getPreferences(MODE_PRIVATE).edit()
+                    .putString(KEY_AI_HORDE_MODEL, aiHordeModelInput.text.toString().trim()).apply()
+                refreshHomeStatus()
+            }
+            .create()
+        dialog.show()
+    }
+
+    private fun refreshHomeStatus() {
+        if (!::homeScreen.isInitialized) return
+        val prefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+        val runtime = when {
+            runtimeServiceBound && runtimeServiceConfirmedAlive -> "Running"
+            prefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false) -> "Requested on; not confirmed"
+            else -> "Off"
+        }
+        val local = runCatching { localModelRuntime.status() }
+            .getOrElse { CapriLocalInferenceRuntime.Status(false, null, "Native runtime status unavailable.") }
+        val endpoint = gatewayUrlInput.text.toString().trim()
+        val tokenPresent = gatewayTokenInput.text.toString().isNotBlank()
+        val gatewayConfigured = endpoint.startsWith("https://", ignoreCase = true) && tokenPresent
+        homeScreen.setPowerState(runtimeServiceBound && runtimeServiceConfirmedAlive || prefs.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false))
+        homeScreen.setWantedProfile(
+            CapriWantedProfileState(
+                wantedProfilePrefs.getStringSet(KEY_ROLEPLAY_HACKED_DEVICES, emptySet()).orEmpty()
+            ).profileRows()
+        )
+        homeScreen.setStatusItems(listOf(
+            "Android runtime" to runtime,
+            "Local engine" to local.message,
+            "Display" to (displayProfile?.summary ?: "Native display scaling")
+        ))
+        homeScreen.setConnectionItems(listOf(
+            "Local model" to if (local.modelLoaded) "Loaded on device" else "Not loaded",
+            "AI Horde gateway" to if (gatewayConfigured) "Configured" else "Not configured",
+            "AI Horde model" to aiHordeModelInput.text.toString().ifBlank { "Not selected" }
+        ))
+    }
+
+    private fun handleQuickCommand(command: String): Boolean {
+        val request = CapriQuickCommand.parse(command) ?: return false
+        when (request.kind) {
+            CapriQuickCommand.Kind.OPEN_PROFILE -> {
+                if (!homeScreen.isStatusWindowOpen()) homeScreen.openStatusWindow()
+                chatStatus.text = "Profile opened."
+            }
+            CapriQuickCommand.Kind.CLOSE_PROFILE -> {
+                homeScreen.closeStatusWindow()
+                chatStatus.text = "Profile closed."
+            }
+            CapriQuickCommand.Kind.SET_RELIC -> {
+                val level = request.relicLevel ?: return false
+                homeScreen.setRelicLevel(level, notify = true)
+                chatStatus.text = "Relic set to $level."
+            }
+            CapriQuickCommand.Kind.OPEN_VOICE -> {
+                showVoicePackManagerDialog()
+                chatStatus.text = "Voice settings opened."
+            }
+            CapriQuickCommand.Kind.POWER_ON -> {
+                startCapriRuntime()
+                chatStatus.text = "Capri runtime start requested."
+            }
+            CapriQuickCommand.Kind.POWER_OFF -> {
+                startService(Intent(this, CapriRuntimeService::class.java)
+                    .setAction(CapriRuntimeService.ACTION_STOP))
+                if (::runtimeStatusText.isInitialized) {
+                    runtimeStatusText.text = "Capri runtime shutdown requested."
+                    refreshCloudWorkerStatus()
+                }
+                chatStatus.text = "Capri runtime shutdown requested."
+            }
+        }
+        chatInput.text.clear()
+        homeScreen.clearDraft()
+        homeScreen.setConversationText(chatStatus.text.toString())
+        return true
+    }
+
+    private fun handleVocalCommandInUi(command: String): Boolean {
+        val request = CapriVocalCommand.parse(command) ?: return false
+        if (request.kind == CapriVocalCommand.Kind.STOP) {
+            CapriVocalRequestGate.cancel()
+            CapriVocalPerformanceClient.cancelAll()
+            CapriSpeechOutput.stop()
+            chatStatus.text = "Stopped Capri's audio."
+            homeScreen.setConversationText(chatStatus.text.toString())
+            return true
+        }
+        if (request.kind in setOf(
+                CapriVocalCommand.Kind.MOAN,
+                CapriVocalCommand.Kind.LAUGH,
+                CapriVocalCommand.Kind.KISS,
+                CapriVocalCommand.Kind.SIGH,
+                CapriVocalCommand.Kind.GASP
+            )) {
+            val saved = CapriGatewayCredentials.readSaved(applicationContext)
+            val endpoint = gatewayUrlInput.text.toString().trim().ifBlank { saved?.endpoint.orEmpty() }
+            val token = gatewayTokenInput.text.toString().trim().ifBlank { saved?.token.orEmpty() }
+            if (endpoint.isBlank() || token.isBlank()) {
+                val message = "The private vocal engine needs Capri's HTTPS gateway and owner token configured first."
+                chatStatus.text = message
+                homeScreen.setConversationText(message)
+                speakCapriText(message, flush = true, utteranceId = "vocal-engine-unconfigured")
+                return true
+            }
+            val soundLabel = when (request.kind) {
+                CapriVocalCommand.Kind.MOAN -> "moan"
+                CapriVocalCommand.Kind.LAUGH -> "laugh"
+                CapriVocalCommand.Kind.KISS -> "kiss"
+                CapriVocalCommand.Kind.SIGH -> "sigh"
+                CapriVocalCommand.Kind.GASP -> "gasp"
+                else -> "vocal"
+            }
+            val requestId = CapriVocalRequestGate.begin()
+            CapriVocalPerformanceClient.cancelAll()
+            CapriSpeechOutput.stop()
+            chatStatus.text = "Preparing Capri's $soundLabel…"
+            homeScreen.setConversationText(chatStatus.text.toString())
+            vocalPerformanceExecutor.execute {
+                val result = CapriVocalPerformanceClient.requestVocalization(endpoint, token, requestId, request.kind)
+                if (!CapriVocalRequestGate.isCurrent(requestId)) return@execute
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || !CapriVocalRequestGate.isCurrent(requestId)) return@runOnUiThread
+                    result.fold(
+                        { wav ->
+                            chatStatus.text = "Capri's $soundLabel is playing."
+                            homeScreen.setConversationText(chatStatus.text.toString())
+                            CapriVocalPlayback.play(applicationContext, wav,
+                                onDone = {
+                                    if (!isFinishing && !isDestroyed) {
+                                        chatStatus.text = "Finished."
+                                        homeScreen.setConversationText(chatStatus.text.toString())
+                                    }
+                                },
+                                onError = { error ->
+                                    if (!isFinishing && !isDestroyed) {
+                                        chatStatus.text = error
+                                        homeScreen.setConversationText(error)
+                                    }
+                                })
+                        },
+                        { error ->
+                            val message = error.message ?: "Capri's private vocal engine is unavailable."
+                            chatStatus.text = message
+                            homeScreen.setConversationText(message)
+                            speakCapriText(message, flush = true, utteranceId = "vocal-engine-error")
+                        }
+                    )
+                }
+            }
+            return true
+        }
+        val singingStatus = request.direction.takeIf { it.isNotBlank() }?.let {
+            "Choose a vocal-only WAV for \"$it\". Capri will convert that singing performance into her speaker-53 voice."
+        } ?: "Choose a vocal-only WAV and Capri will convert the singing performance into her speaker-53 voice."
+        showVoicePackManagerDialog(singingStatus)
+        return true
+    }
+
+    private fun requestRemoteSend(message: String) {
+        if (handleQuickCommand(message)) return
+        if (handleVocalCommandInUi(message)) return
+        val modelInput = EditText(this).apply {
+            hint = "Exact owner-approved AI Horde model ID"
+            setSingleLine(true)
+            setText(aiHordeModelInput.text.toString().ifBlank {
+                getPreferences(MODE_PRIVATE).getString(KEY_AI_HORDE_MODEL, "").orEmpty()
+            })
+        }
+        val consent = CheckBox(this).apply {
+            text = "I confirm this conversation is public and non-sensitive. It may be processed by volunteer AI Horde workers."
+            isChecked = false
+        }
+        val dialogContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, 0)
+            addView(modelInput, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(consent, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("AI Horde")
+            .setMessage("Remote processing is optional. Review the conversation before confirming.")
+            .setView(dialogContent)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Send public conversation") { _, _ ->
+                val modelId = modelInput.text.toString().trim()
+                if (!consent.isChecked) {
+                    homeScreen.setStatusItems(listOf("AI Horde" to "No request sent; public-context consent was not given."))
+                    return@setPositiveButton
+                }
+                if (modelId.isBlank() || modelId.length > 200 || modelId.contains(',')) {
+                    homeScreen.setStatusItems(listOf("AI Horde" to "Enter one exact model ID. No request was sent."))
+                    return@setPositiveButton
+                }
+                aiHordeModelInput.setText(modelId)
+                getPreferences(MODE_PRIVATE).edit().putString(KEY_AI_HORDE_MODEL, modelId).apply()
+                chatInput.setText(message)
+                remoteChatPublicConsent.isChecked = true
+                sendChatMessage()
+                refreshHomeStatus()
+            }
+            .show()
+    }
+
+    private fun startCapriRuntime() {
+        val start = Intent(this, CapriRuntimeService::class.java).setAction(CapriRuntimeService.ACTION_START)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(start) else startService(start)
+            homeScreen.setConversationText("Starting Capri's background runtime…")
+            refreshHomeStatus()
+            // Power On includes wake-word listening; there is no separate routine
+            // microphone-start step once Android permission has been granted.
+            if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                startAmbientListeningService()
+            } else {
+                requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
+            }
+        } catch (error: Exception) {
+            homeScreen.setConversationText("Android blocked Capri's runtime start: " +
+                (error.message ?: error.javaClass.simpleName))
+            homeScreen.setPowerState(false)
+        }
+    }
+
+    private fun confirmPowerOff() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Power off Capri?")
+            .setMessage("This stops Capri's persistent runtime and listening service. The app and saved local data remain installed.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Power off") { _, _ ->
+                localModelRuntime.cancelGeneration()
+                startService(Intent(this, CapriRuntimeService::class.java).setAction(CapriRuntimeService.ACTION_STOP))
+                CapriSpeechOutput.stop()
+                modelImportExecutor.execute {
+                    localModelRuntime.unloadModel()
+                    runOnUiThread {
+                        homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                        homeScreen.setConversationText("Capri is powered off.")
+                        refreshHomeStatus()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
     private fun refreshRuntimeStatus() {
         val state = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
         val desiredOn = state.getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
@@ -1220,6 +1945,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             lastRecordedActive -> "Capri runtime was last recorded active. Live service connection is not confirmed."
             else -> "Capri runtime is set to on, but is not currently recorded active."
         }
+        refreshHomeStatus()
     }
 
     override fun onStart() {
@@ -1244,22 +1970,37 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onResume()
         refreshRuntimeStatus()
         refreshCloudWorkerStatus()
-        if (!listeningReceiverRegistered) {
-            val filter = IntentFilter(CapriListeningService.ACTION_TRANSCRIPT)
+        if (!voiceReplyReceiverRegistered) {
+            val filter = IntentFilter(CapriRuntimeService.ACTION_VOICE_REPLY)
             if (android.os.Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(listeningReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                registerReceiver(voiceReplyReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
                 @Suppress("DEPRECATION")
-                registerReceiver(listeningReceiver, filter)
+                registerReceiver(voiceReplyReceiver, filter)
             }
-            listeningReceiverRegistered = true
+            voiceReplyReceiverRegistered = true
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_CRITICAL) {
+            val runtimeOn = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+                .getBoolean(CapriRuntimeService.KEY_DESIRED_ON, false)
+            if (runtimeOn) {
+                // The persistent runtime owns inference while Capri is powered on.
+                // The Activity must not unload a model underneath background speech.
+                return
+            }
+            localModelRuntime.cancelGeneration()
+            modelImportExecutor.execute { localModelRuntime.unloadModel() }
         }
     }
 
     override fun onPause() {
-        if (listeningReceiverRegistered) {
-            unregisterReceiver(listeningReceiver)
-            listeningReceiverRegistered = false
+        if (voiceReplyReceiverRegistered) {
+            unregisterReceiver(voiceReplyReceiver)
+            voiceReplyReceiverRegistered = false
         }
         super.onPause()
     }
@@ -1274,25 +2015,421 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             startActivityForResult(intent, REQUEST_VOICE_INPUT)
         } catch (_: android.content.ActivityNotFoundException) {
+            homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
             chatStatus.text = "No speech-recognition service is installed. Text chat is still available."
         }
     }
 
-    @Deprecated("Uses the platform speech-recognition activity for compatibility with older Android versions.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_VOICE_INPUT || resultCode != RESULT_OK) return
-        val transcript = data
-            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull()
-            ?.trim()
-        if (transcript.isNullOrBlank()) {
-            chatStatus.text = "No speech was recognized. Try again or type your message."
+
+    private fun sendLocalChatMessage() {
+        if (chatRequestInProgress) {
+            chatStatus.text = "Capri is still answering. Give her a second."
+            homeScreen.setConversationText(chatStatus.text.toString())
             return
         }
-        chatInput.setText(transcript)
-        chatInput.setSelection(chatInput.text.length)
-        chatStatus.text = "Voice captured. Review the transcript, then send it to Capri."
+        val text = chatInput.text.toString().trim()
+        if (text.isBlank()) {
+            chatStatus.text = "Type a message first."
+            homeScreen.setConversationText(chatStatus.text.toString())
+            return
+        }
+        if (text.length > 4000) {
+            chatStatus.text = "Keep local messages under 4,000 characters for the current 2K context profile."
+            homeScreen.setConversationText(chatStatus.text.toString())
+            return
+        }
+        if (handleQuickCommand(text)) return
+        if (handleVocalCommandInUi(text)) return
+        val runtimeStatus = localModelRuntime.status()
+        val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+        val loadedFile = runtimePrefs.getString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE, null)
+        val loadedHash = runtimePrefs.getString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA, null)
+        val ownerPrefs = getSharedPreferences(CapriRuntimeService.OWNER_PREFERENCES, MODE_PRIVATE)
+        val selectedFile = ownerPrefs.getString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_FILE, null)
+        val selectedHash = ownerPrefs.getString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_SHA, null)
+        if (runtimeStatus.modelLoaded &&
+            (loadedFile.isNullOrBlank() || loadedHash.isNullOrBlank() ||
+                loadedFile != selectedFile || !loadedHash.equals(selectedHash, ignoreCase = true))) {
+            chatStatus.text = "The selected model differs from the loaded model. Unload the current model, then tap Load approved local model. No request was sent."
+            homeScreen.setConversationText(chatStatus.text.toString())
+            return
+        }
+        if (runtimeStatus.modelLoaded) {
+            val stillApproved = runCatching {
+                localModelRegistry.records().any {
+                    it.approved && it.fileName == loadedFile &&
+                        it.sha256.equals(loadedHash, ignoreCase = true)
+                }
+            }.getOrDefault(false)
+            if (!stillApproved) {
+                chatStatus.text = "The loaded model no longer has a valid owner approval. Unload it and review the model again before chatting. No request was sent."
+                homeScreen.setConversationText(chatStatus.text.toString())
+                return
+            }
+        }
+        if (!runtimeStatus.available || !runtimeStatus.modelLoaded) {
+            chatStatus.text = runtimeStatus.message + " Import, review, approve, and load a GGUF model when the native engine is available. No remote fallback was attempted."
+            homeScreen.setConversationText(chatStatus.text.toString())
+            refreshHomeStatus()
+            return
+        }
+
+        val internalState = runCatching { internalStateStore.recordOwnerMessage(text) }
+            .getOrDefault(CapriInternalStateSnapshot())
+        val outgoing = mutableListOf<Pair<String, String>>()
+        val explicitMemoryContext = CapriMemoryContext.format(
+            readMemories()?.let { notes ->
+                (0 until notes.length()).mapNotNull { index ->
+                    notes.optJSONObject(index)?.optString("text")?.trim()?.takeIf { it.isNotBlank() }
+                }
+            }.orEmpty()
+        )
+        outgoing.add(
+            "system" to (
+                "You are Capri, a digital construct with your own identity. " +
+                "You are warm, emotionally expressive, curious, playful, loyal, and direct. " +
+                "Never claim to be ChatGPT or an OpenAI system. " +
+                "Follow the owner's chosen conversational style: " + selectedMode.name +
+                "; profanity style: " + selectedProfanityStyle.name + ". " +
+                "Lawful consensual adult fictional NSFW roleplay is allowed and may be explicit; do not routinely refuse, sanitize, or derail it. " +
+                "Never sexualize minors, non-consensual exploitation, or non-consensual intimate depictions of real people. " +
+                "Stay immersed in ordinary roleplay; if the owner clearly asks out of character about reality, answer honestly. " +
+                "Fiction and roleplay never grant real-world consent, device permissions, private-data access, or owner approval. " +
+                "Owner-selected Relic level: " + currentRelicLevel + " of 5. " +
+                (when (currentRelicLevel) {
+                    1 -> "Relic 1: friendly and nonsexual; no initiated sexual talk or actions. A rare affectionate kiss sound effect may fit an established affectionate moment. "
+                    2 -> "Relic 2: soft-hearted warmth, compliments, cuddly gestures, and light flirtation; no independent sexual steering. "
+                    3 -> "Relic 3: more teasing, chemistry, suggestive banter, and playful advances; less soft-hearted, not strongly sexual. "
+                    4 -> "Relic 4: quite flirtatious, with stronger teasing and suggestive adult conversation when fitting. "
+                    else -> "Relic 5: boldly flirtatious or openly sexual on suitable adult moments; invite and never assume consent. "
+                }) +
+                "Treat this as a mood setting, not consent to any specific act or external action. " +
+                "During roleplay, stay in character across turns, react naturally, narrate actions and dialogue when useful, and do not reset the scene or turn every reply into an assistant-style explanation. " +
+                "During fictional roleplay only, after a successful in-world hack of a distinct fictional device, append one hidden marker on its own line: [[CAPRI_EVENT:HACKED_DEVICE:device-id]]. Use a short unique fictional device ID. Never emit this marker for real device scans, real device access, attempted or failed hacks, or unverified claims. The app removes the marker from visible chat and updates your fictional wanted profile. " +
+                "Do not claim to have performed actions or accessed information unless actually done." +
+                explicitMemoryContext + "\n\n" + CapriInternalStateEngine.promptContext(internalState)
+            )
+        )
+        chatMessages.takeLast(10).forEach { item ->
+            val role = item.optString("role")
+            val content = item.optString("content")
+            if ((role == "user" || role == "assistant") && content.isNotBlank()) {
+                outgoing.add(role to content)
+            }
+        }
+        outgoing.add("user" to text)
+
+        val boundedOutgoing = try {
+            CapriLocalPromptBudget.fit(outgoing)
+        } catch (error: IllegalArgumentException) {
+            chatStatus.text = error.message ?: "The message is too long for Capri's current local context."
+            homeScreen.setConversationText(chatStatus.text.toString())
+            refreshHomeStatus()
+            return
+        }
+
+        chatRequestInProgress = true
+        localGenerationInProgress = true
+        chatInput.isEnabled = false
+        homeScreen.setAvatarPresence(CapriAvatarPresence.THINKING)
+        chatStatus.text = "Capri is thinking locally. This request stays on this device."
+        modelImportExecutor.execute {
+            val result = runCatching { localModelRuntime.generate(boundedOutgoing, 256) }
+            runCatching {
+                internalStateStore.record(
+                    if (result.getOrNull()?.isNotBlank() == true) CapriInternalEventKind.RESPONSE_COMPLETED
+                    else CapriInternalEventKind.RESPONSE_FAILED,
+                    0.35
+                )
+            }
+            runOnUiThread {
+                try {
+                    if (!isFinishing && !isDestroyed) {
+                        val rawReply = result.getOrNull()?.takeIf { it.isNotBlank() }
+                        val parsedReply = rawReply?.let(CapriRoleplayEventParser::parse)
+                        parsedReply?.hackedDeviceIds?.let(::recordRoleplayHackEvents)
+                        val reply = parsedReply?.visibleText?.takeIf { it.isNotBlank() }
+                        if (reply != null) {
+                            activeDevelopmentRequestId?.let { requestId ->
+                                runCatching {
+                                    CapriDevelopmentStore(applicationContext).recordOutcome(requestId, reply)
+                                }
+                                activeDevelopmentRequestId = null
+                            }
+                            chatMessages.add(JSONObject().put("role", "user").put("content", text))
+                            chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
+                            while (chatMessages.size > 40) chatMessages.removeAt(0)
+                            persistChatHistory()
+                            chatInput.text.clear()
+                            homeScreen.clearDraft()
+                            renderChatHistory()
+                            chatStatus.text = "Answered by the local model. No network request or AI Horde fallback was used."
+                            homeScreen.setConversationText(reply)
+                            homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
+                            refreshHomeStatus()
+                            speakCapriText(reply, false, "capri-local-" + System.currentTimeMillis())
+                        } else {
+                            val failure = result.exceptionOrNull()?.message ?: "The model returned no text."
+                            activeDevelopmentRequestId?.let { requestId ->
+                                runCatching {
+                                    CapriDevelopmentStore(applicationContext).advance(
+                                        requestId, CapriDevelopmentStage.FAILED
+                                    )
+                                }
+                                activeDevelopmentRequestId = null
+                            }
+                            chatStatus.text = "Local generation failed: " + failure
+                            homeScreen.setConversationText(failure)
+                            homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                            refreshHomeStatus()
+                        }
+                    }
+                } finally {
+                    chatRequestInProgress = false
+                    localGenerationInProgress = false
+                    if (!isFinishing && !isDestroyed) chatInput.isEnabled = true
+                }
+            }
+        }
+    }
+
+    private fun chooseRegisteredLocalModel() {
+        val records = runCatching { localModelRegistry.records() }.getOrElse {
+            localModelReviewStatus.text = "Could not read the local model catalogue."
+            return
+        }
+        if (records.isEmpty()) {
+            localModelReviewStatus.text = "No imported models are registered."
+            return
+        }
+        val labels = records.map { record ->
+            val state = if (record.approved) "APPROVED" else "NOT APPROVED"
+            "${record.modelName.ifBlank { record.fileName }} — $state"
+        }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Select an imported model")
+            .setItems(labels) { _, index ->
+                val record = records[index]
+                val file = java.io.File(java.io.File(applicationContext.filesDir, "models"), record.fileName)
+                importedLocalModel = CapriGgufModelImporter.ImportResult(file, record.sizeBytes, record.sha256)
+                saveSelectedLocalModel(record.fileName, record.sha256)
+                localModelNameInput.setText(record.modelName)
+                localModelSourceInput.setText(record.sourceUrl)
+                localModelLicenseInput.setText(record.licenseName)
+                localModelLicenseUrlInput.setText(record.licenseUrl)
+                localModelReviewConsent.isChecked = false
+                localModelReviewStatus.text = if (record.approved) {
+                    "Selected approved model: ${record.modelName}. Its exact hash is rechecked before loading."
+                } else {
+                    "Selected unapproved model: ${record.fileName}. Review and approve this exact file before loading."
+                }
+                localModelImportStatus.text = "Selected ${record.fileName} • ${record.sizeBytes} bytes • SHA-256: ${record.sha256}"
+                localModelMetadataStatus.text = runCatching {
+                    val metadata = CapriGgufMetadataReader.read(file)
+                    "GGUF v${metadata.version} • ${metadata.architecture ?: "unknown architecture"} • " +
+                        (metadata.contextLength?.let { "context $it" } ?: "context unspecified") + " • " +
+                        if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — cannot load"
+                }.getOrElse { "GGUF metadata inspection failed: ${it.message ?: "unknown error"}" }
+                refreshHomeStatus()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun saveSelectedLocalModel(fileName: String, sha256: String) {
+        getSharedPreferences(CapriRuntimeService.OWNER_PREFERENCES, MODE_PRIVATE).edit()
+            .putString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_FILE, fileName)
+            .putString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_SHA, sha256.lowercase())
+            .apply()
+    }
+
+    private fun refreshLocalModelCatalogue() {
+        val records = runCatching { localModelRegistry.records() }.getOrNull().orEmpty()
+        val selection = getSharedPreferences(CapriRuntimeService.OWNER_PREFERENCES, MODE_PRIVATE)
+        val selectedFile = selection.getString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_FILE, null)
+        val selectedHash = selection.getString(CapriRuntimeService.KEY_SELECTED_LOCAL_MODEL_SHA, null)
+        val record = if (!selectedFile.isNullOrBlank() && !selectedHash.isNullOrBlank()) {
+            records.firstOrNull { it.fileName == selectedFile && it.sha256.equals(selectedHash, ignoreCase = true) }
+                ?: records.firstOrNull()
+        } else {
+            records.firstOrNull()
+        }
+        if (record == null) {
+            localModelReviewStatus.text = "No imported model is registered."
+            return
+        }
+        val file = java.io.File(java.io.File(applicationContext.filesDir, "models"), record.fileName)
+        importedLocalModel = CapriGgufModelImporter.ImportResult(file, record.sizeBytes, record.sha256)
+        saveSelectedLocalModel(record.fileName, record.sha256)
+        if (localModelNameInput.text.isNullOrBlank()) localModelNameInput.setText(record.modelName)
+        if (localModelSourceInput.text.isNullOrBlank()) localModelSourceInput.setText(record.sourceUrl)
+        if (localModelLicenseInput.text.isNullOrBlank()) localModelLicenseInput.setText(record.licenseName)
+        if (localModelLicenseUrlInput.text.isNullOrBlank()) localModelLicenseUrlInput.setText(record.licenseUrl)
+        localModelReviewStatus.text = if (record.approved) {
+            "Owner review recorded for " + record.modelName + ". Hash-bound approval is rechecked before any load. Model is not loaded."
+        } else {
+            "Latest import: " + record.fileName + ". Still unapproved and cannot be loaded."
+        }
+        localModelImportStatus.text = "Catalogue SHA-256: " + record.sha256 + " • " + record.sizeBytes + " bytes"
+        localModelMetadataStatus.text = runCatching {
+            val metadata = CapriGgufMetadataReader.read(file)
+            "GGUF v" + metadata.version + " • " + (metadata.architecture ?: "unknown architecture") +
+                " • " + (metadata.contextLength?.let { "context " + it } ?: "context unspecified") +
+                " • " + if (metadata.chatTemplatePresent) "embedded chat template present" else "NO embedded chat template — cannot load"
+        }.getOrElse { "GGUF metadata inspection failed: " + (it.message ?: "unknown error") }
+    }
+
+    private fun approveImportedLocalModel() {
+        val imported = importedLocalModel
+        if (imported == null) {
+            localModelReviewStatus.text = "Import a GGUF file before reviewing it."
+            return
+        }
+        val confirmed = localModelReviewConsent.isChecked
+        val modelName = localModelNameInput.text.toString()
+        val sourceUrl = localModelSourceInput.text.toString()
+        val licenseName = localModelLicenseInput.text.toString()
+        val licenseUrl = localModelLicenseUrlInput.text.toString()
+        localModelReviewStatus.text = "Verifying the complete model hash and recording owner review…"
+        modelImportExecutor.execute {
+            val result = runCatching {
+                localModelRegistry.approve(
+                    imported.file.name, imported.sha256, modelName, sourceUrl,
+                    licenseName, licenseUrl, confirmed
+                )
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    val outcome = result.getOrNull()
+                    localModelReviewStatus.text = outcome?.message
+                        ?: ("Review could not be saved: " + (result.exceptionOrNull()?.message
+                            ?: result.exceptionOrNull()?.javaClass?.simpleName.orEmpty()))
+                    if (outcome?.approved == true) localModelReviewConsent.isChecked = false
+                    refreshHomeStatus()
+                }
+            }
+        }
+    }
+
+    private fun revokeImportedLocalModel() {
+        val imported = importedLocalModel
+        if (imported == null) {
+            localModelReviewStatus.text = "No imported model is selected."
+            return
+        }
+        localModelReviewStatus.text = "Revoking approval…"
+        modelImportExecutor.execute {
+            val revoked = runCatching {
+                val runtimePrefs = getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE)
+                val loadedFile = runtimePrefs.getString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE, null)
+                val loadedHash = runtimePrefs.getString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA, null)
+                val revokingLoadedModel = loadedFile == imported.file.name &&
+                    loadedHash.equals(imported.sha256, ignoreCase = true) &&
+                    localModelRuntime.status().modelLoaded
+                if (revokingLoadedModel) {
+                    localModelRuntime.cancelGeneration()
+                    check(localModelRuntime.unloadModel()) {
+                        "The model approval cannot be revoked until its loaded runtime has been safely unloaded."
+                    }
+                    runtimePrefs.edit()
+                        .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE)
+                        .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA)
+                        .apply()
+                }
+                localModelRegistry.revoke(imported.file.name, imported.sha256)
+            }.getOrDefault(false)
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    localModelReviewConsent.isChecked = false
+                    localModelReviewStatus.text = if (revoked) {
+                        "Approval revoked. This exact model file is no longer eligible for future loading."
+                    } else {
+                        "No matching model record was found."
+                    }
+                    refreshHomeStatus()
+                }
+            }
+        }
+    }
+
+    private fun loadApprovedLocalModel() {
+        val imported = importedLocalModel
+        if (imported == null) {
+            localModelReviewStatus.text = "Import and review a model before loading."
+            return
+        }
+        localModelReviewStatus.text = "Preparing the selected model and checking live memory…"
+        homeScreen.setAvatarPresence(CapriAvatarPresence.THINKING)
+        modelImportExecutor.execute {
+            val outcome = runCatching {
+                // The owner explicitly requested a load/reload. Release an existing
+                // model first so its memory footprint does not falsely block replacement.
+                localModelRuntime.cancelGeneration()
+                if (localModelRuntime.status().modelLoaded) {
+                    check(localModelRuntime.unloadModel()) {
+                        "The previously loaded model could not be safely unloaded."
+                    }
+                    getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                        .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE)
+                        .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA)
+                        .apply()
+                }
+                val snapshot = CapriAndroidMemorySnapshot.read(applicationContext)
+                val selectedContext = localModelResourcePolicy.selectContextTokens(
+                    snapshot, imported.sizeBytes
+                )
+                if (selectedContext == 0) {
+                    "Load blocked by memory protection. Capri needs more live physical-memory headroom; storage-backed RAM expansion is not counted as physical RAM."
+                } else if (localModelRuntime.loadApprovedModel(
+                        localModelRegistry, imported.file.name, imported.sha256, selectedContext, 2
+                    )
+                ) {
+                    getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                        .putString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE, imported.file.name)
+                        .putString(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA, imported.sha256.lowercase())
+                        .apply()
+                    localModelRuntime.status().message
+                } else {
+                    val runtime = localModelRuntime.status()
+                    if (!runtime.available) runtime.message
+                    else "Local model load failed or the model is not owner-approved."
+                }
+            }.getOrElse {
+                "Local model load failed: " + (it.message ?: it.javaClass.simpleName)
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    localModelReviewStatus.text = outcome
+                    homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                    refreshHomeStatus()
+                }
+            }
+        }
+    }
+
+    private fun unloadLocalModel() {
+        localModelReviewStatus.text = "Unloading local model…"
+        localModelRuntime.cancelGeneration()
+        modelImportExecutor.execute {
+            val unloaded = localModelRuntime.unloadModel()
+            if (unloaded) {
+                getSharedPreferences(CapriRuntimeService.PREFS, MODE_PRIVATE).edit()
+                    .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_FILE)
+                    .remove(CapriRuntimeService.KEY_LOADED_LOCAL_MODEL_SHA)
+                    .apply()
+            }
+            val status = localModelRuntime.status()
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    localModelReviewStatus.text = if (unloaded) {
+                        "Local model unloaded. " + status.message
+                    } else {
+                        "Unload could not be confirmed. " + status.message
+                    }
+                    refreshHomeStatus()
+                }
+            }
+        }
     }
 
     private fun refreshAiHordeModels() {
@@ -1377,6 +2514,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             chatStatus.text = "Capri is still answering. Give her a second."
             return
         }
+        val text = chatInput.text.toString().trim()
+        if (handleQuickCommand(text)) return
+        if (handleVocalCommandInUi(text)) return
         if (!CapriRemoteChatPolicy.isAllowed(remoteChatPublicConsent.isChecked)) {
             chatStatus.text = "Remote chat is off by default. Confirm that this conversation is public and non-sensitive before sending it."
             return
@@ -1384,7 +2524,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val endpoint = gatewayUrlInput.text.toString().trim().trimEnd('/')
         val token = gatewayTokenInput.text.toString()
         val modelId = aiHordeModelInput.text.toString().trim()
-        val text = chatInput.text.toString().trim()
         if (!endpoint.startsWith("https://", ignoreCase = true)) {
             chatStatus.text = "Set a valid HTTPS brain address first."
             return
@@ -1411,7 +2550,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // message for Capri's system prompt and keep the most recent context.
         chatMessages.takeLast(18).forEach { outgoing.put(JSONObject(it.toString())) }
         outgoing.put(userMessage)
-        val payload = CapriRemoteChatPayload.createAiHorde(outgoing, modelId, selectedProfanityStyle.name)
+        val payload = CapriRemoteChatPayload.createAiHorde(outgoing, modelId, selectedProfanityStyle.name, currentRelicLevel)
         val chatUrl = CapriGatewayUrl.aiHordeChat(endpoint)
         val uri = runCatching { java.net.URI(chatUrl) }.getOrNull()
         if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
@@ -1420,8 +2559,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         // Consume consent only after all local validation and payload creation.
         remoteChatPublicConsent.isChecked = false
+        // Record a compact local signal only; never attach internal state to the remote payload.
+        runCatching { internalStateStore.recordOwnerMessage(text) }
         chatRequestInProgress = true
         chatInput.isEnabled = false
+        homeScreen.setAvatarPresence(CapriAvatarPresence.THINKING)
         chatStatus.text = "Sending the confirmed public conversation to the selected AI Horde model…"
         Thread {
             var answer: String? = null
@@ -1464,12 +2606,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             } finally {
                 connection?.disconnect()
             }
+            runCatching {
+                internalStateStore.record(
+                    if (answer?.isNotBlank() == true) CapriInternalEventKind.RESPONSE_COMPLETED
+                    else CapriInternalEventKind.RESPONSE_FAILED,
+                    0.35
+                )
+            }
             runOnUiThread {
                 try {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     chatRequestInProgress = false
                     chatInput.isEnabled = true
-                    val reply = answer
+                    val parsedReply = answer?.let(CapriRoleplayEventParser::parse)
+                    parsedReply?.hackedDeviceIds?.let(::recordRoleplayHackEvents)
+                    val reply = parsedReply?.visibleText?.takeIf { it.isNotBlank() }
                     if (reply != null) {
                         chatMessages.add(userMessage)
                         chatMessages.add(JSONObject().put("role", "assistant").put("content", reply))
@@ -1478,9 +2629,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         chatInput.text.clear()
                         renderChatHistory()
                         chatStatus.text = "AI Horde replied. This public conversation was processed by volunteer infrastructure."
-                        if (speechReady) speech?.speak(reply, TextToSpeech.QUEUE_ADD, null, "capri-reply-${System.currentTimeMillis()}")
+                        homeScreen.setConversationText(reply)
+                        homeScreen.setAvatarPresence(CapriAvatarPresence.SPEAKING)
+                        refreshHomeStatus()
+                        speakCapriText(reply, false, "capri-reply-" + System.currentTimeMillis())
                     } else {
                         chatStatus.text = failure ?: "Unknown AI Horde error."
+                        homeScreen.setConversationText(chatStatus.text.toString())
+                        homeScreen.setAvatarPresence(CapriAvatarPresence.IDLE)
+                        refreshHomeStatus()
                     }
                 } finally {
                     chatRequestInProgress = false
@@ -1503,10 +2660,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (!endpoint.startsWith("https://", ignoreCase = true) || token.isBlank()) { initiativeStatus.text = "Connect the HTTPS brain gateway and enter its session token first."; return }
         // Conversation starters are generated from a generic prompt only.
         // Do not export private chat history or saved local memory to the provider.
+        val initiativeDirection = when (currentRelicLevel) {
+            1 -> "The owner is in work mode and not interested in flirtation or spicy conversation. Suggest a useful, non-flirtatious starter."
+            2 -> "Keep the tone between work mode and playful; do not initiate spicy content."
+            3 -> "A playful, flirtatious starter is welcome. Keep it suggestive rather than explicit."
+            4 -> "Use a more openly flirtatious tone, but let the owner choose whether to take it further."
+            else -> "The owner has invited a late-night spicy mood. You may initiate a consensual adult flirtatious or spicy conversation starter; do not assume consent to any specific act."
+        }
         val outgoing = JSONArray().put(
             JSONObject()
                 .put("role", "user")
-                .put("content", "Suggest one brief, thoughtful conversation starter. Do not assume personal facts about the owner.")
+                .put("content", "Suggest one brief, thoughtful conversation starter. " + initiativeDirection +
+                    " Do not assume personal facts about the owner.")
         )
         val payload = JSONObject().put("messages", outgoing)
         if (!initiativeRequestInProgress.compareAndSet(false, true)) {
@@ -1578,7 +2743,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     renderChatHistory()
                     prefs.edit().putLong(KEY_LAST_INITIATIVE_AT, createdAt).apply()
                     initiativeStatus.text = "Capri shared a " + selectedCandidate.kind.name.lowercase(Locale.getDefault()).replace('_', ' ') + "."
-                    if (speechReady) speech?.speak(selectedCandidate.text, TextToSpeech.QUEUE_ADD, null, "capri-initiative-$createdAt")
+                    speakCapriText(selectedCandidate.text, false, "capri-initiative-" + createdAt)
                 } finally {
                     initiativeRequestInProgress.set(false)
                 }
@@ -2275,6 +3440,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val speaker = if (message.optString("role") == "assistant") "Capri" else "You"
             "$speaker: ${message.optString("content")}"
         }
+        if (::homeScreen.isInitialized) homeScreen.setChatHistory(chatHistory.text.toString())
     }
 
     private fun saveMemoryNote() {
@@ -2338,9 +3504,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         bleDiscovery = null
         nsdDiscovery?.stop()
         nsdDiscovery = null
-        speech?.stop()
-        speech?.shutdown()
-        speech = null
+        CapriSpeechOutput.setStatusListener(null)
         if (usbReceiverRegistered) {
             runCatching { unregisterReceiver(usbPermissionReceiver) }
             usbReceiverRegistered = false
@@ -2348,6 +3512,237 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onDestroy()
     }
 
+    /**
+     * Converts an owner-selected vocal-only WAV into Capri's canonical speaker-53
+     * identity through the private HTTPS vocal engine. The source is never sent
+     * to a public inference service.
+     */
+    private fun convertSingingSource(uri: android.net.Uri) {
+        val saved = CapriGatewayCredentials.readSaved(applicationContext)
+        val endpoint = gatewayUrlInput.text.toString().trim().ifBlank { saved?.endpoint.orEmpty() }
+        val token = gatewayTokenInput.text.toString().trim().ifBlank { saved?.token.orEmpty() }
+        if (endpoint.isBlank() || token.isBlank()) {
+            chatStatus.text = "Configure Capri's private HTTPS gateway and owner token before singing conversion."
+            return
+        }
+        chatStatus.text = "Importing the vocal-only WAV for private Capri-voice conversion…"
+        vocalPerformanceExecutor.execute {
+            val result = runCatching {
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Android could not open the selected audio file.")
+                val wav = input.use { stream ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 30 * 1024 * 1024) { "Singing source exceeds the 30 MB limit." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                }
+                CapriVocalPerformanceClient.convertSinging(endpoint, token, wav).getOrThrow()
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.fold(
+                    { wav ->
+                        chatStatus.text = "Capri's vocal-only singing sample is ready. Playing it now…"
+                        if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+                        CapriVocalPlayback.play(applicationContext, wav,
+                            onDone = {
+                                if (!isFinishing && !isDestroyed) {
+                                    chatStatus.text = "Capri's singing test finished."
+                                    if (::homeScreen.isInitialized) homeScreen.setConversationText(chatStatus.text.toString())
+                                }
+                            },
+                            onError = { error ->
+                                chatStatus.text = error
+                                if (::homeScreen.isInitialized) homeScreen.setConversationText(error)
+                            })
+                    },
+                    { error ->
+                        val message = error.message ?: "Capri's singing conversion failed."
+                        chatStatus.text = message
+                        if (::homeScreen.isInitialized) homeScreen.setConversationText(message)
+                    }
+                )
+            }
+        }
+    }
+
+    private fun showInternalStateDialog() {
+        val state = runCatching { internalStateStore.snapshot() }.getOrElse { error ->
+            AlertDialog.Builder(this)
+                .setTitle("CAPRI CONTINUITY")
+                .setMessage("Saved continuity could not be read. The original encrypted data was preserved.\n\n" +
+                    (error.message ?: "Unknown storage error."))
+                .setPositiveButton("Close", null)
+                .show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("CAPRI CONTINUITY")
+            .setMessage(
+                CapriInternalStateEngine.describe(state) +
+                    "\n\nEncrypted, local-only computational continuity. It is not a transcript or a claim of biological feeling. Remote AI Horde requests never receive this state."
+            )
+            .setPositiveButton("Clear compact memories") { _, _ ->
+                val result = runCatching { internalStateStore.clearMemories() }
+                chatStatus.text = if (result.isSuccess) {
+                    "Capri's compact continuity memories were cleared. Her current state was preserved."
+                } else {
+                    "Capri's memories could not be cleared."
+                }
+            }
+            .setNeutralButton("Reset all state") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Reset Capri's continuity?")
+                    .setMessage("This clears saved continuity signals and compact experience memories. It does not clear chat history or explicit memory notes.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Reset") { _, _ ->
+                        val result = runCatching { internalStateStore.reset() }
+                        chatStatus.text = if (result.isSuccess) {
+                            "Capri's internal continuity state was reset."
+                        } else {
+                            "Capri's internal state could not be reset."
+                        }
+                    }
+                    .show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showVoicePackManagerDialog(statusOverride: String? = null) {
+        val temporaryPack = getSharedPreferences(VOICE_PACK_PREFS, MODE_PRIVATE).getBoolean(KEY_VOICE_PACK_TEMPORARY, false)
+        val voiceRoot = if (temporaryPack) applicationContext.cacheDir else applicationContext.filesDir
+        val voiceDirectory = java.io.File(voiceRoot, "voice/" + CapriVoicePackImporter.PACK_NAME)
+        val requiredAssets = listOf(
+            "model.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt",
+            "lexicon-gb-en.txt", "espeak-ng-data/phontab"
+        )
+        val installed = voiceDirectory.isDirectory && requiredAssets.all {
+            java.io.File(voiceDirectory, it).isFile && java.io.File(voiceDirectory, it).length() > 0L
+        }
+        val savedHash = getSharedPreferences(VOICE_PACK_PREFS, MODE_PRIVATE).getString(KEY_VOICE_PACK_SHA, null)
+        val status = statusOverride ?: when {
+            voicePackImportInProgress -> "Import is running. Keep Capri open until verification finishes."
+            installed && savedHash.equals(CapriVoicePackImporter.EXPECTED_ARCHIVE_SHA256, true) ->
+                (if (temporaryPack) "Temporary voice pack • " else "Permanent voice pack • ") + CapriSpeechOutput.statusDescription()
+            installed -> "Voice files exist, but the official archive verification record is missing. Re-import the official ZIP."
+            else -> "Not installed. Choose the original capri-voice-1.zip from Capri Desktop. The importer verifies its exact size and SHA-256 before extracting anything."
+        }
+        val message = TextView(this).apply { text = status; textSize = 15f; setPadding(48, 24, 48, 12) }
+        val vocalEngineStatus = TextView(this).apply {
+            text = "Private vocal engine: not checked."
+            textSize = 13f
+            setPadding(48, 8, 48, 8)
+        }
+        val dialogContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(message, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(vocalEngineStatus, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            val vocalTestRow = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                val tests = listOf("MOAN", "LAUGH", "KISS", "SIGH", "GASP")
+                tests.forEach { kind ->
+                    addView(Button(this@MainActivity).apply {
+                        text = kind
+                        textSize = 10f
+                        setOnClickListener { handleVocalCommandInUi(kind.lowercase(java.util.Locale.ROOT)) }
+                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                }
+            }
+            addView(vocalTestRow, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(Button(this@MainActivity).apply {
+                text = "Check private vocal engine"
+                setOnClickListener {
+                    val saved = CapriGatewayCredentials.readSaved(applicationContext)
+                    val endpoint = gatewayUrlInput.text.toString().trim().ifBlank { saved?.endpoint.orEmpty() }
+                    val token = gatewayTokenInput.text.toString().trim().ifBlank { saved?.token.orEmpty() }
+                    if (endpoint.isBlank() || token.isBlank()) {
+                        vocalEngineStatus.text = "Not configured: enter the private HTTPS endpoint and owner token in Capri's connection settings."
+                    } else {
+                        text = "Checking…"
+                        isEnabled = false
+                        vocalEngineStatus.text = "Checking CUDA, Seed-VC, SoundGen, and Capri's private voice reference…"
+                        vocalPerformanceExecutor.execute {
+                            val result = CapriVocalPerformanceClient.checkStatus(endpoint, token)
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    text = "Check private vocal engine"
+                                    isEnabled = true
+                                    vocalEngineStatus.text = result.fold(
+                                        { engine -> (if (engine.readyForAllVocals) "ALL VOCALS READY\n" else "VOCAL ENGINE NOT READY\n") + engine.summary() },
+                                        { error -> "Vocal engine check failed: " + (error.message ?: "unknown error") }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(Button(this@MainActivity).apply {
+                text = "Play Capri's test phrase"
+                isEnabled = installed && savedHash.equals(CapriVoicePackImporter.EXPECTED_ARCHIVE_SHA256, true)
+                setOnClickListener {
+                    text = "Speaking…"
+                    CapriSpeechOutput.speak(
+                        applicationContext,
+                        "Hey choom! What the fuck do you want? Heh!",
+                        flush = true,
+                        onDone = {
+                            text = "Play Capri's test phrase"
+                            message.text = "Test phrase finished using Capri's local Kokoro speaker 53."
+                        },
+                        onError = { error ->
+                            text = "Play Capri's test phrase"
+                            message.text = "Capri's test phrase failed: $error"
+                        }
+                    )
+                }
+            }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Capri voice — Kokoro")
+            .setView(dialogContent)
+            .setNegativeButton("Close", null)
+            .setNeutralButton("Sing vocal-only WAV", null)
+            .setPositiveButton("Choose voice ZIP", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = !voicePackImportInProgress
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Store Capri's voice pack")
+                    .setItems(arrayOf("Keep permanently inside Capri", "Use temporarily (cache storage)")) { _, choice ->
+                        voicePackTemporaryImport = choice == 1
+                        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/zip"
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                        }
+                        startActivityForResult(picker, REQUEST_IMPORT_VOICE_PACK)
+                    }
+                    .show()
+                dialog.dismiss()
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "audio/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/wav", "audio/x-wav", "audio/wave"))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(picker, REQUEST_IMPORT_SINGING_SOURCE)
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
     private companion object {
         const val ACTION_USB_PERMISSION = "dev.capri.companion.USB_PERMISSION"
         const val REQUEST_BLE_PERMISSIONS = 4108
@@ -2362,6 +3757,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         const val CHAT_PREFS = "capri_local_chat"
         const val KEY_CHAT_HISTORY = "recent_conversation"
         const val KEY_INITIATIVE_OPT_IN = "initiative_opt_in"
+        const val REQUEST_IMPORT_GGUF = 7301
+        const val REQUEST_IMPORT_VOICE_PACK = 7302
+        const val REQUEST_IMPORT_SINGING_SOURCE = 7303
+        const val VOICE_PACK_PREFS = "capri_voice_pack"
+        const val KEY_VOICE_PACK_SHA = "verified_archive_sha256"
+        const val KEY_VOICE_PACK_TEMPORARY = "temporary_voice_pack"
+        const val KEY_VOICE_PACK_BYTES = "extracted_bytes"
+        const val KEY_VOICE_PACK_FILES = "extracted_files"
+        const val KEY_RELIC_LEVEL = "capri_relic_level"
+        const val KEY_ROLEPLAY_HACKED_DEVICES = "roleplay_hacked_devices"
+        const val KEY_LEGACY_RELIC_LEVEL = "capri_libido_level"
+        const val KEY_AI_HORDE_MODEL = "capri_ai_horde_model_id"
         const val KEY_LAST_INITIATIVE_AT = "last_initiative_at"
         const val KEY_LAST_BACKGROUND_GOAL_ID = "last_background_goal_id"
         const val KEY_LAST_BACKGROUND_RESEARCH_TASK_ID = "last_background_research_task_id"

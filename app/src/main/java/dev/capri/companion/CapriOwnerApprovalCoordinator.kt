@@ -1,0 +1,141 @@
+package dev.capri.companion
+
+/**
+ * Owner-approval state machine. CapriApprovalActivity provides the trusted Android
+ * biometric UI; the execution broker consumes successful one-time authorization.
+ * Authentication is process-local and is discarded when approval data is restored.
+ */
+enum class CapriOwnerDecision { APPROVE, DECLINE, DEFER }
+
+enum class CapriOwnerApprovalState {
+    AWAITING_OWNER_DECISION,
+    AWAITING_BIOMETRIC,
+    DEFERRED,
+    DECLINED,
+    AUTHENTICATED_FOR_THIS_ACTION,
+    EXECUTION_ATTEMPTED,
+    EXECUTED,
+    AUTHENTICATION_FAILED
+}
+
+enum class CapriOwnerOperation { READ, USE, INSTALL, MODIFY, REMOVE }
+
+data class CapriOwnerApprovalRequest(
+    val requestId: String,
+    val resource: String,
+    val operation: CapriOwnerOperation,
+    val rationale: String,
+    val scope: String,
+    val riskSummary: String,
+    val createdAtEpochMillis: Long,
+    /** Complete owner-visible diff or action detail; never executable by this approval UI. */
+    val detailText: String = "",
+    /** Optional SHA-256 of the complete proposal record being reviewed. */
+    val contentHash: String = ""
+)
+
+data class CapriOwnerApprovalRecord(
+    val request: CapriOwnerApprovalRequest,
+    val state: CapriOwnerApprovalState,
+    val deferredAtEpochMillis: Long? = null,
+    val remindAtEpochMillis: Long? = null,
+)
+
+object CapriOwnerApprovalCoordinator {
+    fun create(request: CapriOwnerApprovalRequest): CapriOwnerApprovalRecord? {
+        if (!valid(request)) return null
+        return CapriOwnerApprovalRecord(
+            request = request,
+            state = CapriOwnerApprovalState.AWAITING_OWNER_DECISION
+        )
+    }
+
+    fun decide(
+        record: CapriOwnerApprovalRecord,
+        decision: CapriOwnerDecision,
+        nowEpochMillis: Long,
+        remindAtEpochMillis: Long? = null
+    ): CapriOwnerApprovalRecord? {
+        if (record.state != CapriOwnerApprovalState.AWAITING_OWNER_DECISION ||
+            nowEpochMillis < record.request.createdAtEpochMillis ||
+            (remindAtEpochMillis != null && remindAtEpochMillis <= nowEpochMillis)
+        ) return null
+
+        return when (decision) {
+            CapriOwnerDecision.APPROVE -> record.copy(
+                state = CapriOwnerApprovalState.AWAITING_BIOMETRIC,
+                deferredAtEpochMillis = null,
+                remindAtEpochMillis = null
+            )
+            CapriOwnerDecision.DECLINE -> record.copy(
+                state = CapriOwnerApprovalState.DECLINED,
+                deferredAtEpochMillis = null,
+                remindAtEpochMillis = null
+            )
+            CapriOwnerDecision.DEFER -> record.copy(
+                state = CapriOwnerApprovalState.DEFERRED,
+                deferredAtEpochMillis = nowEpochMillis,
+                remindAtEpochMillis = remindAtEpochMillis
+            )
+        }
+    }
+
+    /** Reopening a deferred item only restores the decision screen; it never approves it. */
+    fun reopenDeferred(
+        record: CapriOwnerApprovalRecord,
+        nowEpochMillis: Long
+    ): CapriOwnerApprovalRecord? {
+        if (record.state != CapriOwnerApprovalState.DEFERRED ||
+            nowEpochMillis < record.request.createdAtEpochMillis
+        ) return null
+        return record.copy(
+            state = CapriOwnerApprovalState.AWAITING_OWNER_DECISION,
+            deferredAtEpochMillis = null,
+            remindAtEpochMillis = null
+        )
+    }
+
+    fun biometricResult(
+        record: CapriOwnerApprovalRecord,
+        authenticated: Boolean,
+    ): CapriOwnerApprovalRecord? {
+        if (record.state != CapriOwnerApprovalState.AWAITING_BIOMETRIC) return null
+        return record.copy(
+            state = if (authenticated) {
+                CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION
+            } else {
+                CapriOwnerApprovalState.AUTHENTICATION_FAILED
+            },
+        )
+    }
+
+    /** A failed/cancelled biometric attempt returns to a fresh owner decision. */
+    fun retryAfterAuthenticationFailure(record: CapriOwnerApprovalRecord): CapriOwnerApprovalRecord? {
+        if (record.state != CapriOwnerApprovalState.AUTHENTICATION_FAILED) return null
+        return record.copy(
+            state = CapriOwnerApprovalState.AWAITING_OWNER_DECISION,
+        )
+    }
+
+    /** Consume the one-time authorization before handing control to an operation handler. */
+    fun beginExecution(record: CapriOwnerApprovalRecord): CapriOwnerApprovalRecord? {
+        if (record.state != CapriOwnerApprovalState.AUTHENTICATED_FOR_THIS_ACTION) return null
+        return record.copy(state = CapriOwnerApprovalState.EXECUTION_ATTEMPTED)
+    }
+
+    /** Call only after the operation handler reports successful completion. */
+    fun markExecuted(record: CapriOwnerApprovalRecord): CapriOwnerApprovalRecord? {
+        if (record.state != CapriOwnerApprovalState.EXECUTION_ATTEMPTED) return null
+        return record.copy(state = CapriOwnerApprovalState.EXECUTED)
+    }
+
+    private fun valid(request: CapriOwnerApprovalRequest): Boolean =
+        request.requestId.matches(Regex("[A-Za-z0-9_-]{8,80}")) &&
+            request.resource.isNotBlank() && request.resource.length <= 200 &&
+            request.rationale.isNotBlank() && request.rationale.length <= 1000 &&
+            request.scope.isNotBlank() && request.scope.length <= 1000 &&
+            request.riskSummary.isNotBlank() && request.riskSummary.length <= 1000 &&
+            request.detailText.length <= 40_000 &&
+            (request.contentHash.isEmpty() || request.contentHash.matches(Regex("[a-fA-F0-9]{64}"))) &&
+            request.createdAtEpochMillis >= 0
+}
